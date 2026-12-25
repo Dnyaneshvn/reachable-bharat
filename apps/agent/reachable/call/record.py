@@ -1,0 +1,181 @@
+"""What one call finds out, and how that becomes events.
+
+No LiveKit and no network here, so all of it can be tested offline. The agent's tools are thin wrappers around
+`CallRecord`, and what each `record_…` returns is what the model reads next.
+"""
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from reachable.call.language import scripts
+from reachable.call.numbers import digit_by_digit, digits_in, mask_phone, normalise_phone
+from reachable.events import Lang, Speaker
+from reachable.places import locate
+from reachable.runlog import RunLog
+
+
+@dataclass(frozen=True)
+class Referral:
+    name: str
+    name_local: str | None = None
+    place_hint: str | None = None
+    phone: str | None = None
+
+
+@dataclass
+class Turn:
+    speaker: Speaker
+    text: str  # as spoken, unmasked: stays in memory
+
+
+class CallRecord:
+    def __init__(
+        self, log: RunLog, call_id: str, lead_id: str, *, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.log, self.call_id, self.lead_id = log, call_id, lead_id
+        self.has_item: Literal["yes", "no", "unknown"] = "unknown"
+        self.price_inr: int | None = None
+        self.note: str | None = None
+        self.referrals: dict[str, Referral] = {}  # by lead_id
+        self.ended = False
+        self._clock = clock
+        self._connected_at: float | None = None
+        self._turns: dict[str, Turn] = {}
+        self._turn_count = 0
+        self._open_shop_turn: str | None = None
+        self._unconfirmed: Referral | None = None
+
+    # --- the line ---------------------------------------------------------------------------------------
+
+    def start(self, attempt: int = 1) -> None:
+        self.log.emit("call.started", call_id=self.call_id, lead_id=self.lead_id, attempt=attempt)
+        self.status("dialing")
+
+    def status(self, status: str) -> None:
+        if status == "connected":
+            self._connected_at = self._clock()
+        self.log.emit("call.status", call_id=self.call_id, status=status)
+
+    @property
+    def reached(self) -> bool:
+        """Somebody picked up and spoke. A line that opens and stays silent reached no one."""
+        return self._connected_at is not None and any(t.speaker == "shop" for t in self._turns.values())
+
+    def end(self) -> None:
+        if self.ended:
+            return
+        if self._unconfirmed:
+            # They never confirmed the number, so drop it. The shop's name is still a lead.
+            r = self._unconfirmed
+            self._save(Referral(r.name, r.name_local, r.place_hint))
+        self.ended = True
+        seconds = 0 if self._connected_at is None else round(self._clock() - self._connected_at)
+        self.log.emit("call.ended", call_id=self.call_id, duration_s=seconds, reached=self.reached)
+
+    # --- turns ------------------------------------------------------------------------------------------
+
+    def new_turn(self) -> str:
+        self._turn_count += 1
+        return f"{self.call_id}-t{self._turn_count}"
+
+    def agent_turn(self, turn_id: str, text: str, lang: Lang, *, final: bool) -> None:
+        """A second final for the same turn replaces the first, to cut a turn to what was heard."""
+        self._turn(turn_id, "agent", text, lang, final=final)
+
+    def shop_turn(self, text: str, lang: Lang, *, final: bool) -> None:
+        turn_id = self._open_shop_turn or self.new_turn()
+        self._open_shop_turn = None if final else turn_id
+        self._turn(turn_id, "shop", text, lang, final=final)
+
+    def _turn(self, turn_id: str, speaker: Speaker, text: str, lang: Lang, *, final: bool) -> None:
+        if self.ended:
+            return
+        if final:
+            self._turns[turn_id] = Turn(speaker, text)
+        self.log.emit("call.turn", call_id=self.call_id, turn_id=turn_id, speaker=speaker, text=text,
+                      lang=lang, final=final)  # fmt: skip
+
+    def transcript(self) -> str:
+        """For Prism. Masked: a verdict never needs a phone number."""
+        latest: dict[str, str] = {}
+        for event in self.log.events:
+            if event.type == "call.turn" and event.call_id == self.call_id and event.final:
+                who = "Agent" if event.speaker == "agent" else "Shopkeeper"
+                latest[event.turn_id] = f"{who}: {event.text}"
+        return "\n".join(latest.values())
+
+    # --- tools ------------------------------------------------------------------------------------------
+
+    def record_availability(self, has_item: bool, note: str | None = None) -> str:
+        self.has_item, self.note = "yes" if has_item else "no", (note or "").strip() or None
+        if has_item:
+            return "Saved. If they haven't told you the price, ask for it now."
+        return "Saved. If you haven't asked yet, ask which other shop might have it."
+
+    def record_price(self, price_inr: int) -> str:
+        if price_inr <= 0 or not self.reached:
+            return "Not saved: the shopkeeper hasn't said a price. Ask for it."
+        self.price_inr = price_inr
+        return f"Saved: {price_inr} rupees. If you haven't yet, say it back once and ask if it is right."
+
+    def record_referral(
+        self,
+        name: str,
+        name_local: str | None = None,
+        place_hint: str | None = None,
+        phone: str | None = None,
+    ) -> str:
+        """A phone number is saved only once the agent has read it out and the shopkeeper has answered."""
+        name = name.strip()
+        if not name:
+            return "Not saved: ask for the shop's name."
+        local = (name_local or "").strip() or None
+        if local is None and scripts(name) and not scripts(name)["LATIN"]:
+            local = name
+        referral = Referral(name, local, (place_hint or "").strip() or None)
+        if not digits_in(phone or ""):
+            self._save(referral)
+            return "Saved. If you haven't yet, ask once for its phone number. No number is fine too."
+
+        self._unconfirmed = referral
+        national = normalise_phone(phone or "")
+        if national is None:
+            count = len(digits_in(phone or ""))
+            return f"Not saved: that is {count} digits, and a number has 10. Ask for the whole number again."
+        if not self._confirmed(national):
+            return (
+                f"Not saved yet. Read it back exactly like this: {digit_by_digit(national)}. Ask if it is "
+                "right, and wait. When they say yes, call record_referral again with the same details."
+            )
+        self._unconfirmed = None
+        self._save(Referral(name, local, referral.place_hint, national))
+        return "Saved. Thank them warmly."
+
+    def _confirmed(self, national: str) -> bool:
+        read_back = False
+        for turn in self._turns.values():
+            if turn.speaker == "agent" and national in digits_in(turn.text):
+                read_back = True
+            elif turn.speaker == "shop" and read_back:
+                return True
+        return False
+
+    def _save(self, new: Referral) -> None:
+        known = next((k for k, r in self.referrals.items() if r.name.casefold() == new.name.casefold()), None)
+        if known and (self.referrals[known].phone or not new.phone):
+            return
+        lead_id = known or f"{self.lead_id}-r{len(self.referrals) + 1}"
+        self.referrals[lead_id] = new
+        masked = mask_phone(new.phone) if new.phone else None
+        if not known:
+            self.log.emit("referral.captured", call_id=self.call_id, from_lead_id=self.lead_id, name=new.name,
+                          place_hint=new.place_hint, phone_masked=masked)  # fmt: skip
+        # The same lead_id again, now with a number, replaces the lead.
+        shop = {
+            "id": lead_id.replace("lead", "shop"), "name": new.name, "name_local": new.name_local,
+            "place": locate(new.place_hint).model_dump(), "phone_masked": masked,
+        }  # fmt: skip
+        self.log.emit("lead.added", lead_id=lead_id, source="referral", referred_by=self.lead_id,
+                      shop={k: v for k, v in shop.items() if v is not None})  # fmt: skip

@@ -21,6 +21,8 @@ Lang = Literal[
     "hi-IN", "mr-IN", "en-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"
 ]
 
+Speaker = Literal["agent", "shop"]
+
 # Room for five digits only, so a real number cannot validate.
 MaskedPhone = Annotated[str, Field(pattern=r"^\+91 [0-9]{2}••• ••[0-9]{3}$")]
 
@@ -129,7 +131,7 @@ class CallTurn(_Event):
     type: Literal["call.turn"] = "call.turn"
     call_id: str
     turn_id: str
-    speaker: Literal["agent", "shop"]
+    speaker: Speaker
     text: str
     lang: Lang
     gloss_en: str | None = None

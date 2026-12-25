@@ -15,8 +15,13 @@ const validate = ajv.compile(schema);
 const seconds = (events: RunEvent[]) =>
   (Date.parse(events.at(-1)!.at) - Date.parse(events[0]!.at)) / 1000;
 
+// The demo runs are written by hand (scripts/make_fixtures.py). The `live-` ones are real calls, saved as they
+// happened, so they are held to the contract and the product rules but not to the script.
+const isLive = ([name]: [string, RunEvent[]]) => name.startsWith("live-");
+const demos = fixtures.filter((run) => !isLive(run));
+
 it("has the three demo runs", () => {
-  expect(fixtures.map(([name]) => name)).toEqual([
+  expect(demos.map(([name]) => name)).toEqual([
     "phaltan-declined", "phaltan-net-found", "phaltan-widen",
   ]);
 });
@@ -28,14 +33,12 @@ describe.each(fixtures)("%s", (name, events) => {
     }
   });
 
-  it("is one ordered run, 2 to 4 minutes long", () => {
+  it("is one ordered run", () => {
     expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
     expect(new Set(events.map((e) => e.run))).toEqual(new Set([name]));
     expect(events.map((e) => e.at)).toEqual(events.map((e) => e.at).toSorted());
     expect(events[0]!.type).toBe("run.started");
     expect(events.at(-1)!.type).toBe("run.ended");
-    expect(seconds(events)).toBeGreaterThanOrEqual(120);
-    expect(seconds(events)).toBeLessThanOrEqual(240);
   });
 
   it("holds no unmasked phone number, in any script", () => {
@@ -51,16 +54,36 @@ describe.each(fixtures)("%s", (name, events) => {
     }
   });
 
-  it("glosses every shop turn in English", () => {
-    for (const call of reduceAll(events).calls) {
-      for (const turn of call.turns) expect(turn.final && turn.gloss_en).toBeTruthy();
-    }
-  });
-
   it("never turns an unreached shop into a no", () => {
     for (const call of reduceAll(events).calls.filter((c) => !c.ended?.reached)) {
       const verdict = events.find((e) => e.type === "verdict.set" && e.call_id === call.call_id);
       expect(verdict).toMatchObject({ has_item: "unknown", p_yes: null });
+    }
+  });
+
+  it("folds to the same state twice, and when every event is delivered twice", () => {
+    const once = reduceAll(events);
+    expect(reduceAll(events)).toEqual(once);
+    expect(reduceAll(events.flatMap((e) => [e, e]))).toEqual(once);
+    expect(reduceAll(events, once)).toBe(once);
+    expect(stage(once)).toBe("done");
+  });
+
+  it("folds to the same state when the backfill arrives after live events", () => {
+    const cut = Math.floor(events.length / 2);
+    expect(reduceAll([...events.slice(cut), ...events])).toEqual(reduceAll(events));
+  });
+});
+
+describe.each(demos)("%s, as written", (_, events) => {
+  it("lasts 2 to 4 minutes", () => {
+    expect(seconds(events)).toBeGreaterThanOrEqual(120);
+    expect(seconds(events)).toBeLessThanOrEqual(240);
+  });
+
+  it("glosses every shop turn in English", () => {
+    for (const call of reduceAll(events).calls) {
+      for (const turn of call.turns) expect(turn.final && turn.gloss_en).toBeTruthy();
     }
   });
 
@@ -79,19 +102,6 @@ describe.each(fixtures)("%s", (name, events) => {
     events.forEach((event, i) => {
       if (event.type === "proposal.raised") expect(events[i + 1]?.type).toBe("proposal.answered");
     });
-  });
-
-  it("folds to the same state twice, and when every event is delivered twice", () => {
-    const once = reduceAll(events);
-    expect(reduceAll(events)).toEqual(once);
-    expect(reduceAll(events.flatMap((e) => [e, e]))).toEqual(once);
-    expect(reduceAll(events, once)).toBe(once);
-    expect(stage(once)).toBe("done");
-  });
-
-  it("folds to the same state when the backfill arrives after live events", () => {
-    const cut = Math.floor(events.length / 2);
-    expect(reduceAll([...events.slice(cut), ...events])).toEqual(reduceAll(events));
   });
 });
 

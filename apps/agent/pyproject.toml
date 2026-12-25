@@ -3,10 +3,27 @@ name = "reachable-agent"
 version = "0.1.0"
 description = "Reachable's voice agent and orchestrator"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pydantic>=2.12"]
+dependencies = [
+    "fastapi==0.168.4",
+    "httpx>=0.28",
+    "livekit-agents[sarvam]==1.9.7",
+    "livekit-api==2.1.0",
+    "pydantic>=2.12",
+    "python-dotenv>=1.1",
+    "uvicorn==0.58.0",
+]
+
+[project.scripts]
+reachable-agent = "reachable.call.worker:main"
+reachable-api = "reachable.api.app:main"
 
 [dependency-groups]
-dev = ["pytest>=9", "ruff>=0.14"]
+dev = [
+    "numpy>=2",
+    "pytest>=9",
+    "pytest-asyncio>=1.2",
+    "ruff>=0.14",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -17,6 +34,8 @@ packages = ["reachable"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 110

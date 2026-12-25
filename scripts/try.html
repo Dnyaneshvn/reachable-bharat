@@ -1,0 +1,71 @@
+<!doctype html>
+<!--
+  Be the shopkeeper: a bare page for testing /api/try by hand. Not the product's page, that is apps/web.
+
+    cd apps/agent && uv run reachable-agent dev
+    cd apps/agent && REACHABLE_WEB_ORIGINS=http://localhost:3001 uv run reachable-api
+    python3 -m http.server 3001 -d scripts     then open http://localhost:3001/try.html
+-->
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Be the shopkeeper</title>
+  <style>
+    body { font: 16px/1.5 system-ui; max-width: 44rem; margin: 2rem auto; padding: 0 1rem }
+    li[data-partial] { opacity: 0.5 }
+  </style>
+  <button id="ring">Ring me</button>
+  <button id="answer" disabled>Answer</button>
+  <button id="hangup" disabled>Hang up</button>
+  <strong id="status"></strong>
+  <ol id="turns"></ol>
+  <pre id="log"></pre>
+  <script type="module">
+    import { Room, RoomEvent } from "https://cdn.jsdelivr.net/npm/livekit-client@2/+esm";
+
+    const API = new URLSearchParams(location.search).get("api") ?? "http://localhost:8000";
+    const $ = (id) => document.getElementById(id);
+    let room, seen;
+
+    function show(event) {
+      if (seen.has(event.seq)) return;
+      seen.add(event.seq);
+      if (event.type === "call.turn") {
+        const line = document.getElementById(event.turn_id) ?? $("turns").appendChild(document.createElement("li"));
+        line.id = event.turn_id;
+        line.textContent = `${event.speaker} (${event.lang}): ${event.text}`;
+        line.toggleAttribute("data-partial", !event.final);
+        return;
+      }
+      if (event.type === "call.status") $("status").textContent = event.status;
+      const { v, run, at, type, ...rest } = event;
+      $("log").textContent += `${at.slice(11, 23)} ${type} ${JSON.stringify(rest)}\n`;
+    }
+
+    $("ring").onclick = async () => {
+      // Ask first, so the permission prompt doesn't eat the ringing time.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      $("turns").textContent = $("log").textContent = "";
+      seen = new Set();
+      const response = await fetch(`${API}/api/try`, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) return ($("status").textContent = body.error.message);
+      room = new Room();
+      room.on(RoomEvent.DataReceived, (data, _from, _kind, topic) => {
+        if (topic === "run-events") show(JSON.parse(new TextDecoder().decode(data)));
+      });
+      room.on(RoomEvent.TrackSubscribed, (track) => document.body.append(track.attach()));
+      room.on(RoomEvent.Disconnected, () => ($("answer").disabled = $("hangup").disabled = true));
+      await room.connect(body.live.url, body.live.token);
+      $("answer").disabled = $("hangup").disabled = false;
+      // What was sent before we joined.
+      const past = await (await fetch(`${API}/api/runs/${body.run_id}/events`)).json();
+      past.events.forEach(show);
+    };
+    $("answer").onclick = () => {
+      $("answer").disabled = true;
+      room.localParticipant.setMicrophoneEnabled(true);
+    };
+    $("hangup").onclick = () => room.disconnect();
+  </script>
+</html>

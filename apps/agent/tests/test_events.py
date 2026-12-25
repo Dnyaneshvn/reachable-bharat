@@ -12,8 +12,9 @@ RUNS = sorted((ROOT / "fixtures" / "runs").glob("*.jsonl"))
 SCHEMA = json.loads((ROOT / "packages/run/schema/run-event.schema.json").read_text(encoding="utf-8"))
 
 
-def test_the_three_fixtures_are_here() -> None:
-    assert [p.stem for p in RUNS] == ["phaltan-declined", "phaltan-net-found", "phaltan-widen"]
+def test_the_three_demo_runs_are_here() -> None:
+    demos = [p.stem for p in RUNS if not p.stem.startswith("live-")]
+    assert demos == ["phaltan-declined", "phaltan-net-found", "phaltan-widen"]
 
 
 @pytest.mark.parametrize("path", RUNS, ids=lambda p: p.stem)

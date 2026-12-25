@@ -1,0 +1,235 @@
+"""What the tools and the line turn into, as events."""
+
+import re
+from typing import Any
+
+import httpx
+import pytest
+from conftest import Clock
+
+from reachable.brief import DEMO
+from reachable.call import prompt
+from reachable.call.record import CallRecord
+from reachable.call.verdict import NOT_REACHED, Verdict, emit_verdict, judge, to_verdict
+from reachable.places import PHALTAN
+from reachable.runlog import read_events
+
+NATIONAL = "9" + "0" * 5 + "1234"  # invented, and built here so no whole number is in the repo
+SPOKEN = "नऊ शून्य शून्य शून्य शून्य शून्य एक दोन तीन चार"
+
+
+def events(record: CallRecord, type_: str) -> list[dict[str, Any]]:
+    skip = {"v", "run", "seq", "at", "type"}
+    found = [e.model_dump() for e in record.log.events if e.type == type_]
+    return [{k: v for k, v in event.items() if k not in skip} for event in found]
+
+
+def connect(record: CallRecord) -> None:
+    record.start()
+    record.status("ringing")
+    record.status("connected")
+
+
+def say(record: CallRecord, speaker: str, text: str) -> None:
+    if speaker == "shop":
+        record.shop_turn(text, "mr-IN", final=True)
+    else:
+        record.agent_turn(record.new_turn(), text, "mr-IN", final=True)
+
+
+def test_turns_share_an_id_until_final(record: CallRecord) -> None:
+    connect(record)
+    record.shop_turn("हो", "mr-IN", final=False)
+    record.shop_turn("हो आहे", "mr-IN", final=True)
+    record.shop_turn("तेराशे", "mr-IN", final=False)
+    assert [(t["turn_id"], t["final"]) for t in events(record, "call.turn")] == [
+        ("call-1-t1", False), ("call-1-t1", True), ("call-1-t2", False),
+    ]  # fmt: skip
+
+
+def test_interrupted_turn_is_replaced_by_what_was_heard(record: CallRecord) -> None:
+    connect(record)
+    turn = record.new_turn()
+    record.agent_turn(turn, "बरं. किंमत किती आहे?", "mr-IN", final=True)
+    record.agent_turn(turn, "बरं.", "mr-IN", final=True)
+    assert record.transcript() == "Agent: बरं."
+
+
+def test_found_with_a_price(record: CallRecord, clock: Clock) -> None:
+    connect(record)
+    say(record, "shop", "हो आहे, साडेतेराशे")
+    record.record_availability(True, "4 in stock")
+    record.record_price(1350)
+    clock.now = 21.4
+    record.end()
+    emit_verdict(record, Verdict("yes", 0.97, "4 in stock"))
+    assert events(record, "call.ended") == [{"call_id": "call-1", "duration_s": 21, "reached": True}]
+    assert events(record, "verdict.set") == [
+        {"lead_id": "lead-1", "call_id": "call-1", "has_item": "yes", "p_yes": 0.97, "price_inr": 1350,
+         "note": "4 in stock"}
+    ]  # fmt: skip
+
+
+def test_no_price_before_the_shopkeeper_speaks(record: CallRecord) -> None:
+    connect(record)
+    assert record.record_price(1350).startswith("Not saved")
+    assert record.price_inr is None
+
+
+def test_a_price_is_dropped_when_the_verdict_is_no(record: CallRecord) -> None:
+    connect(record)
+    say(record, "shop", "सिंगलची आहे, तीनशे")
+    record.record_price(300)
+    record.end()
+    emit_verdict(record, Verdict("no", 0.04))
+    assert "price_inr" not in events(record, "verdict.set")[0]
+
+
+def test_referral_without_a_number_is_a_lead(record: CallRecord) -> None:
+    connect(record)
+    record.record_referral("Shinde Traders", "शिंदे ट्रेडर्स", "near the ST stand")
+    record.record_referral("shinde traders")
+    assert events(record, "referral.captured") == [
+        {"call_id": "call-1", "from_lead_id": "lead-1", "name": "Shinde Traders",
+         "place_hint": "near the ST stand"}
+    ]  # fmt: skip
+    (lead,) = events(record, "lead.added")
+    assert (lead["source"], lead["referred_by"]) == ("referral", "lead-1")
+    assert lead["shop"]["name_local"] == "शिंदे ट्रेडर्स"
+    assert lead["shop"]["place"]["lat"] == 17.9912
+    assert "road_km" not in lead
+
+
+def test_unknown_place_falls_back_to_the_town_centre(record: CallRecord) -> None:
+    record.record_referral("Shinde Traders", place_hint="next to my cousin's house")
+    assert events(record, "lead.added")[0]["shop"]["place"]["lat"] == PHALTAN.lat
+
+
+def test_a_number_needs_a_read_back_and_an_answer(record: CallRecord) -> None:
+    connect(record)
+    say(record, "shop", SPOKEN)
+    assert record.record_referral("Shinde Traders", phone=NATIONAL).startswith("Not saved yet")
+    say(record, "agent", "9 0 0 0 0, 0 1 2 3 4, बरोबर?")
+    assert record.record_referral("Shinde Traders", phone=NATIONAL).startswith("Not saved yet")
+    assert events(record, "referral.captured") == []
+    say(record, "shop", "हो बरोबर")
+    assert record.record_referral("Shinde Traders", phone=NATIONAL).startswith("Saved")
+    assert events(record, "referral.captured")[0]["phone_masked"] == "+91 90••• ••234"
+    assert NATIONAL not in re.sub(r"\D", "", record.log.path.read_text().split('"type":"referral')[1])
+
+
+def test_an_incomplete_number_is_asked_for_again(record: CallRecord) -> None:
+    connect(record)
+    assert "9 digits" in record.record_referral("Shinde Traders", phone=NATIONAL[:9])
+
+
+def test_an_unconfirmed_number_is_dropped_but_the_shop_is_kept(record: CallRecord) -> None:
+    connect(record)
+    say(record, "shop", SPOKEN)
+    record.record_referral("Shinde Traders", phone=NATIONAL)
+    record.end()
+    assert "phone_masked" not in events(record, "referral.captured")[0]
+
+
+def test_a_late_number_updates_the_same_lead(record: CallRecord) -> None:
+    connect(record)
+    record.record_referral("Shinde Traders")
+    say(record, "agent", f"{NATIONAL}, बरोबर?")
+    say(record, "shop", "हो")
+    record.record_referral("Shinde Traders", phone=NATIONAL)
+    assert [(lead["lead_id"], "phone_masked" in lead["shop"]) for lead in events(record, "lead.added")] == [
+        ("lead-1-r1", False), ("lead-1-r1", True),
+    ]  # fmt: skip
+    assert len(events(record, "referral.captured")) == 1
+
+
+def test_no_number_reaches_the_log(record: CallRecord) -> None:
+    connect(record)
+    for text in (SPOKEN, NATIONAL, "90000 01234"):
+        say(record, "shop", text)
+        say(record, "agent", text)
+    record.record_availability(False, f"call {NATIONAL}")
+    record.end()
+    emit_verdict(record, NOT_REACHED)
+    for event in record.log.events:
+        text = f"{getattr(event, 'text', '')}{getattr(event, 'note', '')}"
+        assert "शून्य" not in text and not re.search(r"\d[\s\d]{5,}", text)
+
+
+async def test_nobody_answers(record: CallRecord) -> None:
+    record.start()
+    record.status("ringing")
+    record.status("no_answer")
+    record.end()
+
+    def no_network(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("Prism should not be asked about a call nobody answered")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(no_network)) as client:
+        emit_verdict(record, await judge(record, DEMO.item, client))
+    assert events(record, "call.ended") == [{"call_id": "call-1", "duration_s": 0, "reached": False}]
+    assert events(record, "verdict.set") == [
+        {"lead_id": "lead-1", "call_id": "call-1", "has_item": "unknown", "p_yes": None,
+         "note": "Nobody answered."}
+    ]  # fmt: skip
+
+
+async def test_picked_up_but_silent_is_not_reached(record: CallRecord) -> None:
+    connect(record)
+    say(record, "agent", "तुमच्याकडे मच्छरदाणी आहे का?")
+    record.end()
+    async with httpx.AsyncClient() as client:
+        assert await judge(record, DEMO.item, client) == NOT_REACHED
+
+
+async def test_prism_gets_the_masked_transcript(record: CallRecord) -> None:
+    connect(record)
+    say(record, "shop", f"नाही, शिंदेंना विचारा, {NATIONAL}")
+    asked: list[str] = []
+
+    def prism(request: httpx.Request) -> httpx.Response:
+        asked.append(request.content.decode())
+        return httpx.Response(200, json={"answers": {"answered": {"noul": 0.9}, "has_item": {"noul": 0.031}}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(prism)) as client:
+        assert await judge(record, DEMO.item, client) == Verdict("no", 0.031)
+    assert '"sarvam-prism"' in asked[0] and NATIONAL not in asked[0]
+
+
+@pytest.mark.parametrize(("said", "kept"), [(0.9, "4 in stock"), (0.2, None)])
+async def test_a_note_nobody_said_is_dropped(record: CallRecord, said: float, kept: str | None) -> None:
+    connect(record)
+    say(record, "shop", "हो आहे")
+    record.record_availability(True, "4 in stock")
+    nouls = {"answered": 0.9, "has_item": 0.9, "note_is_true": said}
+    answer = {"answers": {name: {"noul": noul} for name, noul in nouls.items()}}
+    prism = httpx.MockTransport(lambda _: httpx.Response(200, json=answer))
+    async with httpx.AsyncClient(transport=prism) as client:
+        assert await judge(record, DEMO.item, client) == Verdict("yes", 0.9, kept)
+
+
+@pytest.mark.parametrize(
+    ("answered", "has", "expected"),
+    [
+        (0.1, 0.9, Verdict("unknown", None)),
+        (0.9, 0.9, Verdict("yes", 0.9)),
+        (0.9, 0.1, Verdict("no", 0.1)),
+    ],
+)
+def test_verdicts(answered: float, has: float, expected: Verdict) -> None:
+    assert to_verdict(answered, has) == expected
+
+
+@pytest.mark.parametrize("lang", ["mr-IN", "hi-IN", "en-IN", "ta-IN"])
+def test_first_sentence_says_it_is_an_ai(lang: Any) -> None:  # noqa: ANN401
+    first = prompt.disclosure(lang)
+    assert "AI" in first
+    assert not re.search(r"[.?!।]\s", first)
+
+
+def test_the_log_reads_back_and_skips_a_half_written_line(record: CallRecord) -> None:
+    connect(record)
+    with record.log.path.open("a") as file:
+        file.write('{"v":1,"run":"run_te')
+    assert read_events(record.log.path) == record.log.events
+    assert [e.seq for e in record.log.events] == [1, 2, 3, 4]
