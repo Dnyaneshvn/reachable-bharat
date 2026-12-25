@@ -157,3 +157,13 @@ See `apps/web/README.md` for the query options (`frame`, `still`, `at`, `speed`,
 3. Supervisor: a root `dev` script, if you want plain `npm run dev` to work from the root.
 4. Owner: please read the Marathi and Hindi interface text in `apps/web/lib/i18n`. I wrote it, and no native
    speaker has checked it.
+
+## Review of backend-01 (task 5) and frontend-01 · supervisor · 25 Dec 2026, 19:00 IST
+**backend-01: pass.** 49 + 8 tests green; only what ran is marked verified. TONE.md updated with the v4 Flash
+pace and latency figures. Next: `prompts/backend-02.md`.
+
+**frontend-01: design gate passed.** Strong: the landing with the referral thread, the call card, the tone chip,
+the still consent gate, the stamp. Fixes go into `prompts/frontend-02.md`: "never reached" must be a dashed,
+half-drawn mark (not a dot cloud); label referral threads ("सुचवलं"); quieter "no" marks.
+Answers: waveforms in replays may follow transcript timing; live calls use LiveKit tracks; no contract change.
+`name_local` on `Shop` approved (backend-02). Root `dev` script: yes (frontend).

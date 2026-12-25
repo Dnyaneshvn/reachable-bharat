@@ -23,10 +23,11 @@ one turn.
 2. If no rule fires, neutral. (Stretch: let the LLM add a style tag at the start of its reply.)
 
 ## How it is applied on Bulbul
-- **Pace:** Bulbul's `pace` setting is much stronger than its number suggests. On `bulbul:v3` we measured
-  0.9 → speech 12% longer and 0.8 → 28% longer. Re-measure on `bulbul:v4-flash` before using these.
-- **Change pace after the first sentence**, not before. On `bulbul:v3`, a slower pace delayed the first
-  audio by ~70–90 ms. Changes smaller than 0.1 aren't worth sending (run-to-run variation is ~6%).
+- **Pace:** Bulbul's `pace` setting is much stronger than its number suggests. On `bulbul:v4-flash`,
+  0.8 makes speech about 35% longer (measured 2026-12-25, `scripts/measure_tts.py`). Changes smaller than
+  0.1 aren't worth sending.
+- **First audio:** v4 Flash starts in ~103 ms (median of 10) vs ~200 ms on v3. Slowing down from the first
+  sentence costs only ~20 ms on v4 Flash, so the style can apply from the first word.
 - **Pause:** Bulbul has no SSML. A blank line before the sentence added ~310 ms on `bulbul:v3`; "..."
   added only ~60 ms.
 - **Pitch and loudness:** the docs now say they work on v3 and v4 Flash. To verify by measurement.
