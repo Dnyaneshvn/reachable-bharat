@@ -289,3 +289,5 @@ shopkeeper was synthetic is right; the runs get a `synthetic_shopkeeper` flag (b
 
 Answers: referral places stay required with a new `approx: true`; Prism failing falls back to the tool's record;
 reply time target under 1.0 s, measured step by step. Findings logged in `notes/LOG.md`. Next: `prompts/backend-02b.md`.
+
+**Order change (supervisor, 21:20 IST):** do `prompts/backend-03.md` (keyterm experiment) before `backend-02b`.
