@@ -1,0 +1,61 @@
+# Run-event contract (v1)
+
+The single agreement between the agent (Python) and the web app (TypeScript). The agent emits events;
+the web folds them into what it shows. If it isn't in an event, the UI doesn't know it.
+
+Owner: backend. Changes: propose in `notes/HANDOFF.md`, the supervisor approves, the backend updates
+`packages/run`, the Python mirror and the fixtures in the same commit, and bumps `v` if it breaks
+anything.
+
+## Rules
+1. **Events are facts that happened**, in past tense, never snapshots.
+2. **Nothing derived is emitted.** No counts, stages, rankings or "progress %". The reducer and selectors
+   compute those. (Road distance is a fact we look up once, so it travels on `lead.added`.)
+3. **Order by `seq`.** The reducer ignores an event whose `seq` it has already applied (idempotent), so
+   replays and reconnects are safe.
+4. **No real phone numbers in events.** Use `phone_masked` (`+91 98••• ••210`). The real number lives
+   only in the agent's private store.
+5. Text is stored in the language it was spoken in. `gloss_en` is an optional English line for the UI.
+
+## Envelope (every event)
+```ts
+{ v: 1, run: string, seq: number, at: string /* ISO 8601, UTC */, type: string, ...payload }
+```
+
+## Events
+| `type` | Payload | Notes |
+|---|---|---|
+| `run.started` | `buyer_lang: Lang`, `origin: Place` | first event of every run |
+| `brief.set` | `item: string`, `must_have: string[]`, `budget_inr?: number`, `area: Place & { radius_km: number }`, `source: "text" \| "voice" \| "photo"` | may be sent again if the buyer edits it |
+| `lead.added` | `lead_id`, `shop: Shop`, `source: "buyer" \| "map" \| "referral"`, `referred_by?: lead_id`, `road_km?: number` | |
+| `call.started` | `call_id`, `lead_id`, `attempt: number` | |
+| `call.status` | `call_id`, `status: "dialing" \| "ringing" \| "connected" \| "no_answer" \| "busy" \| "failed"` | |
+| `call.turn` | `call_id`, `turn_id`, `speaker: "agent" \| "shop"`, `text`, `lang: Lang`, `gloss_en?`, `final: boolean` | partials (`final: false`) may be replaced by the final with the same `turn_id` |
+| `tone.applied` | `call_id`, `turn_id`, `style: "repair" \| "brisk" \| "calm_exit" \| "grateful"`, `reason: string` | only when not neutral; `reason` is short, shown in the UI |
+| `call.ended` | `call_id`, `duration_s: number`, `reached: boolean` | |
+| `verdict.set` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `p_yes: number \| null`, `price_inr?: number`, `note?: string` | `p_yes` from Sarvam Prism; `unknown` when not reached |
+| `referral.captured` | `call_id`, `from_lead_id`, `name: string`, `place_hint?: string`, `phone_masked?: string` | normally followed by a `lead.added` with `source: "referral"` |
+| `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget"`, `message: string`, `to_area?: Place & { radius_km }`, `new_leads?: number` | the run is paused until answered |
+| `proposal.answered` | `proposal_id`, `accepted: boolean` | |
+| `summary.ready` | `lang: Lang`, `text: string`, `text_en: string`, `audio_url?: string`, `picks: { lead_id, price_inr?, road_km? }[]` | |
+| `run.ended` | `reason: "found" \| "exhausted" \| "declined" \| "stopped"` | last event |
+
+```ts
+type Lang = "hi-IN" | "mr-IN" | "en-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN"
+type Place = { name: string, lat: number, lng: number }
+type Shop  = { id: string, name: string, kind?: string, place: Place, phone_masked?: string }
+```
+
+## Derived (selectors, never events)
+- `stage(state)`: `"briefing" | "searching" | "calling" | "paused" | "summarising" | "done"`.
+  **`paused` wins over everything** while a proposal is open, so the UI can never show activity during a
+  pause.
+- `activeCall(state)`, `leads(state)` with their latest verdict, `coverage(state)` (reached / tried /
+  total), `ranked(state)` (has it first, then by `p_yes`, then by `road_km`).
+- A shop's state for the map: `unreached | dialing | connected | yes | no | unknown`.
+
+## Transport
+- **Live:** LiveKit data messages on topic `run-events`, one JSON event per message. Late joiners fetch
+  `GET /api/runs/:id/events` and then continue live, dropping duplicates by `seq`.
+- **Replay:** `fixtures/runs/<name>.jsonl`, one event per line. The player re-times by `at`, with a speed
+  control.

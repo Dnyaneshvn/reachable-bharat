@@ -4,6 +4,20 @@ Read before changing anything: `docs/PRODUCT.md` (what and why), `docs/ARCHITECT
 `docs/SARVAM.md` (API facts, verified vs unverified), `docs/PLAN.md` (what is next), and the latest
 entries in `notes/LOG.md`.
 
+## Who does what
+| Role | Owns | Never edits |
+|---|---|---|
+| **Backend builder** (Claude) | `packages/run/`, `apps/agent/`, `scripts/`, `fixtures/`, `docs/API.md`, `docs/SARVAM.md` | `apps/web/`, `design/` |
+| **Frontend builder** (Codex) | `apps/web/`, `design/` | everything the backend owns |
+| **Supervisor** (Claude) | `prompts/`, `docs/` (other files), `notes/LOG.md`, reviews in `notes/HANDOFF.md` | product code |
+
+- Work comes as prompt files in `prompts/` (`backend-NN.md`, `codex-NN.md`). Do only what the prompt asks.
+- Finish by appending your report to `notes/HANDOFF.md`, then stop for review.
+- **The contract (`docs/CONTRACT.md`, `packages/run`) changes only through the backend**, after a request
+  in `notes/HANDOFF.md` and supervisor approval.
+- The browser never calls Sarvam and never holds a key. All Sarvam calls are in `apps/agent`.
+- Both builders commit to `main`, only in their own folders. `git pull --rebase` before every push.
+
 ## Hackathon rules that shape the work
 - **All code is new, written from 25 Dec 2026.** Do not copy files or code from `~/Desktop/aurorax`,
   `~/Desktop/reachable` or `~/Desktop/bolna`. Reuse ideas and lessons (`notes/LESSONS.md`), not code.

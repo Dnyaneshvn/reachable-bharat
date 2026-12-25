@@ -1,4 +1,4 @@
-# Reachable Bharat
+# Reachable
 
 **Making the offline market reachable, in the languages India actually speaks.**
 
@@ -11,8 +11,12 @@ stops and asks you before it widens the search to the next town.
 Most small shops in tier-2 and tier-3 India have no website, no listing and no stock online. A phone call
 is the only way to find out what they have. Reachable makes that call for you.
 
-Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
-track **Stop Procrastinating** (an agent that gets everyday tasks done for you).
+## Why now, and who pays
+
+Voice AI in Indian languages only recently got good enough to hold a mixed Marathi–Hindi–English phone
+call. That makes the offline market searchable for the first time. Buyers pay per search they would
+otherwise spend an afternoon on; later, shops can pay to be found (they get leads they would never see
+online).
 
 ## Built on Sarvam
 
@@ -53,3 +57,8 @@ demo/           Demo video script, screenshots, before/after audio
 
 Coming on Day 2. You will need Python 3.12, Node 24, a Sarvam API key and a LiveKit Cloud project.
 Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
+
+## Hackathon
+
+Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
+track **Stop Procrastinating**.

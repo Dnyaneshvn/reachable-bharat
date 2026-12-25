@@ -32,11 +32,13 @@ Tick items as they land. Anything not done by its day moves down, never silently
 - [ ] Summary: `sarvam-105b` → Mayura → Bulbul read-aloud, in the buyer's language
 - [ ] 10 languages working; test each one with a short scripted call
 - [ ] Replay mode with recorded runs. 5 posts
+- [ ] **Real-world proof:** 3–5 real searches with real shops that agreed to be called (shops you or
+      friends know). Record shops called, minutes taken, distance found vs the nearest city option.
+      These numbers go in the README and the demo video
 
 ## Day 5 · Mon 29 Dec: ship
 - [ ] README with setup steps, screenshots, and what was built when
 - [ ] Demo video (2 min, the Phaltan story in `PRODUCT.md`)
-- [ ] One real phone call to a consenting shop, if telephony is ready
 - [ ] Final submission (Discord instructions) → **Shipped**
 - [ ] Last update and posts **before ~9 PM IST**. Everything closes at midnight
 
@@ -51,3 +53,9 @@ most testing; save live calls for the demo.
 | Real telephony not ready | Browser `/try` + replay is the live link; real call only in the video |
 | Credits run out | Replay fixtures; scripted short calls; ask on Discord |
 | Bulbul v4 latency too high | `bulbul:v3` with its measured settings |
+
+## If time runs short, cut in this order
+1. Real telephony (keep browser calls + replays)  2. Extra pages  3. Languages beyond the first 5
+4. Dictate (keep only if it really carries the buyer's voice input)
+
+**Never cut:** the end-to-end search, the consent gate, the tone layer, the ledger result, real-world proof.
