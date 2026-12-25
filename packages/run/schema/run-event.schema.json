@@ -290,6 +290,10 @@
         "name": {
           "type": "string"
         },
+        "name_local": {
+          "type": "string",
+          "description": "The name in the shop's own script, e.g. शिंदे ट्रेडर्स."
+        },
         "kind": {
           "type": "string"
         },

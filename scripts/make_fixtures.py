@@ -44,10 +44,10 @@ class Run:
         event |= {k: v for k, v in payload.items() if v is not ...}
         self.events.append(event)
 
-    def lead(self, lead_id, name, kind, street, lat, lng, phone, source, km, referred_by=...) -> None:
+    def lead(self, lead_id, name, name_local, kind, street, lat, lng, phone, source, km, referred_by=...) -> None:
         place = {"name": street, "lat": lat, "lng": lng}
-        shop = {"id": lead_id.replace("lead", "shop"), "name": name, "kind": kind, "place": place,
-                "phone_masked": phone}
+        shop = {"id": lead_id.replace("lead", "shop"), "name": name, "name_local": name_local,
+                "kind": kind, "place": place, "phone_masked": phone}
         self.emit("lead.added", lead_id=lead_id, shop=shop, source=source, referred_by=referred_by,
                   road_km=km)
 
@@ -150,19 +150,19 @@ def net_found() -> None:
     r.emit("brief.set", item="डबल बेडची मच्छरदाणी", item_en="Double-bed mosquito net", must_have=["चेनवाली, उघडता येणारी"], budget_inr=1500,
            area={**PHALTAN, "radius_km": 5}, source="photo")
     r.wait(1.1)
-    r.lead("lead-1", "Varad Bedding House", "bedding", "Ring Road", 17.9854, 74.4359, "+91 98••• ••142",
+    r.lead("lead-1", "Varad Bedding House", "वरद बेडिंग हाऊस", "bedding", "Ring Road", 17.9854, 74.4359, "+91 98••• ••142",
            "buyer", 1.0)
     r.wait(0.8)
-    r.lead("lead-2", "Suyog Mattress", "bedding", "Jalmandir Road", 17.9877, 74.4334, "+91 94••• ••507",
+    r.lead("lead-2", "Suyog Mattress", "सुयोग मॅट्रेस", "bedding", "Jalmandir Road", 17.9877, 74.4334, "+91 94••• ••507",
            "map", 0.6)
     r.wait(0.3)
-    r.lead("lead-3", "Tanmay General Stores", "general store", "MSEB Colony", 17.9879, 74.4345,
+    r.lead("lead-3", "Tanmay General Stores", "तन्मय जनरल स्टोअर्स", "general store", "MSEB Colony", 17.9879, 74.4345,
            "+91 70••• ••618", "map", 0.7)
     r.wait(0.3)
-    r.lead("lead-4", "Haridas Cloth Stores", "cloth", "Pandharpur Road", 17.9971, 74.4326,
+    r.lead("lead-4", "Haridas Cloth Stores", "हरिदास क्लॉथ स्टोअर्स", "cloth", "Pandharpur Road", 17.9971, 74.4326,
            "+91 99••• ••033", "map", 0.8)
     r.wait(0.3)
-    r.lead("lead-5", "Gharkul Home Needs", "home goods", "Dahiwadi Phaltan Road", 17.9862, 74.4392,
+    r.lead("lead-5", "Gharkul Home Needs", "घरकुल होम नीड्स", "home goods", "Dahiwadi Phaltan Road", 17.9862, 74.4392,
            "+91 88••• ••271", "map", 1.3)
 
     r.call("lead-1").no_answer(21)
@@ -187,7 +187,7 @@ def net_found() -> None:
     c.shop("हो हो, बरोबर.", "Yes, yes, that's right.")
     c.end("no", 0.02, "Only mattresses and pillows.")
     r.wait(0.7)
-    r.lead("lead-6", "Shinde Traders", "home goods", "Phaltan ST Stand Road", 17.9912, 74.4372,
+    r.lead("lead-6", "Shinde Traders", "शिंदे ट्रेडर्स", "home goods", "Phaltan ST Stand Road", 17.9912, 74.4372,
            "+91 98••• ••364", "referral", 0.9, referred_by="lead-2")
 
     c = r.call("lead-3")
@@ -257,13 +257,13 @@ def widen() -> None:
     r.emit("brief.set", item="वयस्कर माणसांसाठी वॉकर", item_en="Walker for an elderly person", must_have=["घडी होणारा", "उंची कमी-जास्त होणारा"],
            budget_inr=2500, area={**PHALTAN, "radius_km": 5}, source="voice")
     r.wait(1.0)
-    r.lead("lead-1", "Anushka Medical", "pharmacy", "Phaltan ST Stand Road", 17.9911, 74.4369,
+    r.lead("lead-1", "Anushka Medical", "अनुष्का मेडिकल", "pharmacy", "Phaltan ST Stand Road", 17.9911, 74.4369,
            "+91 97••• ••485", "map", 0.9)
     r.wait(0.3)
-    r.lead("lead-2", "Madhura Medical", "pharmacy", "Ring Road", 17.9896, 74.4381, "+91 82••• ••950",
+    r.lead("lead-2", "Madhura Medical", "मधुरा मेडिकल", "pharmacy", "Ring Road", 17.9896, 74.4381, "+91 82••• ••950",
            "map", 1.1)
     r.wait(0.3)
-    r.lead("lead-3", "Ruturaj Medical & Surgical", "surgical supplies", "Pandharpur Road", 17.9976, 74.4308,
+    r.lead("lead-3", "Ruturaj Medical & Surgical", "ऋतुराज मेडिकल अँड सर्जिकल", "surgical supplies", "Pandharpur Road", 17.9976, 74.4308,
            "+91 94••• ••726", "buyer", 0.9)
 
     c = r.call("lead-1")
@@ -307,10 +307,10 @@ def widen() -> None:
     r.wait(11.3)
     r.emit("proposal.answered", proposal_id="prop-1", accepted=True)
     r.wait(0.6)
-    r.lead("lead-4", "Nirdhar Surgical", "surgical supplies", "Patas Road, Baramati", 18.1534, 74.5676,
+    r.lead("lead-4", "Nirdhar Surgical", "निर्धार सर्जिकल", "surgical supplies", "Patas Road, Baramati", 18.1534, 74.5676,
            "+91 90••• ••318", "referral", BARAMATI_KM + 0.8, referred_by="lead-1")
     r.wait(0.3)
-    r.lead("lead-5", "Anvay Surgical", "surgical supplies", "Bhigwan Chowk, Baramati", 18.1501, 74.5751,
+    r.lead("lead-5", "Anvay Surgical", "अन्वय सर्जिकल", "surgical supplies", "Bhigwan Chowk, Baramati", 18.1501, 74.5751,
            "+91 95••• ••874", "referral", BARAMATI_KM + 0.3, referred_by="lead-3")
 
     c = r.call("lead-4")
@@ -325,7 +325,7 @@ def widen() -> None:
 
     c = r.call("lead-5")
     c.connect(4.3)
-    c.agent("नमस्कार, मी रीचेबलची AI असिस्टंट बोलतेय, फलटणच्या एका ग्राहकासाठी. रुतुराज मेडिकलने तुमचं नाव सुचवलं. "
+    c.agent("नमस्कार, मी रीचेबलची AI असिस्टंट बोलतेय, फलटणच्या एका ग्राहकासाठी. ऋतुराज मेडिकलने तुमचं नाव सुचवलं. "
             "घडीचा वॉकर आहे का?",
             "Hello, this is Reachable's AI assistant, calling for a customer in Phaltan. Ruturaj Medical "
             "suggested you. Do you have a folding walker?")
@@ -359,13 +359,13 @@ def declined() -> None:
     r.emit("brief.set", item="गीज़र का हीटिंग एलिमेंट, 2 kW", item_en="Geyser heating element, 2 kW", must_have=["15 लीटर गीज़र के लिए"], budget_inr=800,
            area={**PHALTAN, "radius_km": 5}, source="text")
     r.wait(1.0)
-    r.lead("lead-1", "Prasanna Electricals", "electrical", "Ring Road", 17.9824, 74.4289, "+91 91••• ••660",
+    r.lead("lead-1", "Prasanna Electricals", "प्रसन्न इलेक्ट्रिकल्स", "electrical", "Ring Road", 17.9824, 74.4289, "+91 91••• ••660",
            "map", 1.2)
     r.wait(0.3)
-    r.lead("lead-2", "Vedant Electric & Hardware", "electrical", "Sastewadi Road", 18.0009, 74.4345,
+    r.lead("lead-2", "Vedant Electric & Hardware", "वेदांत इलेक्ट्रिक अँड हार्डवेअर", "electrical", "Sastewadi Road", 18.0009, 74.4345,
            "+91 86••• ••209", "map", 1.6)
     r.wait(0.3)
-    r.lead("lead-3", "Shubhankar Appliance Service", "appliance repair", "Jalmandir Road", 17.9879, 74.4331,
+    r.lead("lead-3", "Shubhankar Appliance Service", "शुभंकर अप्लायन्स सर्व्हिस", "appliance repair", "Jalmandir Road", 17.9879, 74.4331,
            "+91 73••• ••541", "buyer", 0.6)
 
     c = r.call("lead-1")

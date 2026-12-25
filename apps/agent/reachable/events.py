@@ -67,6 +67,7 @@ class Area(Place):
 class Shop(_Model):
     id: str
     name: str
+    name_local: str | None = None
     kind: str | None = None
     place: Place
     phone_masked: MaskedPhone | None = None

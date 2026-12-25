@@ -47,7 +47,8 @@ anything.
 ```ts
 type Lang = "hi-IN" | "mr-IN" | "en-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN"
 type Place = { name: string, lat: number, lng: number }
-type Shop  = { id: string, name: string, kind?: string, place: Place, phone_masked?: string }
+type Shop  = { id: string, name: string, name_local?: string /* in the shop's own script */, kind?: string,
+               place: Place, phone_masked?: string }
 ```
 
 ## Derived (selectors, never events)

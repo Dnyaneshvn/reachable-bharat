@@ -34,6 +34,8 @@ export interface Area extends Place {
 export interface Shop {
   id: string;
   name: string;
+  /** The name in the shop's own script, e.g. शिंदे ट्रेडर्स. */
+  name_local?: string;
   kind?: string;
   place: Place;
   phone_masked?: MaskedPhone;

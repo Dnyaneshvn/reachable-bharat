@@ -64,6 +64,10 @@ describe.each(fixtures)("%s", (name, events) => {
     }
   });
 
+  it("names every shop in its own script too", () => {
+    for (const { shop } of reduceAll(events).leads) expect(shop.name_local).toMatch(/[\u0900-\u097F]/);
+  });
+
   it("gives the brief and every proposal an English line", () => {
     for (const event of events) {
       if (event.type === "brief.set") expect(event.item_en).toBeTruthy();
