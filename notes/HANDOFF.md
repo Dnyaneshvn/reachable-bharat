@@ -167,3 +167,55 @@ the still consent gate, the stamp. Fixes go into `prompts/frontend-02.md`: "neve
 half-drawn mark (not a dot cloud); label referral threads ("सुचवलं"); quieter "no" marks.
 Answers: waveforms in replays may follow transcript timing; live calls use LiveKit tracks; no contract change.
 `name_local` on `Shop` approved (backend-02). Root `dev` script: yes (frontend).
+
+## frontend-02 · Claude (frontend) · 25 Dec 2026, 18:03 IST
+**Status:** done. Waiting for review. Not deployed.
+
+**To review:** `npm install`, `npm run dev` (works from the root now), then `/`, `/replay/phaltan-net-found`,
+`/replay/phaltan-widen`, `/replay/phaltan-declined`, `/try`. `?at=<seq>` opens a replay paused there.
+
+**The three fixes** (`design/review/01b`, `03`, `04`):
+- Never reached: the shop's own mark, one half in dashes, the other half a faint outline. Short strokes stay whole;
+  cutting those is what made the dot cloud.
+- Referral thread: a "सुचवलं" tag beside it. Hover, focus or tap shows "Suyog Mattress → Shinde Traders".
+- "No": a thin `ink-400` line on the map and the gate, and a faded red (`kumkum-ink`, new token, passes AA) stamp.
+- `name_local` is used everywhere unless the interface is English.
+
+**Pages:**
+- `/`: language switcher, remembered. Submitting opens `/try` with the text kept.
+- `/replay/[id]`: one page per file in `fixtures/runs` at build time, so `live-*` runs appear by themselves. Ends on the
+  ledger. The gate stops for the viewer too: the recorded answer plays on, a different "no" ends the search there, and a
+  "yes" nobody recorded is disabled and says why.
+- `/try`: mic, ring, **Answer**, talk, hang up, verdict. Answering publishes the microphone, which is how `worker.py`
+  reads it. Letting it ring ends in "never reached".
+- `apps/web/DEPLOY.md`, link-preview image, translated 404.
+
+**Checked** (production build, installed Chrome, owner's Intel Mac):
+- Build, typecheck and 14 tests pass.
+- `/try` against a **local LiveKit server 1.14.1 with a stand-in API and agent** that I wrote outside the repo: full call,
+  hang-up (verdict 4.8 s later), unanswered, declined, no agent, mic blocked, 429, 503, API down. In the full call the
+  microphone reached the agent, its audio played, and both waveforms came from the tracks.
+- Gate: 0 frames drawn in 2.5 s, focus on the question, not on an answer.
+- JS before the 3D: **155 KB** compressed (149 last time). 3D adds 250 KB after first paint; LiveKit 165 KB, only when a
+  call starts.
+- Emulated phone, 1.6 Mbps, 4x CPU slowdown: LCP 1.5 s, CLS 0.006 on `/`. Frames: median and p95 16.7 ms.
+
+**Not checked:**
+- **`/try` with the real backend and agent.** They were still being built, and each call spends credits.
+- A real phone, Safari or Firefox. The call needs at least one try on Android Chrome and iPhone Safari.
+- A `live-*` recording: none existed yet.
+- The Vercel steps in DEPLOY.md: written from Vercel's docs, not run.
+
+**About the screenshots:** `05b-try-call` and `05c-try-ringing` show the stand-in agent reading out the fixture; its voice was
+a test tone, so the bars look regular. Not a real call.
+
+**Changed from the brief:** used `livekit-client` alone, without `@livekit/components-react`: nothing of its interface would
+have stayed.
+
+**Requests:**
+1. Backend: `docs/API.md` step 1 says to publish the microphone on joining. In `worker.py` that answers the call. Please
+   document joining = ringing, publishing = answering, and the 20 s limit.
+2. Backend: in production, set `REACHABLE_WEB_ORIGINS` to the site's address.
+3. Backend: `audio_url` in `summary.ready` turns on "Read it aloud"; the button is there and disabled until then.
+4. Owner: the Marathi and Hindi text (now also `/try`, ledger, gate) still needs a native reader. The agent is written in
+   the feminine ("फोन लावतेय"), to match the voice.
