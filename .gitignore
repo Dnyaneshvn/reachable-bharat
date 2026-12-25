@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+
+# audio and recordings of real people never go in git
+demo/raw/
+*.wav
+!demo/clips/*.wav
+
+# os
+.DS_Store

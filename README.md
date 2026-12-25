@@ -1,0 +1,55 @@
+# Reachable Bharat
+
+**Making the offline market reachable, in the languages India actually speaks.**
+
+Reachable is a voice agent that phones local shops on your behalf. You say what you need, for example
+*"openable mosquito net, double bed, near Phaltan"*, by voice, text or a photo of the product. It calls
+shops one by one in Marathi, Hindi or English (often all three in one sentence), finds out who has the item
+and at what price, and asks shops that don't have it who else might. When the local search runs dry, it
+stops and asks you before it widens the search to the next town.
+
+Most small shops in tier-2 and tier-3 India have no website, no listing and no stock online. A phone call
+is the only way to find out what they have. Reachable makes that call for you.
+
+Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
+track **Stop Procrastinating** (an agent that gets everyday tasks done for you).
+
+## Built on Sarvam
+
+| Sarvam product | What it does in Reachable |
+|---|---|
+| Saaras v4 | Hears the shopkeeper: realtime, code-mixed, language detected per call |
+| Bulbul v4 | The agent's voice, with a delivery style that changes each turn |
+| Sarvam 105B | Runs the call (`sarvam-105b-conversations`) and writes the search plan and summary (`sarvam-105b`) |
+| Sarvam Prism | Turns each call into a verdict: has it / doesn't / never reached, with a probability |
+| Mayura | Summary and shop quotes in the buyer's language |
+| Document AI | Reads a photo of a product label or old bill to get the exact item |
+| Dictate | The buyer describes what they need by voice |
+
+## Status
+
+Day 1: plan, product context and architecture. No product code yet. See [docs/PLAN.md](docs/PLAN.md).
+
+## What was built when
+
+This repo was started on 25 Dec 2026. All code here was written during the hackathon. The idea and the
+lessons come from an earlier personal prototype of mine; that prototype's code is not in this repo.
+[notes/LESSONS.md](notes/LESSONS.md) lists what was learned from it.
+
+## Layout
+
+```
+apps/agent      Python voice agent (LiveKit Agents + Sarvam)
+apps/web        Next.js app: start a search, watch calls live, replay past runs
+packages/run    Shared run-event contract (TypeScript), the single source of truth for the UI
+docs/           Product, architecture, Sarvam API notes, hackathon rules, plan
+notes/          Decision log, lessons, daily notes
+fixtures/runs   Recorded runs (.jsonl) for replay and tests
+scripts/        Dev and check scripts
+demo/           Demo video script, screenshots, before/after audio
+```
+
+## Setup
+
+Coming on Day 2. You will need Python 3.12, Node 24, a Sarvam API key and a LiveKit Cloud project.
+Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
