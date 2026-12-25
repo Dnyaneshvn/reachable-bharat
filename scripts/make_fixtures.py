@@ -27,7 +27,7 @@ STYLE_PACE = {"repair": 0.8, "brisk": 1.12, "calm_exit": 0.85, "grateful": 1.0}
 
 
 class Run:
-    def __init__(self, name: str, start: str, seed: int):
+    def __init__(self, name: str, start: str, seed: int) -> None:
         self.name = name
         self.now = datetime.fromisoformat(start).astimezone(UTC)
         self.rng = random.Random(seed)
@@ -65,7 +65,7 @@ class Call:
     """One phone call. An agent turn's `at` is when it starts speaking; a shop turn's final is when the
     transcript settles, just after they stop."""
 
-    def __init__(self, run: Run, lead_id: str, attempt: int):
+    def __init__(self, run: Run, lead_id: str, attempt: int) -> None:
         run.calls += 1
         self.run, self.lead_id, self.id = run, lead_id, f"call-{run.calls}"
         self.turns = 0

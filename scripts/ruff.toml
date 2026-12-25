@@ -1,0 +1,5 @@
+extend = "../apps/agent/pyproject.toml"
+
+[lint.per-file-ignores]
+# Mostly dialogue: long lines of speech, and small helpers that read better without annotations.
+"make_fixtures.py" = ["ANN", "E501"]
