@@ -103,3 +103,6 @@ so there was no accent, noise or phone line.
 - **Barge-in: quiet about 1.2 s after they start talking.** Most of that is Saaras noticing speech.
 - **Personas speaking Marathi:** Saaras transcribed both without a mistake. First audio, 8 alternating rounds:
   `ritu_hi_customer` 90 ms, `ishita_mr_conversational` 116 ms. Nobody has compared them by ear.
+- **Phone numbers:** 14 of 14 random ten-digit numbers, read out in Marathi, were right (realtime, straight to the API). A test
+  number with five zeros in a row was right 6 of 6 there, but came back with a sixth zero in 3 of 6 readings during calls. The
+  agent never saves a number that isn't ten digits, and reads the rest back.

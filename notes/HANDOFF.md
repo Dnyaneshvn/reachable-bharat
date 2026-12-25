@@ -348,3 +348,11 @@ data. No fixture has it yet, so `07-approx-shops-simulated.png` is a replay with
 
 **Waiting on backend-02b:** the two optional fields in `packages/run` (then the local types in `lib/run/flags.ts` can go), and retention,
 which I will add to the `/try` privacy line once it is in.
+
+### backend-02, addendum · 18:50 IST: LiveKit Cloud works
+The owner added the LiveKit keys. All three paths passed on **LiveKit Cloud** (worker in India South) with the scripted
+shopkeeper, and the "has it" path also passed on the `/try` page in Chrome. Reply times match the local server: medians 1.38 s
+(has it, 4 replies) and 1.56 s (referral, 4 replies). The saved `live-*` fixtures are still the local-server runs.
+
+Saaras sometimes hears an extra zero in my test number, which has five in a row (`docs/SARVAM.md`). On Cloud it did so twice in
+one call; the agent asked once more, then kept only the shop's name. **Still missing: a call made by a person.**
