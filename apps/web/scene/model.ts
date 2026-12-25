@@ -1,6 +1,7 @@
 /** What the town shows, folded from the run. Pure: the same state always gives the same picture. */
 import { shopState, type CallStatus, type RunState, type ShopState, type Speaker } from "@reachable/run";
 import { project } from "@/lib/map/project.ts";
+import { isApprox } from "@/lib/run/flags.ts";
 
 export interface ShopView {
   id: string;
@@ -10,6 +11,8 @@ export interface ShopView {
   x: number;
   z: number;
   state: ShopState;
+  /** Only roughly known, so it must not look like an exact spot. */
+  approx: boolean;
 }
 
 export interface ThreadView {
@@ -20,6 +23,8 @@ export interface ThreadView {
   to: string;
   state: ShopState;
   status: CallStatus | null;
+  /** It ends somewhere near the shop, not at it. */
+  approx: boolean;
 }
 
 export interface SceneModel {
@@ -46,19 +51,20 @@ export function sceneModel(state: RunState, speaking: Speaker | null): SceneMode
     name: lead.shop.name,
     ...flat(lead.shop.place),
     state: shopState(state, lead.lead_id),
+    approx: isApprox(lead.shop.place),
   }));
   const at = new Map(shops.map((s) => [s.id, s]));
   const threads: ThreadView[] = [];
   for (const lead of state.leads) {
     if (lead.referred_by && at.has(lead.referred_by)) {
-      threads.push({ id: `r-${lead.lead_id}`, kind: "referral", from: lead.referred_by, to: lead.lead_id, state: at.get(lead.lead_id)!.state, status: null });
+      threads.push({ id: `r-${lead.lead_id}`, kind: "referral", from: lead.referred_by, to: lead.lead_id, state: at.get(lead.lead_id)!.state, status: null, approx: at.get(lead.lead_id)!.approx });
     }
   }
   // One thread per shop, for its latest call.
   const latest = new Map(state.calls.map((c) => [c.lead_id, c]));
   for (const [leadId, call] of latest) {
     const shop = at.get(leadId);
-    if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status });
+    if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status, approx: shop.approx });
   }
   const active = shops.find((s) => s.state === "dialing" || s.state === "connected")?.id ?? null;
   return { origin: flat(state.started?.origin ?? { lat: 17.9908, lng: 74.4299 }), shops, threads, active, speaking };

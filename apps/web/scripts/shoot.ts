@@ -108,6 +108,8 @@ const REVIEW: [name: string, path: string][] = [
   ["04-replay-ledger", "/replay/phaltan-net-found?at=88"],
   ["04b-replay-widen-ledger", "/replay/phaltan-widen?at=81"],
   ["05-try", "/try?"],
+  ["06-live-partial", "/replay/live-found?at=13"],
+  ["06b-live-referral", "/replay/live-referral?at=50"],
 ];
 
 const mode = process.argv[2];

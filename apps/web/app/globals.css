@@ -37,7 +37,11 @@ ul, ol { list-style: none; padding: 0; }
 }
 /* Stills are photographs of a finished moment. */
 [data-still] *, [data-still] *::before, [data-still] *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
-[data-paused] * { animation-play-state: paused !important; }
+/* Only the words wait. Things that have arrived must finish arriving, or a paused page opens blank. */
+[data-paused] [data-word] { animation-play-state: paused !important; }
 
 [data-word] { animation: said var(--time-quick) linear both; animation-delay: var(--at); }
 @keyframes said { from { opacity: 0.28; } }
+
+/* The shopkeeper is talking and their words are not settled yet. */
+[data-pending] { color: var(--ink-300); }

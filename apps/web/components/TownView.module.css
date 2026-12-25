@@ -18,6 +18,8 @@
 .shop[data-state="yes"] > span { color: var(--leaf); }
 .shop:is([data-state="connected"], [data-state="yes"]) > span { font-size: var(--text-body); font-weight: 560; }
 .shop:not([data-state="unreached"], [data-state="dialing"]) i { display: none; }
+/* Roughly located: a circle to look inside, not a pin. */
+.shop[data-approx] i { width: 30px; height: 30px; margin: -15px; border-style: dashed; border-radius: 50%; }
 
 .place[data-town] > span { font-size: var(--text-title); font-weight: 520; font-stretch: 100%; color: var(--paper); }
 

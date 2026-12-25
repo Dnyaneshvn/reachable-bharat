@@ -104,5 +104,15 @@
   "try.pickup": "फोन उचला",
   "try.decline": "उचलू नका",
   "try.ringing": "किंवा वाजू द्या. मग रीचेबल “कळलं नाही” असं लिहिते, “नाही” असं नाही.",
-  "ledger.sureWhy": "या उत्तराबद्दल आम्हाला किती खात्री आहे"
+  "ledger.sureWhy": "या उत्तराबद्दल आम्हाला किती खात्री आहे",
+  "call.speaking": "बोलतायत",
+  "map.approx": "अंदाजे ठिकाण",
+  "synthetic.label": "चाचणी कॉल: दुकानदाराचा आवाज कृत्रिम आहे",
+  "synthetic.group": "कृत्रिम दुकानदारासोबतचे चाचणी कॉल",
+  "outcome.price": "आहे, {price}",
+  "outcome.yes": "आहे",
+  "outcome.referred": "नाही, {shop} सुचवलं",
+  "outcome.no": "नाही",
+  "outcome.unanswered": "कोणी फोन उचलला नाही",
+  "outcome.unknown": "फोन उचलला, पण नक्की कळलं नाही"
 }

@@ -5,8 +5,8 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import type { Translate } from "@/lib/i18n/index.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import { speeches } from "@/lib/run/speech.ts";
+import { isPending, Said } from "./Said.tsx";
 import css from "./Transcript.module.css";
-import { Words } from "./Words.tsx";
 
 const clockTime = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -45,8 +45,8 @@ export function Transcript({ events, call, clock, t }: { events: readonly RunEve
           <time>{clockTime((spoken[i]?.from ?? start) - start)}</time>
           <div>
             <span className="sr-only">{t(`speaker.${turn.speaker}`)}: </span>
-            <p lang={turn.lang} className={css.said}><Words text={turn.text} speech={spoken[i]} clock={clock} /></p>
-            {turn.gloss_en && <p lang="en" className={css.gloss}>{turn.gloss_en}</p>}
+            <p lang={turn.lang} className={css.said}><Said turn={turn} speech={spoken[i]} clock={clock} t={t} /></p>
+            {turn.gloss_en && !isPending(turn) && <p lang="en" className={css.gloss}>{turn.gloss_en}</p>}
           </div>
         </li>
       ))}

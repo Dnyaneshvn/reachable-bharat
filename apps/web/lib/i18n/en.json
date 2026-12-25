@@ -104,5 +104,15 @@
   "try.pickup": "Answer",
   "try.decline": "Don't answer",
   "try.ringing": "Or let it ring. Then Reachable writes “never reached”, not “doesn't have it”.",
-  "ledger.sureWhy": "How sure we are of this answer"
+  "ledger.sureWhy": "How sure we are of this answer",
+  "call.speaking": "speaking",
+  "map.approx": "approximate location",
+  "synthetic.label": "Test call: the shopkeeper is a synthetic voice",
+  "synthetic.group": "Test calls with a synthetic shopkeeper",
+  "outcome.price": "Has it, {price}",
+  "outcome.yes": "Has it",
+  "outcome.referred": "No, referred to {shop}",
+  "outcome.no": "Doesn't have it",
+  "outcome.unanswered": "Nobody answered",
+  "outcome.unknown": "Answered, but no clear answer"
 }

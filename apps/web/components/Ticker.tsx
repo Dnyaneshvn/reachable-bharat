@@ -5,7 +5,7 @@ import type { Clock } from "@/lib/run/clock.ts";
 import { speeches } from "@/lib/run/speech.ts";
 import { Mark } from "./Mark.tsx";
 import css from "./Ticker.module.css";
-import { Words } from "./Words.tsx";
+import { isPending, Said } from "./Said.tsx";
 import { ToneChip } from "./Transcript.tsx";
 
 /** The latest call in three lines: who, what was just said, and what it means in English. */
@@ -32,9 +32,9 @@ export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: 
         <div className={css.said} key={turn.turn_id}>
           {tone && <ToneChip tone={tone} t={t} />}
           <p lang={turn.lang} data-speaker={turn.speaker}>
-            <Words text={turn.text} speech={speeches(state.events, call).at(-1)} clock={clock} />
+            <Said turn={turn} speech={speeches(state.events, call).at(-1)} clock={clock} t={t} />
           </p>
-          <p lang="en" className={css.gloss}>{turn.gloss_en ?? "\u00a0"}</p>
+          <p lang="en" className={css.gloss}>{(!isPending(turn) && turn.gloss_en) || "\u00a0"}</p>
         </div>
       )}
     </section>

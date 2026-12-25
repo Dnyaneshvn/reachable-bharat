@@ -21,3 +21,12 @@ test("a referral is a thread between two shops, and each called shop has one fro
   expect(threads.filter((t) => t.kind === "call")).toHaveLength(5);
   expect(threads.every((t) => t.kind === "referral" || t.from === null)).toBe(true);
 });
+
+test("only a roughly located shop, and its threads, are marked approximate", () => {
+  const rough = events.map((e) => e.type === "lead.added" && e.lead_id === "lead-6"
+    ? { ...e, shop: { ...e.shop, place: { ...e.shop.place, approx: true } } } : e);
+  const { shops, threads } = sceneModel(reduceAll(rough), null);
+  expect(shops.filter((s) => s.approx).map((s) => s.id)).toEqual(["lead-6"]);
+  expect(threads.filter((t) => t.approx).every((t) => t.to === "lead-6")).toBe(true);
+  expect(threads.some((t) => t.approx)).toBe(true);
+});

@@ -11,7 +11,7 @@ export interface Layout extends Size {
   /** A mark's radius across and, because it lies on the ground, up and down. */
   mark: { rx: number; ry: number };
   origin: Point;
-  shops: (Point & { id: string; state: ShopState })[];
+  shops: (Point & { id: string; state: ShopState; approx?: boolean })[];
   threads: { id: string; kind: "call" | "referral"; points: Point[]; drawn: boolean }[];
   places: (Point & { id: string; town: boolean })[];
 }
@@ -33,12 +33,19 @@ export type Before = Map<string, number>;
 
 const GAP = 5;
 const DOT = 4;
+/** The dashed circle that stands for "somewhere here" (TownView.module.css). */
+const ROUGH = 15;
 const COLLIDES = 1000;
 /** A thread through a name makes it hard to read, but is better than no name. */
 const CROSSED = 14;
 const LATER_SPOT = 3;
 const STAY = 8;
 
+const radii = (s: Layout["shops"][number], mark: Layout["mark"]) => {
+  if (tried(s.state)) return mark;
+  const r = s.approx ? ROUGH : DOT;
+  return { rx: r, ry: r };
+};
 const tried = (s: ShopState) => s !== "unreached" && s !== "dialing";
 
 function around(at: Point, { rx, ry }: { rx: number; ry: number }, { w, h }: Size): Point[] {
@@ -61,7 +68,7 @@ function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {
     add(s.id, (size) => ({
       rank: main ? 0 : tried(s.state) ? 3 : 4,
       keep: main,
-      spots: around(s, tried(s.state) ? l.mark : dot, size),
+      spots: around(s, radii(s, l.mark), size),
     }));
   }
   for (const t of l.threads) {
@@ -110,7 +117,7 @@ export function arrange(l: Layout, sizes: ReadonlyMap<string, Size>, before: Bef
   const cost = (at: Point, { w, h }: Size, own: string | undefined) => {
     let sum = 0;
     for (const s of l.shops) {
-      const { rx, ry } = tried(s.state) ? l.mark : { rx: DOT, ry: DOT };
+      const { rx, ry } = radii(s, l.mark);
       // The point of the box nearest the mark's centre, measured in mark radii.
       const dx = Math.max(0, Math.abs(at.x - s.x) - w / 2) / rx;
       const dy = Math.max(0, Math.abs(at.y - s.y) - h / 2) / ry;

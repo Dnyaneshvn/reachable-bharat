@@ -104,5 +104,15 @@
   "try.pickup": "फ़ोन उठाएँ",
   "try.decline": "न उठाएँ",
   "try.ringing": "या बजने दीजिए। तब रीचेबल “पता नहीं चला” लिखती है, “नहीं” नहीं।",
-  "ledger.sureWhy": "इस जवाब पर हमें कितना भरोसा है"
+  "ledger.sureWhy": "इस जवाब पर हमें कितना भरोसा है",
+  "call.speaking": "बोल रहे हैं",
+  "map.approx": "अंदाज़न जगह",
+  "synthetic.label": "टेस्ट कॉल: दुकानदार की आवाज़ कृत्रिम है",
+  "synthetic.group": "कृत्रिम दुकानदार के साथ टेस्ट कॉल",
+  "outcome.price": "है, {price}",
+  "outcome.yes": "है",
+  "outcome.referred": "नहीं, {shop} का नाम बताया",
+  "outcome.no": "नहीं है",
+  "outcome.unanswered": "किसी ने फ़ोन नहीं उठाया",
+  "outcome.unknown": "फ़ोन उठाया, पर साफ़ जवाब नहीं मिला"
 }

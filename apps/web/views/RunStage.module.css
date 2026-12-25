@@ -5,6 +5,11 @@
 .credit { left: var(--space-5); bottom: var(--space-3); }
 
 .panel { position: absolute; inset: 0 0 0 auto; width: min(56%, 820px); overflow-y: auto; background: var(--ink-800); border-left: 1px solid var(--ink-700); }
+.panel { display: flex; flex-direction: column; }
+.panel > :last-child { flex: 1 0 auto; }
+/* The brief and the call fill what is left and scroll inside; the ledger is as long as it is. */
+.panel.fits > :last-child { flex: 1 1 0; }
+.notice { flex: none; padding: var(--space-2) var(--space-6); background: var(--ink-700); font-size: var(--text-small); line-height: 1.5; }
 .panel:focus-visible { outline-offset: -3px; }
 .gate { position: absolute; top: 50%; right: 7%; transform: translateY(-50%); width: min(37rem, 46%); max-height: 100%; overflow-y: auto; }
 .note { position: absolute; right: 7%; bottom: var(--space-8); width: min(32rem, 40%); }
@@ -19,6 +24,7 @@
   .credit { left: var(--space-4); top: calc(20% - 1.5rem); bottom: auto; }
   .stage:is([data-phase="gate"], [data-phase="leaving"], [data-phase="stopped"]) .credit { top: 2.9rem; }
   .panel { inset: 20% 0 0; width: auto; border-left: 0; border-top: 1px solid var(--ink-700); }
+  .notice { padding-inline: var(--space-4); }
   .gate { inset: auto 0 0; transform: none; width: auto; }
   .note { left: var(--space-4); right: var(--space-4); width: auto; bottom: var(--space-7); }
 }

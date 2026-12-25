@@ -7,6 +7,8 @@ import { LinkButton } from "@/components/Button.tsx";
 import { Scrubber } from "@/components/Scrubber.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
+import { isSynthetic } from "@/lib/run/flags.ts";
+import { outcomeTitle } from "@/lib/run/outcome.ts";
 import { phase } from "@/lib/run/phase.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import { useReplay } from "@/lib/run/use-replay.ts";
@@ -45,10 +47,18 @@ export function ReplayView({ events, others }: { events: RunEvent[]; others: Rec
       <LinkButton href="/try" look="main" on={state.summary ? "paper" : "dark"}>{t("replay.try")}</LinkButton>
       <p>{t("replay.more")}</p>
       <ul>
-        {others.map((o) => (
+        {others.filter((o) => !o.test).map((o) => (
           <li key={o.id}><Link href={`/replay/${o.id}`}>{lang === "en" ? o.item_en ?? o.item : o.item}</Link></li>
         ))}
       </ul>
+      {others.some((o) => o.test) && (
+        <>
+          <p>{t("synthetic.group")}</p>
+          <ul>
+            {others.map((o) => o.test && <li key={o.id}><Link href={`/replay/${o.id}`}>{outcomeTitle(o.test, t)}</Link></li>)}
+          </ul>
+        </>
+      )}
     </nav>
   );
 
@@ -57,6 +67,7 @@ export function ReplayView({ events, others }: { events: RunEvent[]; others: Rec
       <RunStage
         {...{ state, clock, playing, lang, setLang, answer, recorded }}
         wide={events.some((e) => e.type === "proposal.raised")}
+        notice={isSynthetic(state.started) ? t("synthetic.label") : undefined}
         after={more}
         // A recorded single call has no summary; its card is the end of it.
         callActions={state.ended && (

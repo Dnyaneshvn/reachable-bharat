@@ -175,9 +175,9 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
         {leads(state).map((lead) => {
           const shop = model.shops.find((s) => s.id === lead.lead_id)!;
           return (
-            <li key={lead.lead_id} ref={label(lead.lead_id)} className={css.shop} data-state={shop.state}>
+            <li key={lead.lead_id} ref={label(lead.lead_id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined}>
               <i />
-              <span>{shopName(lead.shop, t.lang)}</span>
+              <span>{shopName(lead.shop, t.lang)}{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}</span>
             </li>
           );
         })}

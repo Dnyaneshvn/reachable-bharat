@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { translator } from "@/lib/i18n/index.ts";
+import { outcomeTitle } from "@/lib/run/outcome.ts";
 import { recording, recordingIds, recordingList } from "@/lib/run/recordings.ts";
 import { ReplayView } from "@/views/ReplayView.tsx";
 
@@ -11,7 +13,8 @@ interface Props { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const run = (await recordingList()).find((r) => r.id === id);
-  return { title: `${run?.item_en ?? run?.item ?? id} · Reachable` };
+  const what = run?.test ? `Test call: ${outcomeTitle(run.test, translator("en"))}` : run?.item_en ?? run?.item ?? id;
+  return { title: `${what} · Reachable` };
 }
 
 export default async function ReplayPage({ params }: Props) {

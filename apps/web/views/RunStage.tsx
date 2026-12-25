@@ -32,6 +32,8 @@ interface Props {
   /** Shown instead of what the run would show, e.g. before there is a run. */
   panel?: ReactNode;
   origin?: string;
+  /** Something the viewer must know about this run, kept in sight above the panel. */
+  notice?: string | undefined;
   callActions?: ReactNode;
   /** Under the last line of the ledger, or under the message when a search was stopped. */
   after?: ReactNode;
@@ -40,11 +42,12 @@ interface Props {
 }
 
 /** One run, watched: the town on one side and, beside it, whatever the run is up to. */
-export function RunStage({ state, clock, playing, lang, setLang, answer, recorded, still = false, wide = false, levels, panel, origin, callActions, after, children }: Props) {
+export function RunStage({ state, clock, playing, lang, setLang, answer, recorded, still = false, wide = false, levels, panel, origin, notice, callActions, after, children }: Props) {
   const t = useMemo(() => translator(lang), [lang]);
   const speaking = useSpeaking(state, clock);
   const now = phase(state);
   const to = townName(state.proposals.at(-1)?.to_area?.name ?? "", lang);
+  const note = notice && <p role="note" className={css.notice}>{notice}</p>;
   return (
     <div className={css.page}>
       <main className={css.stage} data-phase={panel ? "panel" : now}>
@@ -56,10 +59,10 @@ export function RunStage({ state, clock, playing, lang, setLang, answer, recorde
         {(now === "leaving" || now === "stopped") && !panel && <div className={css.shade} aria-hidden="true" />}
         <MapCredit className={css.credit} />
         {panel ? <div data-over-map className={css.panel}>{panel}</div>
-          : now === "brief" ? <div data-over-map className={css.panel}><BriefCard state={state} t={t} /></div>
-          : now === "call" ? <div data-over-map className={css.panel}><CallCard {...{ state, clock, playing, levels, t }} actions={callActions} /></div>
+          : now === "brief" ? <div data-over-map className={`${css.panel} ${css.fits}`}>{note}<BriefCard state={state} t={t} /></div>
+          : now === "call" ? <div data-over-map className={`${css.panel} ${css.fits}`}>{note}<CallCard {...{ state, clock, playing, levels, t }} actions={callActions} /></div>
           : now === "gate" ? <div data-over-map className={css.gate}><ConsentCard state={state} answer={answer} recorded={recorded} t={t} /></div>
-          : now === "ledger" ? <div data-over-map className={css.panel} tabIndex={0} key="ledger"><Ledger state={state} t={t}>{after}</Ledger></div>
+          : now === "ledger" ? <div data-over-map className={css.panel} tabIndex={0} key="ledger">{note}<Ledger state={state} t={t}>{after}</Ledger></div>
           : (
             <div data-over-map className={css.note} role="status">
               <p>{t(now === "leaving" ? "gate.accepted" : "gate.declined", { to })}</p>

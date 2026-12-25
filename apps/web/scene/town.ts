@@ -34,6 +34,8 @@ const YAW = (-16 * Math.PI) / 180;
 const MARK_PX = 42;
 const MARK_PX_PHONE = 30;
 const LEAN = 0.1;
+/** How much of its strength a mark keeps when its shop is only roughly located. */
+const SOFT = 0.55;
 
 const tone = (t: ColorToken) => new Color(color[t]);
 const LIVE = tone("sodium");
@@ -76,12 +78,14 @@ class ShopLight {
     const look = STATE[view.state];
     // A mark appears only once the shop has been tried; it finishes only if somebody answered.
     this.draw.target = view.state === "unreached" || view.state === "dialing" ? 0 : 1;
-    this.light.target = look.light;
+    // A wide, weak light says "around here"; a bright one would point at a doorstep.
+    this.light.target = look.light * (view.approx ? SOFT : 1);
+    this.pool.scale.setScalar(view.approx ? 300 : 170);
     const u = this.line.u;
     u.uHalf.value = view.state === "unknown" ? 1 : 0;
     // In periods: each stroke has its own, so that it starts and ends on a dash.
     u.uDash.value.set(DASH, view.state === "unknown" ? 1 - DASH : 0);
-    u.uOpacity.value = view.state === "no" ? 0.8 : 1;
+    u.uOpacity.value = (view.state === "no" ? 0.8 : 1) * (view.approx ? SOFT : 1);
     u.uWidth.value = look.width;
   }
 
@@ -163,7 +167,7 @@ class Thread {
   /** `reach` is a mark's radius in metres: threads meet the mark's edge and leave its lines clear. */
   apply(reach: number) {
     const trim = Math.min(0.4, (reach * 0.92) / this.span);
-    this.line.u.uTrim.value.set(this.view.kind === "referral" ? trim : 0, this.view.state === "dialing" ? 0 : trim);
+    this.line.u.uTrim.value.set(this.view.kind === "referral" ? trim : 0, this.view.state !== "dialing" ? trim : this.view.approx ? trim * 0.45 : 0);
     this.line.u.uDraw.value = this.draw.value;
     this.line.u.uOpacity.value = this.glow.value;
     this.line.u.uPhase.value = this.phase % 1000;
@@ -424,7 +428,7 @@ export class Town {
       w, h,
       mark: { rx: markPx, ry: markPx * Math.sin(PITCH) },
       origin: place(this.model.origin.x, this.model.origin.z),
-      shops: [...this.shops.values()].map(({ view }) => ({ id: view.id, state: view.state, ...place(view.x, view.z) })).filter(seen),
+      shops: [...this.shops.values()].map(({ view }) => ({ id: view.id, state: view.state, approx: view.approx, ...place(view.x, view.z) })).filter(seen),
       // The word arrives with the thread, once the light has passed the middle.
       threads: [...this.threads.values()].map((t) => ({
         id: t.view.id, kind: t.view.kind, // The far end of a long thread can be behind the camera, where a projected point means nothing.
