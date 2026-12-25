@@ -24,3 +24,8 @@ demo/raw/
 
 # os
 .DS_Store
+
+# film renders
+demo/film/*.mp4
+demo/film/*.wav
+demo/film/frames/
