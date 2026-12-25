@@ -18,7 +18,8 @@ need something from them, write it under "Requests" in `notes/HANDOFF.md`.
   set of components. Headless primitives (e.g. Radix) only for accessibility behaviour, fully restyled.
 - Everything in `DESIGN.md` → "Banned" stays out. No lorem ipsum, fake metrics or emoji in the UI.
 - Never call Sarvam or hold any key in the browser. The web app reads events only.
-- Small commits, `git pull --rebase` before each push.
+- Small commits. The other builder works in this same folder: stage only your own paths
+  (`apps/web design notes/HANDOFF.md`), never `git add -A`, and never stash, reset, clean or pull. See `AGENTS.md`.
 
 ## Tasks
 

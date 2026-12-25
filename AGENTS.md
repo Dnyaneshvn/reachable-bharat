@@ -16,7 +16,11 @@ entries in `notes/LOG.md`.
 - **The contract (`docs/CONTRACT.md`, `packages/run`) changes only through the backend**, after a request
   in `notes/HANDOFF.md` and supervisor approval.
 - The browser never calls Sarvam and never holds a key. All Sarvam calls are in `apps/agent`.
-- Both builders commit to `main`, only in their own folders. `git pull --rebase` before every push.
+- Both builders work in **this same folder** on `main`, so they share one working copy. Git rules:
+  - Stage only your own paths: `git add <your folders>`. Never `git add -A`, `git add .` or `git commit -a`.
+  - Never `git stash`, `git reset`, `git checkout -- .`, `git clean` or `git pull`: they would touch the
+    other builder's unfinished work. Both builders commit to the same local repo, so there is nothing to pull.
+  - Commit, then `git push`. If git reports `index.lock`, wait a few seconds and retry.
 
 ## Hackathon rules that shape the work
 - **All code is new, written from 25 Dec 2026.** Do not copy files or code from `~/Desktop/aurorax`,
