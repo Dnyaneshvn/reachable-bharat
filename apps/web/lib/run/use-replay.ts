@@ -9,10 +9,16 @@ export interface Replay {
   state: RunState;
   clock: RunClock;
   playing: boolean;
+  /** The last event has been played. */
+  done: boolean;
   setPlaying(playing: boolean): void;
   restart(): void;
-  /** The buyer's answer to the open proposal. Nothing moves until this is called. */
+  /** Go to a time in the recording, in ms since the epoch. */
+  seek(at: number): void;
+  /** The viewer's answer to the open proposal. Nothing moves until this is called. */
   answer(accepted: boolean): void;
+  /** What the recorded buyer answered, while a proposal is open. */
+  recorded: boolean | null;
 }
 
 interface Options {
@@ -33,51 +39,73 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, l
     [events, moment, still],
   );
   const [state, setState] = useState(opening);
-  const [playing, setPlayingState] = useState(!still);
+  const [playing, showPlaying] = useState(!still);
+  // What was last asked for, readable at once: a pause and a seek can come in the same breath.
+  const wanted = useRef(!still);
   const [clock] = useState(() => new RunClock());
+  const now = useRef(opening);
   const player = useRef<Player | null>(null);
   const speedNow = useRef(speed);
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const restartRef = useRef(() => {});
 
-  const run = useCallback((rest: readonly RunEvent[], onEnd?: () => void) => {
-    player.current?.stop();
-    clock.set({ running: true });
-    player.current = play(rest, {
-      speed: speedNow.current,
-      onEvent(event) {
-        clock.mark(time(event), time(rest[rest.indexOf(event) + 1]));
-        if (event.type === "proposal.raised") {
-          // The recording holds the original buyer's answer. This buyer gets to give their own.
-          player.current?.stop();
-          clock.set({ running: false });
-        }
-        setState((s) => reduce(s, event));
-      },
-      onEnd,
-    });
-  }, [clock]);
+  const show = useCallback((next: RunState) => {
+    now.current = next;
+    setState(next);
+  }, []);
 
-  const restart = useCallback(() => {
+  const setPlayingState = useCallback((next: boolean) => {
+    wanted.current = next;
+    showPlaying(next);
+  }, []);
+
+  const halt = useCallback(() => {
     clearTimeout(again.current);
     player.current?.stop();
-    const last = opening.events.at(-1);
+    player.current = null;
     clock.set({ running: false });
-    clock.mark(last ? time(last) : 0);
-    setState(opening);
-    setPlayingState(!still);
-    if (still) return;
-    run(events.slice(moment.from), () => {
-      if (loop) again.current = setTimeout(restart, LOOP_AFTER_MS);
+  }, [clock]);
+
+  /** Plays on from the clock's position. `prompt` skips the wait before the first event. */
+  const run = useCallback((prompt = false) => {
+    halt();
+    const last = now.current.events.at(-1)?.seq ?? 0;
+    const rest = events.filter((e) => e.seq > last);
+    const [first] = rest;
+    if (!first) return;
+    clock.mark(clock.now(), time(first));
+    clock.set({ running: true });
+    // `play` starts on its first event at once. Mid-gap, a cue at the current time keeps the rest of the gap.
+    const cue = { ...first, seq: first.seq - 0.5, at: new Date(clock.now()).toISOString() };
+    player.current = play(prompt ? rest : [cue, ...rest], {
+      speed: speedNow.current,
+      onEvent(event) {
+        if (event.seq === cue.seq) return;
+        clock.mark(time(event), time(rest[rest.indexOf(event) + 1]));
+        // The recording holds the original buyer's answer. This viewer gets to give their own.
+        if (event.type === "proposal.raised") halt();
+        show(reduce(now.current, event));
+      },
+      onEnd() {
+        setPlayingState(false);
+        if (loop) again.current = setTimeout(() => restartRef.current(), LOOP_AFTER_MS);
+      },
     });
-  }, [clock, events, loop, moment, opening, run, still]);
+  }, [clock, events, halt, loop, setPlayingState, show]);
+
+  const restart = useCallback(() => {
+    halt();
+    clock.mark(time(opening.events.at(-1) ?? events[0]));
+    show(opening);
+    setPlayingState(!still);
+    if (!still) run();
+  }, [clock, events, halt, opening, run, setPlayingState, show, still]);
+  restartRef.current = restart;
 
   useEffect(() => {
     restart();
-    return () => {
-      clearTimeout(again.current);
-      player.current?.stop();
-    };
-  }, [restart]);
+    return halt;
+  }, [restart, halt]);
 
   useEffect(() => {
     speedNow.current = speed;
@@ -86,27 +114,42 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, l
   }, [clock, speed]);
 
   const setPlaying = useCallback((next: boolean) => {
+    if (next && now.current.ended) return restart();
     setPlayingState(next);
-    clock.set({ running: next });
-    if (next) player.current?.resume();
-    else player.current?.pause();
-  }, [clock]);
+    if (!next) halt();
+    else if (!openProposal(now.current)) run();
+  }, [halt, restart, run, setPlayingState]);
+
+  const seek = useCallback((at: number) => {
+    halt();
+    const past = events.filter((e) => time(e) <= at);
+    clock.mark(at);
+    show(reduceAll(past));
+    if (wanted.current && past.length < events.length && !openProposal(now.current)) run();
+  }, [clock, events, halt, run, show]);
+
+  const open = openProposal(state);
+  const recorded = useMemo(() => {
+    const said = open && events.find((e) => e.type === "proposal.answered" && e.proposal_id === open.proposal_id);
+    return said?.type === "proposal.answered" ? said.accepted : null;
+  }, [events, open]);
 
   const answer = useCallback((accepted: boolean) => {
-    const open = openProposal(state);
     if (!open) return;
-    if (accepted) {
+    if (accepted === recorded) {
       setPlayingState(true);
-      run(events.filter((e) => e.seq > open.seq));
+      run(true);
       return;
     }
-    // What the agent would emit. This recording's buyer said yes, so there is no line to replay.
+    // Nothing was recorded past the other answer. A "no" needs nothing more; a "yes" can't be shown.
+    if (accepted) return;
     const said = { v: 1, run: open.run, at: open.at } as const;
-    setState((s) => reduceAll([
+    show(reduceAll([
       { ...said, seq: open.seq + 1, type: "proposal.answered", proposal_id: open.proposal_id, accepted: false },
       { ...said, seq: open.seq + 2, type: "run.ended", reason: "declined" },
-    ], s));
-  }, [events, run, state]);
+    ], now.current));
+    setPlayingState(false);
+  }, [open, recorded, run, setPlayingState, show]);
 
-  return { state, clock, playing, setPlaying, restart, answer };
+  return { state, clock, playing, done: state.ended !== null, setPlaying, restart, seek, answer, recorded };
 }

@@ -1,0 +1,14 @@
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 10px var(--space-5);
+  border: 1.5px solid; border-radius: var(--radius-cut);
+  font-size: 1.0625rem; font-weight: 560; line-height: 1.3; text-align: center; text-decoration: none;
+}
+.main.dark { background: var(--sodium); border-color: var(--sodium); color: var(--ink-900); }
+.main.dark:hover { background: var(--marigold); border-color: var(--marigold); }
+.plain.dark { border-color: var(--ink-400); color: var(--paper); }
+.plain.dark:hover { border-color: var(--paper); }
+.main.paper { background: var(--carbon); border-color: var(--carbon); color: var(--paper); }
+.main.paper:hover { background: color-mix(in srgb, var(--carbon) 80%, var(--ink-900)); }
+.plain.paper { border-color: var(--carbon); color: var(--carbon); }
+.plain.paper:hover { background: color-mix(in srgb, var(--carbon) 9%, transparent); }
+.button:disabled { background: none; border-style: dashed; border-color: var(--ink-400); color: var(--ink-400); cursor: default; }

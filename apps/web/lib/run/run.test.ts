@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { openProposal, parseJsonl, reduceAll, stage } from "@reachable/run";
 import { expect, test } from "vitest";
 import { callMoment, gateMoment, landingMoment } from "./moments.ts";
+import { LevelTape } from "./levels.ts";
+import { phase } from "./phase.ts";
 import { levelAt, speeches } from "./speech.ts";
 
 const load = (name: string) =>
@@ -46,4 +48,25 @@ test("each frame holds on the moment it is about", () => {
   const gate = reduceAll(widen.slice(0, gateMoment(widen).best + 1));
   expect(stage(gate)).toBe("paused");
   expect(openProposal(gate)?.kind).toBe("widen_area");
+});
+
+test("each stretch of a run has one thing to show", () => {
+  const phases = (events: typeof found) => {
+    const seen = events.map((_, i) => phase(reduceAll(events.slice(0, i + 1))));
+    return seen.filter((p, i) => p !== seen[i - 1]);
+  };
+  expect(phases(found)).toEqual(["brief", "call", "ledger"]);
+  expect(phases(widen)).toEqual(["brief", "call", "gate", "leaving", "call", "ledger"]);
+  expect(phases(load("phaltan-declined")).slice(-2)).toEqual(["call", "ledger"]);
+});
+
+test("a level tape answers only for times it measured", () => {
+  const tape = new LevelTape();
+  tape.add(1000, 0.5, 0);
+  tape.add(1050, 0, 0.8);
+  tape.add(1040, 1, 1); // the clock stepped back
+  expect(tape.at(1010, "agent")).toBe(0.5);
+  expect(tape.at(1060, "shop")).toBe(0.8);
+  expect(tape.at(900, "agent")).toBe(0);
+  expect(tape.at(5000, "shop")).toBe(0);
 });

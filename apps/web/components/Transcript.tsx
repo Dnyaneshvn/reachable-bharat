@@ -3,7 +3,7 @@
 import type { CallState, RunEvent, ToneApplied } from "@reachable/run";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { Translate } from "@/lib/i18n/index.ts";
-import type { RunClock } from "@/lib/run/clock.ts";
+import type { Clock } from "@/lib/run/clock.ts";
 import { speeches } from "@/lib/run/speech.ts";
 import css from "./Transcript.module.css";
 import { Words } from "./Words.tsx";
@@ -13,7 +13,7 @@ const clockTime = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function Transcript({ events, call, clock, t }: { events: readonly RunEvent[]; call: CallState; clock: RunClock; t: Translate }) {
+export function Transcript({ events, call, clock, t }: { events: readonly RunEvent[]; call: CallState; clock: Clock; t: Translate }) {
   const list = useRef<HTMLOListElement>(null);
   const spoken = useMemo(() => speeches(events, call), [events, call]);
   const start = spoken[0]?.from ?? 0;

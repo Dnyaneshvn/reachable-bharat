@@ -1,8 +1,9 @@
 /**
- * Photographs the lab in the installed Chrome, against a running server (`npm run start` or `npm run dev`).
+ * Photographs the site in the installed Chrome, against a running server (`npm run start` or `npm run dev`).
  *
  *   node scripts/shoot.ts poster    public/map/poster*.webp: the empty town the page shows before WebGL loads
  *   node scripts/shoot.ts review    design/review/*.png, for the design gate
+ *   node scripts/shoot.ts og        app/opengraph-image.png, the picture in link previews
  *   node scripts/shoot.ts film      design/review/01-landing.mp4 (needs ffmpeg)
  */
 import { execFileSync } from "node:child_process";
@@ -19,11 +20,11 @@ const SIZES = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
 
-async function open(browser: Browser, size: keyof typeof SIZES, query: string, settle = 1200): Promise<Page> {
+async function open(browser: Browser, size: keyof typeof SIZES, path: string, settle = 1200): Promise<Page> {
   const page = await (await browser.newContext(SIZES[size])).newPage();
-  page.on("pageerror", (e) => console.error(`${size} ${query}: ${e.message}`));
-  page.on("console", (m) => { if (m.type() === "error") console.error(`${size} ${query}: ${m.text()}`); });
-  await page.goto(`${BASE}/lab?${query}`);
+  page.on("pageerror", (e) => console.error(`${size} ${path}: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error") console.error(`${size} ${path}: ${m.text()}`); });
+  await page.goto(BASE + path);
   await page.waitForSelector("[data-ready] canvas[data-frames]", { timeout: 45_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(settle);
@@ -32,8 +33,8 @@ async function open(browser: Browser, size: keyof typeof SIZES, query: string, s
 
 async function poster(browser: Browser, size: keyof typeof SIZES, name: string) {
   // Event 7 is the last shop found before the first call: the whole search in view, nothing lit yet.
-  const page = await open(browser, size, "frame=1&still=1&at=7");
-  await page.addStyleTag({ content: "main > div > :not(:first-child), main ul, main p { display: none !important }" });
+  const page = await open(browser, size, "/lab?frame=1&still=1&at=7");
+  await page.addStyleTag({ content: "main > :not(:first-child), main ul { display: none !important }" });
   const png = (await page.screenshot()).toString("base64");
   const webp = await page.evaluate(async (data) => {
     const img = new Image();
@@ -51,7 +52,7 @@ async function poster(browser: Browser, size: keyof typeof SIZES, name: string) 
 
 /** Chrome's own screencast, kept at full quality and put back together with its real frame times. */
 async function film(browser: Browser, query: string, seconds: number, path: string) {
-  const page = await open(browser, "desktop", query, 0);
+  const page = await open(browser, "desktop", `/lab?${query}`, 0);
   await page.addStyleTag({ content: "nav { display: none !important }" });
   const cdp = await page.context().newCDPSession(page);
   const dir = await mkdtemp(join(tmpdir(), "film-"));
@@ -78,12 +79,35 @@ async function film(browser: Browser, query: string, seconds: number, path: stri
   console.log(`${path}: ${shots.length} frames`);
 }
 
-const REVIEW: [name: string, query: string][] = [
-  ["01-landing", "frame=1"],
-  ["02-call", "frame=2"],
-  ["03-gate", "frame=3"],
-  ["01b-landing-found", "frame=1&at=86"],
-  ["02b-call-found", "frame=2&at=86"],
+/** The empty town again, with the name and one line on it. The site's own fonts, so no second copy of them here. */
+async function preview(browser: Browser) {
+  const page = await open(browser, "desktop", "/lab?frame=1&still=1&at=86&lang=en", 0);
+  await page.setViewportSize({ width: 1200, height: 630 });
+  await page.addStyleTag({ content: `
+    main > :not(:first-child), main ul li:not(:has(button)), nav { display: none !important }
+    #og { position: fixed; inset: auto 64px 56px; z-index: 9; color: #F3ECDF; }
+    #og::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(75deg, #171310 18%, transparent 62%); }
+    #og b { font: 640 92px/1 var(--font); font-stretch: 122%; letter-spacing: -0.02em; }
+    #og p { max-width: 15em; margin-top: 22px; font: 460 36px/1.3 var(--font); }` });
+  await page.evaluate(() => {
+    const og = document.createElement("div");
+    og.id = "og";
+    og.innerHTML = "<b>Reachable</b><p>It phones the shops near you and asks for what you need.</p>";
+    document.body.append(og);
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: file("../app/opengraph-image.png") });
+}
+
+const REVIEW: [name: string, path: string][] = [
+  ["01-landing", "/lab?still=1&frame=1"],
+  ["02-call", "/lab?still=1&frame=2"],
+  ["03-gate", "/lab?still=1&frame=3"],
+  ["01b-landing-found", "/lab?still=1&frame=1&at=86"],
+  ["02b-call-found", "/lab?still=1&frame=2&at=86"],
+  ["04-replay-ledger", "/replay/phaltan-net-found?at=88"],
+  ["04b-replay-widen-ledger", "/replay/phaltan-widen?at=81"],
+  ["05-try", "/try?"],
 ];
 
 const mode = process.argv[2];
@@ -93,6 +117,8 @@ const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu"
 try {
   if (mode === "poster") {
     await Promise.all([poster(browser, "desktop", "poster"), poster(browser, "phone", "poster-phone")]);
+  } else if (mode === "og") {
+    await preview(browser);
   } else if (mode === "film") {
     await mkdir(out, { recursive: true });
     await film(browser, process.env.QUERY ?? `frame=1&speed=3&lang=${lang}`, 15, `${out}/${process.env.NAME ?? "01-landing"}.mp4`);
@@ -102,8 +128,8 @@ try {
     // Four WebGL pages at a time: quick, without starving the GPU.
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
-        const [name, query, size] = job;
-        const page = await open(browser, size, `${query}&still=1&lang=${lang}`);
+        const [name, path, size] = job;
+        const page = await open(browser, size, `${path}&lang=${lang}`);
         await page.screenshot({ path: `${out}/${name}${size === "phone" ? "-phone" : ""}.png` });
         await page.context().close();
       }

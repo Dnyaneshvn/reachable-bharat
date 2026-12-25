@@ -15,7 +15,7 @@
 .slip {
   --focus: var(--carbon);
   display: flex; align-items: center; gap: var(--space-5);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--slip-pad);
   color: var(--carbon);
   background: var(--paper) linear-gradient(var(--paper-line), var(--paper-line)) 0 calc(100% - 14px) / 100% 1px no-repeat;
   animation: slide var(--spring-ui-time) var(--spring-ui) 650ms both;
@@ -34,7 +34,9 @@
 }
 @keyframes press { from { opacity: 0; scale: 1.35; } }
 .stamp[data-verdict="yes"] { color: var(--leaf-ink); }
-.stamp[data-verdict="no"] { color: var(--kumkum); }
+/* "No" is an answer, not an alarm: one thin line, faded ink. */
+.stamp[data-verdict="no"] { color: var(--kumkum-ink); border-width: 1px; outline: 0; }
+.stamp[data-verdict="no"] .stampMark svg { stroke-width: 0.9px; }
 .stamp[data-verdict="unknown"] { color: var(--ink-400); border-style: dashed; outline-style: dashed; }
 .stampMark { width: 48px; height: 48px; }
 .stampMark svg { color: inherit; stroke-width: 1.4px; }

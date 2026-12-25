@@ -10,9 +10,18 @@ export interface MarkStroke {
   turns: Cubic[];
   /** All eight turns as one SVG path. */
   d: string;
-  /** The first half of the turns: what a shop we never reached gets. */
+  /** The first half of the turns: as far as the mark gets for a shop we never reached. */
   half: string;
+  /** The other half. */
+  rest: string;
+  /** One dash plus one gap, when this stroke is drawn dashed. 0 if it is too short to cut and stays whole. */
+  period: number;
 }
+
+/** How much of a period is dash. */
+export const DASH = 0.7;
+/** Strokes shorter than this turn into crumbs when cut, and the shape is lost. */
+const CUT_FROM = 0.3;
 
 export interface Mark {
   seed: string;
@@ -54,12 +63,20 @@ function draw(seed: string): Mark {
     const shift = rnd.next() < 0.5 ? 0.5 : 0;
     for (const base of PROFILES[name](lo + gutter, hi - gutter, rnd)) {
       const turns = Array.from({ length: FOLD }, (_, k) => rotate(base, k + shift));
-      strokes.push({ ring, turns, d: toPath(turns), half: toPath(turns.slice(0, FOLD / 2)) });
+      strokes.push({ ring, turns, d: toPath(turns), half: toPath(turns.slice(0, FOLD / 2)), rest: toPath(turns.slice(FOLD / 2)), period: period(base) });
     }
     lo = hi;
   });
 
   return { seed, rings, strokes, path: strokes.map((s) => s.d).join("") };
+}
+
+/** Fits whole dashes to the stroke, so it starts and ends on one. */
+function period(c: Cubic): number {
+  const points = sample(c, 24);
+  const long = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]), 0);
+  if (long < CUT_FROM) return 0;
+  return long / (Math.max(2, Math.round(long / 0.26)) - (1 - DASH));
 }
 
 function rotate(c: Cubic, sectors: number): Cubic {

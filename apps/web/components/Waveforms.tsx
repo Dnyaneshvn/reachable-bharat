@@ -3,8 +3,9 @@
 import type { CallState, RunEvent } from "@reachable/run";
 import { useEffect, useMemo, useRef } from "react";
 import type { Translate } from "@/lib/i18n/index.ts";
-import type { RunClock } from "@/lib/run/clock.ts";
-import { levelAt, speeches } from "@/lib/run/speech.ts";
+import type { Clock } from "@/lib/run/clock.ts";
+import { levelsFromSpeech, type Levels } from "@/lib/run/levels.ts";
+import { speeches } from "@/lib/run/speech.ts";
 import { color } from "@/lib/tokens.ts";
 import css from "./Waveforms.module.css";
 
@@ -14,7 +15,7 @@ const GAP = 2;
 const WINDOW_MS = 40_000;
 
 /** The whole call as two strips on one time axis: the agent above, the shopkeeper below. */
-export function Waveforms({ events, call, clock, playing, t }: { events: readonly RunEvent[]; call: CallState; clock: RunClock; playing: boolean; t: Translate }) {
+export function Waveforms({ events, call, clock, playing, levels, t }: { events: readonly RunEvent[]; call: CallState; clock: Clock; playing: boolean; levels?: Levels | undefined; t: Translate }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const spoken = useMemo(() => speeches(events, call), [events, call]);
 
@@ -24,6 +25,7 @@ export function Waveforms({ events, call, clock, playing, t }: { events: readonl
     if (!el || !ctx) return;
     let raf = 0;
     const start = (spoken[0]?.from ?? clock.now()) - 400;
+    const source = levels ?? levelsFromSpeech(spoken);
     const ended = call.ended ? Date.parse(call.ended.at) : null;
 
     const draw = () => {
@@ -41,15 +43,13 @@ export function Waveforms({ events, call, clock, playing, t }: { events: readonl
       const lane = h / 2;
       for (let i = 0; i < bars; i++) {
         const at = start + ((i + 0.5) / bars) * window;
-        const said = spoken.find((s) => at >= s.from && at < s.to);
         // Sample a few points per bar so quick syllables don't fall between two bars.
         const step = window / bars / 3;
-        const level = said && at <= now ? Math.max(levelAt(said, at - step), levelAt(said, at), levelAt(said, at + step)) : 0;
         for (const who of ["agent", "shop"] as const) {
-          const mine = said?.speaker === who ? level : 0;
+          const mine = at > now ? 0 : Math.max(source.at(at - step, who), source.at(at, who), source.at(at + step, who));
           const tall = Math.max(BAR, mine * (lane - 10));
           const mid = who === "agent" ? lane / 2 : lane * 1.5;
-          ctx.fillStyle = at > now ? color["ink-700"] : mine > 0 ? (who === "agent" ? color.paper : color.sodium) : color["ink-400"];
+          ctx.fillStyle = at > now ? color["ink-700"] : mine > 0.04 ? (who === "agent" ? color.paper : color.sodium) : color["ink-400"];
           ctx.fillRect(i * (BAR + GAP), mid - tall / 2, BAR, tall);
         }
       }
@@ -76,7 +76,7 @@ export function Waveforms({ events, call, clock, playing, t }: { events: readonl
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [call, clock, spoken, playing]);
+  }, [call, clock, spoken, playing, levels]);
 
   return (
     <div className={css.waves}>

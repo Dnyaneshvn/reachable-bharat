@@ -2,11 +2,11 @@
 
 import { activeCall, type RunState, type Speaker } from "@reachable/run";
 import { useEffect, useState } from "react";
-import type { RunClock } from "./clock.ts";
+import type { Clock } from "./clock.ts";
 import { speeches } from "./speech.ts";
 
 /** Who is talking right now, or null between turns. */
-export function useSpeaking(state: RunState, clock: RunClock): Speaker | null {
+export function useSpeaking(state: RunState, clock: Clock): Speaker | null {
   const [speaking, setSpeaking] = useState<Speaker | null>(null);
   useEffect(() => {
     const call = activeCall(state);

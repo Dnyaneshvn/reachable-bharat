@@ -1,0 +1,18 @@
+.player { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-5); background: var(--ink-900); border-top: 1px solid var(--ink-700); }
+.play { width: 44px; height: 52px; margin-left: -10px; display: grid; place-items: center; color: var(--sodium); }
+.play svg { width: 22px; fill: currentColor; }
+.play:disabled { color: var(--ink-400); cursor: default; }
+.speeds { display: flex; font: 400 var(--text-small) var(--font-mono); }
+.speeds button { min-width: 36px; height: 44px; text-align: center; color: var(--ink-300); }
+.speeds button[aria-pressed="true"] { color: var(--paper); box-shadow: inset 0 -2px var(--sodium); }
+
+.more { margin-top: var(--space-6); }
+.more p { margin-top: var(--space-5); font-size: var(--text-small); color: var(--ink-300); }
+.more[data-on="paper"] p { color: var(--ink-400); }
+.more a:not([class]) { display: inline-block; padding: 6px 0; text-underline-offset: 4px; }
+.more a:not([class]):hover { text-decoration-thickness: 2px; }
+
+@media (max-width: 759px) {
+  .player { gap: var(--space-2); padding: 0 var(--space-3); }
+  .speeds button { min-width: 32px; }
+}

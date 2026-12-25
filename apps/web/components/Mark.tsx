@@ -1,6 +1,6 @@
 import type { HasItem } from "@reachable/run";
 import type { CSSProperties } from "react";
-import { mark } from "@/lib/mark/index.ts";
+import { DASH, mark } from "@/lib/mark/index.ts";
 import css from "./Mark.module.css";
 
 export type MarkLook = HasItem | "live" | "empty";
@@ -20,10 +20,13 @@ export function Mark({ seed, look, draw = false, className }: { seed: string; lo
             d={look === "unknown" ? s.half : s.d}
             pathLength={draw && look !== "unknown" ? 1 : undefined}
             className={draw ? css.drawn : undefined}
+            strokeDasharray={look === "unknown" && s.period ? `${s.period * DASH} ${s.period * (1 - DASH)}` : undefined}
             style={{ "--i": i / strokes.length } as CSSProperties}
           />
         ))
       )}
+      {/* The half nobody got to draw, barely there: the same shop, unfinished. */}
+      {look === "unknown" && <path className={css.ghost} d={strokes.map((s) => s.rest).join("")} />}
     </svg>
   );
 }

@@ -1,0 +1,24 @@
+.page { height: var(--stage-height, 100dvh); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.stage { position: relative; min-height: 0; overflow: hidden; }
+.top { position: absolute; inset: 0 auto auto 0; width: calc(100% - min(56%, 820px)); display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.brand { font-size: 1.25rem; font-weight: 640; font-stretch: 122%; letter-spacing: -0.015em; line-height: 1; text-decoration: none; }
+.credit { left: var(--space-5); bottom: var(--space-3); }
+
+.panel { position: absolute; inset: 0 0 0 auto; width: min(56%, 820px); overflow-y: auto; background: var(--ink-800); border-left: 1px solid var(--ink-700); }
+.panel:focus-visible { outline-offset: -3px; }
+.gate { position: absolute; top: 50%; right: 7%; transform: translateY(-50%); width: min(37rem, 46%); max-height: 100%; overflow-y: auto; }
+.note { position: absolute; right: 7%; bottom: var(--space-8); width: min(32rem, 40%); }
+/* The words sit on the map and must stay readable. */
+.shade { position: absolute; inset: 45% 0 0; pointer-events: none; background: linear-gradient(to top, var(--ink-900) 15%, transparent); }
+.note > p { font: 400 var(--text-title) / 1.4 var(--font-display); }
+:global(html[lang="en"]) .note > p { font-family: var(--font); font-weight: 500; }
+
+@media (max-width: 1080px) and (min-width: 760px) { .panel { width: 64%; } .top { width: 36%; flex-direction: column; align-items: flex-start; } }
+@media (max-width: 759px) {
+  .top { width: 100%; padding: 0 var(--space-4); }
+  .credit { left: var(--space-4); top: calc(20% - 1.5rem); bottom: auto; }
+  .stage:is([data-phase="gate"], [data-phase="leaving"], [data-phase="stopped"]) .credit { top: 2.9rem; }
+  .panel { inset: 20% 0 0; width: auto; border-left: 0; border-top: 1px solid var(--ink-700); }
+  .gate { inset: auto 0 0; transform: none; width: auto; }
+  .note { left: var(--space-4); right: var(--space-4); width: auto; bottom: var(--space-7); }
+}

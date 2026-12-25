@@ -1,12 +1,14 @@
 .landing { position: absolute; inset: 0; padding: var(--space-5) var(--space-6) var(--space-7); display: grid; grid-template: auto 1fr / minmax(0, 1.12fr) minmax(0, 1fr); column-gap: var(--space-8); }
 /* Not decoration: the question and the transcript sit on the map and must stay readable. */
 .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, var(--ink-900) 6%, color-mix(in srgb, var(--ink-900) 80%, transparent) 26%, transparent 44%); }
-.landing > :is(header, form, .ticker) { position: relative; }
+.landing > :is(header, form, section) { position: relative; }
 .credit { right: var(--space-6); bottom: var(--space-3); }
 
-.top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-5); }
+.top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: var(--space-5); }
 .brand { font-size: 1.5rem; font-weight: 640; font-stretch: 122%; letter-spacing: -0.015em; line-height: 1; }
-.recorded { font-size: var(--text-small); color: var(--ink-300); text-align: end; text-wrap: balance; }
+.recorded { font-size: var(--text-small); line-height: 1.5; color: var(--ink-300); }
+.recorded a { color: var(--paper); text-underline-offset: 3px; white-space: nowrap; }
+.recorded a:hover { color: var(--sodium); }
 
 .ask { align-self: end; }
 .line { color: var(--ink-300); margin-bottom: var(--space-3); }
@@ -20,26 +22,23 @@
 .field button:hover { color: var(--marigold); }
 .field button:focus-visible { outline-offset: -4px; }
 .field svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-.status { min-height: 1.5em; margin-top: var(--space-2); font-size: var(--text-small); color: var(--sodium); }
-.langs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); color: var(--ink-300); }
-.langs button { padding: 4px 0; }
-.langs button:hover { color: var(--paper); }
+.langs { margin-top: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); color: var(--ink-300); }
 
-.ticker { align-self: end; max-width: 32rem; justify-self: end; width: 100%; min-height: 13rem; }
+.ticker { align-self: end; max-width: 32rem; justify-self: end; width: 100%; display: flex; flex-direction: column; gap: var(--space-4); }
+.ticker > :first-child:not(.recorded) { min-height: 12.5rem; }
 
 @media (max-width: 759px) {
   .landing { padding: var(--space-4) var(--space-4) var(--space-6); grid-template: auto 1fr auto / minmax(0, 1fr); row-gap: var(--space-4); }
   .shade { background: linear-gradient(to top, var(--ink-900) 40%, color-mix(in srgb, var(--ink-900) 75%, transparent) 50%, transparent 60%); }
   .credit { left: var(--space-4); right: auto; bottom: var(--space-2); }
   .brand { font-size: 1.25rem; }
-  .recorded { max-width: 13rem; font-size: var(--text-micro); line-height: 1.35; }
-  .ticker { grid-row: 2; justify-self: stretch; min-height: 11.5rem; }
+  .ticker { grid-row: 2; justify-self: stretch; gap: var(--space-2); }
+  .ticker > :first-child:not(.recorded) { min-height: 9.5rem; }
   .ask { grid-row: 3; }
   .line { display: none; }
   .field { margin-top: var(--space-2); }
   .field input { height: 52px; }
   .field button { width: 48px; height: 48px; margin-right: -10px; }
-  .status { min-height: 0; margin-top: var(--space-1); }
   /* One line, whichever font is in: wrapping here would push the question up as the fonts load. */
-  .langs { gap: 0 var(--space-4); font-size: var(--text-small); flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .langs { margin-top: var(--space-2); gap: 0 var(--space-4); font-size: var(--text-small); flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 }

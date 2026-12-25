@@ -2,9 +2,16 @@ import type { Metadata, Viewport } from "next";
 import { color, tokensCss } from "@/lib/tokens.ts";
 import "./globals.css";
 
+const description = "Reachable phones the shops near you, in their language, and asks for what you need.";
+// Vercel sets this while building. Link previews need the full address of the picture.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(host ? `https://${host}` : "http://localhost:3000"),
   title: "Reachable",
-  description: "Reachable phones the shops near you, in their language, and asks for what you need.",
+  description,
+  openGraph: { title: "Reachable", description, siteName: "Reachable", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: color["ink-900"], colorScheme: "dark" };
 

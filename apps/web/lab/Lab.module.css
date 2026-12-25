@@ -1,5 +1,5 @@
 .lab { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.stage { position: relative; overflow: hidden; min-height: 0; }
+.stage { --stage-height: 100%; position: relative; overflow: hidden; min-height: 0; }
 .bar {
   display: flex; gap: var(--space-5); overflow-x: auto; scrollbar-width: none;
   padding: var(--space-2) var(--space-5);

@@ -5,6 +5,7 @@
   "engines": { "node": ">=24" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
+    "dev": "npm run dev -w apps/web",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }

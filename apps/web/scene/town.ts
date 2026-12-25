@@ -6,7 +6,7 @@
  */
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Mesh } from "three";
 import type { RegionData, TownData } from "@/lib/map/load.ts";
-import { mark, sample } from "@/lib/mark/index.ts";
+import { DASH, mark, sample } from "@/lib/mark/index.ts";
 import { color, spring, type ColorToken } from "@/lib/tokens.ts";
 import { buildings, focus, highways, lights, MAX_LIGHTS, pool, streets } from "./ground.ts";
 import { Line, polyline, viewport, type Segment } from "./line.ts";
@@ -43,8 +43,8 @@ const STATE = {
   dialing: { mark: LIVE, light: 0.1, width: 1.3 },
   connected: { mark: LIVE, light: 1, width: 1.4 },
   yes: { mark: tone("leaf"), light: 0.95, width: 1.8 },
-  no: { mark: tone("ink-400"), light: 0.06, width: 1 },
-  unknown: { mark: tone("ink-300"), light: 0, width: 1.3 },
+  no: { mark: tone("ink-400"), light: 0, width: 0.9 },
+  unknown: { mark: tone("ink-300"), light: 0, width: 1.5 },
   unreached: { mark: tone("ink-400"), light: 0, width: 1 },
 } as const;
 
@@ -63,7 +63,7 @@ class ShopLight {
       stroke.turns.flatMap((turn, k) => {
         const n = i * 8 + k;
         const points = sample(turn, steps).map(([x, y]) => [x, 0, y]);
-        return polyline(points, n / count, (n + 1) / count, k < 4 ? 0 : 1);
+        return polyline(points, n / count, (n + 1) / count, k < 4 ? 0 : 1, stroke.period && 1 / stroke.period);
       }),
     );
     this.tint = STATE[view.state].mark.clone();
@@ -81,7 +81,9 @@ class ShopLight {
     this.light.target = look.light;
     const u = this.line.u;
     u.uHalf.value = view.state === "unknown" ? 1 : 0;
-    u.uDash.value = view.state === "unknown" ? 260 : 0;
+    // In periods: each stroke has its own, so that it starts and ends on a dash.
+    u.uDash.value.set(DASH, view.state === "unknown" ? 1 - DASH : 0);
+    u.uOpacity.value = view.state === "no" ? 0.8 : 1;
     u.uWidth.value = look.width;
   }
 
@@ -113,6 +115,9 @@ class Thread {
   private phase = 0;
   private span: number;
 
+  /** The top of the arc, where a referral carries its label. */
+  readonly crest: Vector3;
+
   constructor(public view: ThreadView, from: { x: number; z: number }, to: { x: number; z: number }) {
     const span = this.span = Math.hypot(to.x - from.x, to.z - from.z);
     const rise = Math.min(span * (view.kind === "referral" ? 0.34 : 0.2), 2600) + 10;
@@ -120,6 +125,7 @@ class Thread {
       const t = i / 48;
       return [from.x + (to.x - from.x) * t, 14 + 4 * rise * t * (1 - t), from.z + (to.z - from.z) * t];
     });
+    this.crest = new Vector3(...(points[24] as [number, number, number]));
     this.line = new Line(polyline(points), LIVE, { width: 1.8, halo: true, order: view.kind === "referral" ? 12 : 14 });
     this.draw.target = 1;
   }
@@ -131,13 +137,12 @@ class Thread {
     const live = state === "dialing" || state === "connected";
     if (view.kind === "referral") {
       u.uColor.value.copy(tone("paper"));
-      this.glow.target = 0.5;
-      u.uDash.value = 0;
+      this.glow.target = 0.62;
       return;
     }
     u.uColor.value.copy(live ? LIVE : STATE[state].mark);
-    this.glow.target = state === "dialing" ? 0.9 : live ? 1 : state === "yes" ? 0.9 : 0.42;
-    u.uDash.value = state === "unknown" ? 28 : 0;
+    this.glow.target = state === "dialing" ? 0.9 : live ? 1 : state === "yes" ? 0.9 : state === "unknown" ? 0.5 : 0.28;
+    u.uDash.value.set(this.span / 56, state === "unknown" ? this.span / 56 : 0);
     // Light runs out to the shop while it rings or the agent talks, and back while the shopkeeper talks.
     u.uFlow.value = speaking === "shop" ? -1 : 1;
   }
@@ -412,8 +417,8 @@ export class Town {
     this.canvas.dataset.frames = String(this.frames);
 
     const at = new Vector3();
-    const place = (x: number, z: number) => {
-      at.set(x, 0, z).project(camera);
+    const place = (x: number, z: number, y = 0) => {
+      at.set(x, y, z).project(camera);
       return { x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h };
     };
     const seen = ({ x, y }: { x: number; y: number }) => x > -80 && x < w + 80 && y > -80 && y < h + 80;
@@ -424,6 +429,15 @@ export class Town {
       const spot = place(p.x, -p.y);
       this.options.onPlace(`place-${i}`, spot.x, spot.y, wide > 0.5 && seen(spot), false);
     });
+    for (const t of this.threads.values()) {
+      if (t.view.kind !== "referral") continue;
+      const spot = place(t.crest.x, t.crest.z, t.crest.y);
+      // The word arrives with the thread, once the light has passed the top.
+      const to = this.shops.get(t.view.to)?.view;
+      // Beside the thread, on the side away from the shop it leads to, so it never covers that shop's mark.
+      const left = to !== undefined && place(to.x, to.z).x > spot.x;
+      this.options.onPlace(t.view.id, spot.x, spot.y, t.draw.value > 0.5 && seen(spot), left);
+    }
     const spots = [...this.shops.values()].map((s) => ({ id: s.view.id, ...place(s.view.x, s.view.z) }));
     for (const s of spots) {
       const above = spots.some((o) => o !== s && Math.abs(o.x - s.x) < markPx * 2.3 && o.y - s.y > 0 && o.y - s.y < markPx * 2.6);

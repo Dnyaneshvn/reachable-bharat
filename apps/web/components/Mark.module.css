@@ -2,9 +2,11 @@
 .mark path, .mark rect { vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .live { color: var(--sodium); }
 .yes { color: var(--leaf); stroke-width: 2px; }
-.no { color: var(--ink-400); stroke-width: 1px; }
-.unknown { color: var(--ink-300); stroke-width: 1.4px; }
-.unknown path { stroke-dasharray: 3 4; stroke-linecap: butt; }
+.no { color: var(--ink-400); stroke-width: 0.9px; }
+.unknown { color: var(--ink-300); }
+/* In the mark's own units, so the dashes scale with it. */
+.unknown path { vector-effect: none; stroke-width: 0.042; stroke-linecap: butt; }
+.unknown .ghost { opacity: 0.34; stroke-width: 0.024; }
 .empty { color: var(--ink-400); }
 
 .live .drawn, .yes .drawn, .no .drawn {
@@ -16,7 +18,7 @@
   animation-delay: calc(var(--i) * 1100ms);
 }
 .yes .drawn { stroke-width: 0.034; }
-.no .drawn { stroke-width: 0.018; }
+.no .drawn { stroke-width: 0.016; }
 .unknown .drawn { animation: appear 300ms both; animation-delay: calc(var(--i) * 700ms); }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes appear { from { opacity: 0; } }

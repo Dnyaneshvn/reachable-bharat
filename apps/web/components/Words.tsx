@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import type { RunClock } from "@/lib/run/clock.ts";
+import type { Clock } from "@/lib/run/clock.ts";
 import type { Speech } from "@/lib/run/speech.ts";
 
 /**
  * A turn's words, each lighting up as it is spoken. The agent's sentence is known before it is said; the
  * shopkeeper's arrives in pieces, so those words are simply there.
  */
-export function Words({ text, speech, clock, className }: { text: string; speech?: Speech | undefined; clock: RunClock; className?: string | undefined }) {
+export function Words({ text, speech, clock, className }: { text: string; speech?: Speech | undefined; clock: Clock; className?: string | undefined }) {
   if (!speech || speech.speaker === "shop") return <span className={className}>{text}</span>;
   const words = text.split(/(\s+)/);
   const span = speech.to - speech.from;

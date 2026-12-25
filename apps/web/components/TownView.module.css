@@ -8,8 +8,8 @@
 .labels { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .town[data-ready] .labels { opacity: 1; }
 .labels li { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: var(--text-small); line-height: 1.2; }
-.labels i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border: 1px solid var(--ink-400); }
-.labels span { position: absolute; top: 38px; transform: translateX(-50%); font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
+.shop i, .you i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border: 1px solid var(--ink-400); }
+.place span, .shop span { position: absolute; top: 38px; transform: translateX(-50%); font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
 
 .shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { top: auto; bottom: 34px; }
 .shop[data-state="unreached"] span { top: 9px; }
@@ -27,12 +27,35 @@
 .you { color: var(--marigold); padding: 0 0 0 12px; margin-top: -0.6em; font-weight: 560; }
 .you i { left: 0; top: 0.6em; background: var(--marigold); border: 0; }
 
+/* How the search grows: the one label on the map with a surface of its own. */
+.referral { z-index: 1; pointer-events: auto; }
+.referral button {
+  position: absolute; left: 7px; translate: 0 -50%; display: flex; white-space: nowrap; align-items: baseline;
+  padding: 3px 10px; border: 1px solid var(--paper); border-radius: var(--radius-cut);
+  background: var(--ink-900); color: var(--paper);
+  animation: named var(--time-base) linear both; -webkit-tap-highlight-color: transparent;
+}
+.referral[data-above] button { left: -7px; translate: -100% -50%; }
+/* A finger needs more than the word. */
+.referral button::before { content: ""; position: absolute; inset: -10px; }
+@keyframes named { from { opacity: 0; } }
+.referral b { font-weight: 600; }
+.pair { display: none; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--ink-400); }
+.pair i { font-style: normal; color: var(--ink-300); }
+.referral button:is(:hover, :focus-visible, [aria-expanded="true"]) .pair { display: inline; }
+.town[data-held] .referral { pointer-events: none; }
+
 .credit { position: absolute; font-size: 0.6875rem; line-height: 1.4; color: var(--ink-300); text-shadow: 0 0 4px var(--ink-900); }
 .credit a { text-decoration: none; }
 .credit a:hover { text-decoration: underline; }
 @media (max-width: 759px) {
   .labels li { font-size: var(--text-micro); }
-  .labels span { top: 27px; }
+  .shop span { top: 27px; }
   .shop:is([data-state="connected"], [data-state="yes"]) span { font-size: var(--text-small); }
   .shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { bottom: 25px; }
+}
+
+@media (max-width: 759px) {
+  /* Opened, it is nearly as wide as the screen. */
+  .referral button[aria-expanded="true"], .referral[data-above] button[aria-expanded="true"] { left: 0; translate: -50% -50%; }
 }

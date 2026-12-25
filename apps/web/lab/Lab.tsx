@@ -4,23 +4,15 @@ import type { RunEvent } from "@reachable/run";
 import { useEffect, useMemo, useState } from "react";
 import { isUiLang, LANG_NAME, translator, UI_LANGS, type UiLang } from "@/lib/i18n/index.ts";
 import { callMoment, gateMoment, landingMoment } from "@/lib/run/moments.ts";
-import { useReplay, type Replay } from "@/lib/run/use-replay.ts";
-import { CallFrame } from "./CallFrame.tsx";
-import { GateFrame } from "./GateFrame.tsx";
+import { useReplay } from "@/lib/run/use-replay.ts";
+import { Landing } from "@/views/Landing.tsx";
+import { RunStage } from "@/views/RunStage.tsx";
 import css from "./Lab.module.css";
-import { LandingFrame } from "./LandingFrame.tsx";
 import { useQuery } from "./use-query.ts";
 
 const FRAMES = ["landing", "call", "gate"] as const;
 type Frame = (typeof FRAMES)[number];
 const SPEEDS = [0.5, 1, 2, 4];
-
-export interface FrameProps {
-  replay: Replay;
-  still: boolean;
-  lang: UiLang;
-  setLang(lang: UiLang): void;
-}
 
 /** The design gate: `?frame=1|2|3`, `&still=1` to hold each at its best moment, `&at=<seq>` to hold elsewhere. */
 export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) {
@@ -64,8 +56,11 @@ export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) 
   );
 }
 
-interface StageProps extends Omit<FrameProps, "replay"> {
+interface StageProps {
   frame: Frame;
+  still: boolean;
+  lang: UiLang;
+  setLang(lang: UiLang): void;
   speed: number;
   events: RunEvent[];
   moment: { from: number; best: number };
@@ -77,10 +72,13 @@ interface StageProps extends Omit<FrameProps, "replay"> {
 function Stage({ frame, still, lang, setLang, speed, events, moment, setFrame, setSpeed, restart }: StageProps) {
   const replay = useReplay(events, { moment, speed, still, loop: frame !== "gate" });
   const t = useMemo(() => translator(lang), [lang]);
-  const View = { landing: LandingFrame, call: CallFrame, gate: GateFrame }[frame];
   return (
     <div className={css.lab} data-still={still || undefined} data-paused={!still && !replay.playing ? "" : undefined}>
-      <main className={css.stage}><View {...{ replay, still, lang, setLang }} /></main>
+      <div className={css.stage}>
+        {frame === "landing"
+          ? <Landing {...{ replay, still, lang, setLang }} />
+          : <RunStage {...replay} {...{ still, lang, setLang }} wide={frame === "gate"} />}
+      </div>
       {!still && (
         <nav className={css.bar} aria-label={t("lab.frames")}>
           <div role="group" aria-label={t("lab.frames")}>
@@ -99,7 +97,7 @@ function Stage({ frame, still, lang, setLang, speed, events, moment, setFrame, s
             <button type="button" onClick={() => replay.setPlaying(!replay.playing)}>{t(replay.playing ? "lab.pause" : "lab.play")}</button>
             <button type="button" onClick={restart}>{t("lab.restart")}</button>
           </div>
-          <div role="group" aria-label={t("lab.language")}>
+          <div role="group" aria-label={t("nav.language")}>
             {UI_LANGS.map((l) => (
               <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>
             ))}

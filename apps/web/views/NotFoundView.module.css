@@ -1,0 +1,2 @@
+.page { min-height: 100dvh; display: grid; place-content: center start; justify-items: start; gap: var(--space-5); padding: var(--space-6); }
+.page h1 { font: 400 var(--text-title) / 1.4 var(--font-display); }

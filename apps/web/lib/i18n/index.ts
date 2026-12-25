@@ -39,3 +39,7 @@ const TOWNS: Record<string, Record<UiLang, string>> = {
 export const townName = (name: string, lang: UiLang) => TOWNS[name]?.[lang] ?? name;
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+/** A shop's name in the reader's script. The local one is Devanagari, so English keeps the Latin name. */
+export const shopName = (shop: { name: string; name_local?: string }, lang: UiLang) =>
+  lang === "en" ? shop.name : shop.name_local ?? shop.name;

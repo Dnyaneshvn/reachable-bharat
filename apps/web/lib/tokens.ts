@@ -16,6 +16,8 @@ export const color = {
   /** Added: `leaf` as stamp ink. On `paper`, `leaf` itself is 1.8:1. */
   "leaf-ink": "#2F6B3A",
   kumkum: "#D9483B",
+  /** Added: `kumkum` as an old, faded stamp ink. For "no", which is an answer and not an alarm. */
+  "kumkum-ink": "#8F4A40",
   paper: "#F3ECDF",
   /** Added: ruled lines on paper. */
   "paper-line": "#D5C9B4",

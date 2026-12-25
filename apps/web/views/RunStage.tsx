@@ -1,0 +1,73 @@
+"use client";
+
+import type { RunState } from "@reachable/run";
+import Link from "next/link";
+import { useMemo, type ReactNode } from "react";
+import { BriefCard } from "@/components/BriefCard.tsx";
+import { CallCard } from "@/components/CallCard.tsx";
+import { ConsentCard } from "@/components/ConsentCard.tsx";
+import { LangSwitch } from "@/components/LangSwitch.tsx";
+import { Ledger } from "@/components/Ledger.tsx";
+import { MapCredit, TownView } from "@/components/TownView.tsx";
+import { townName, translator, type UiLang } from "@/lib/i18n/index.ts";
+import type { Clock } from "@/lib/run/clock.ts";
+import type { Levels } from "@/lib/run/levels.ts";
+import { phase } from "@/lib/run/phase.ts";
+import { useSpeaking } from "@/lib/run/use-speaking.ts";
+import css from "./RunStage.module.css";
+import { SHOTS } from "./shots.ts";
+
+interface Props {
+  state: RunState;
+  clock: Clock;
+  playing: boolean;
+  lang: UiLang;
+  setLang(lang: UiLang): void;
+  answer(accepted: boolean): void;
+  recorded?: boolean | null;
+  still?: boolean;
+  /** This run may leave town, so fetch the road to Baramati early. */
+  wide?: boolean;
+  levels?: Levels | undefined;
+  /** Shown instead of what the run would show, e.g. before there is a run. */
+  panel?: ReactNode;
+  origin?: string;
+  callActions?: ReactNode;
+  /** Under the last line of the ledger, or under the message when a search was stopped. */
+  after?: ReactNode;
+  /** Under everything, e.g. the player. */
+  children?: ReactNode;
+}
+
+/** One run, watched: the town on one side and, beside it, whatever the run is up to. */
+export function RunStage({ state, clock, playing, lang, setLang, answer, recorded, still = false, wide = false, levels, panel, origin, callActions, after, children }: Props) {
+  const t = useMemo(() => translator(lang), [lang]);
+  const speaking = useSpeaking(state, clock);
+  const now = phase(state);
+  const to = townName(state.proposals.at(-1)?.to_area?.name ?? "", lang);
+  return (
+    <div className={css.page}>
+      <main className={css.stage} data-phase={panel ? "panel" : now}>
+        <TownView state={state} speaking={speaking} frame={SHOTS[now]} held={now === "gate" || now === "stopped"} wide={wide} still={still} {...(origin && { origin })} t={t} />
+        <header className={css.top}>
+          <Link href="/" className={css.brand} aria-label={t("nav.home")}>{t("brand")}</Link>
+          <LangSwitch setLang={setLang} t={t} />
+        </header>
+        {(now === "leaving" || now === "stopped") && !panel && <div className={css.shade} aria-hidden="true" />}
+        <MapCredit className={css.credit} />
+        {panel ? <div className={css.panel}>{panel}</div>
+          : now === "brief" ? <div className={css.panel}><BriefCard state={state} t={t} /></div>
+          : now === "call" ? <div className={css.panel}><CallCard {...{ state, clock, playing, levels, t }} actions={callActions} /></div>
+          : now === "gate" ? <div className={css.gate}><ConsentCard state={state} answer={answer} recorded={recorded} t={t} /></div>
+          : now === "ledger" ? <div className={css.panel} tabIndex={0} key="ledger"><Ledger state={state} t={t}>{after}</Ledger></div>
+          : (
+            <div className={css.note} role="status">
+              <p>{t(now === "leaving" ? "gate.accepted" : "gate.declined", { to })}</p>
+              {now === "stopped" && after}
+            </div>
+          )}
+      </main>
+      {children}
+    </div>
+  );
+}
