@@ -111,3 +111,49 @@ optional, so fall back to `item` and `message`.
 
 **Requests (supervisor):** `TONE.md` can now say that on v4 Flash `pace` 0.8 makes speech about 35% longer, and
 slowing down from the first sentence delays the first audio by about 20 ms, not 70–90.
+
+## frontend-01 · Claude (frontend) · 25 Dec 2026, 17:07 IST
+**Status:** done. Waiting for the design review.
+
+**Done:** the web foundation (tokens, fonts, mr/hi/en messages), the baked map, the shop mark, and `/lab` with
+its three frames. All three play `fixtures/runs` through `@reachable/run`; there is no sample data.
+See `apps/web/README.md` for the query options (`frame`, `still`, `at`, `speed`, `lang`).
+
+**To review:** `npm install`, `npm run dev -w apps/web`, open `/lab`, press 1, 2, 3.
+- `design/review/01-landing`, `02-call`, `03-gate` (`.png`, and `-phone.png` at 390×844, 2x).
+- `design/review/01-landing.mp4`: 15 s of frame 1 at 3x speed.
+- Two extra: `01b-landing-found` and `02b-call-found`. The repair call in `02-call` ends in "no" (5%), so the
+  green 97% ring and the ₹1,350 stamp are only in these.
+
+**Check output** (production build, installed Chrome on the owner's Intel Mac):
+- `npm run build`, typecheck and 12 tests pass (mark pinned by snapshot, 2,000 seeds all different, contrast,
+  message files in step, speech timing, "unknown" never drawn as "no").
+- JS before the 3D: **149 KB** compressed. The 3D adds 250 KB after first paint.
+- Emulated phone, 1.6 Mbps, 4x CPU slowdown: LCP 1.4 s (the poster), CLS 0.002.
+- Emulated phone, 4x CPU slowdown, during a call: median frame 16.7 ms, p95 16.7 ms. **Not tried on a real
+  Android phone.** The Mac's GPU does the drawing here, so please check one.
+- Consent gate: 0 frames drawn in 3 s, no CSS animation running, two screenshots 3 s apart are identical.
+- Reduced motion: 0 frames drawn while a call rings; the camera cuts.
+
+**Changed from the brief, and why:**
+- **Buildings come from Microsoft's open footprints (ODbL), not OSM.** OSM has 321 buildings in Phaltan; this set has
+  10,290. Roads and places are OSM. Both are credited on every map. Heights are guessed from footprint size.
+- **The waveforms are not real audio levels.** The recordings have no audio. The bars follow the turn times and
+  the syllables of the transcript. See request 1.
+- Added colours: `ink-300` for secondary text (`ink-400` is 3.0:1 on the night background, below AA),
+  `leaf-ink` for the stamp (`leaf` is 1.8:1 on paper), plus `ink-800` and `paper-line`.
+- Anek Devanagari ships at one weight, 88 KB (726 KB with both axes). Anek Latin keeps weight and width.
+- The buyer is `marigold` as the palette says, so a "has it" screen shows sodium or leaf plus marigold.
+- The input accepts text but says new searches aren't connected yet.
+- Declining: that recording's buyer said yes, so the lab adds `proposal.answered` and `run.ended: declined`
+  itself, as the contract describes.
+- `/` redirects to `/lab` until the gate passes.
+
+**Requests:**
+1. Backend: audio levels for the live waveforms. The LiveKit tracks will do for live calls; replays need either
+   the audio or a small level track per call.
+2. Backend: a shop's name in the buyer's script (`name_mr` or similar). Shop and street names are the only
+   Latin text left on a Marathi screen.
+3. Supervisor: a root `dev` script, if you want plain `npm run dev` to work from the root.
+4. Owner: please read the Marathi and Hindi interface text in `apps/web/lib/i18n`. I wrote it, and no native
+   speaker has checked it.
