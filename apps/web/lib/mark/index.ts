@@ -1,0 +1,87 @@
+/** The shop mark: a line-only, eight-fold figure drawn from the shop's id (docs/DESIGN.md, "Shop marks"). */
+import { EDGE_PROFILES, FOLD, PROFILE_NAMES, PROFILES, type Cubic, type Point, type ProfileName } from "./profiles.ts";
+import { random } from "./random.ts";
+
+export { FOLD, type Cubic, type Point };
+
+export interface MarkStroke {
+  ring: number;
+  /** The same stroke in each of the eight sectors, in drawing order. */
+  turns: Cubic[];
+  /** All eight turns as one SVG path. */
+  d: string;
+  /** The first half of the turns: what a shop we never reached gets. */
+  half: string;
+}
+
+export interface Mark {
+  seed: string;
+  rings: ProfileName[];
+  /** Innermost first. Coordinates are in a circle of radius 1. */
+  strokes: MarkStroke[];
+  /** Everything, as one SVG path. */
+  path: string;
+}
+
+const cache = new Map<string, Mark>();
+
+export function mark(seed: string): Mark {
+  let made = cache.get(seed);
+  if (!made) cache.set(seed, (made = draw(seed)));
+  return made;
+}
+
+function draw(seed: string): Mark {
+  const rnd = random(seed);
+  const count = rnd.int(3, 6);
+
+  const rings: ProfileName[] = [];
+  for (let i = 0; i < count; i++) {
+    const from = (i === count - 1 ? EDGE_PROFILES : PROFILE_NAMES).filter((p) => p !== rings[i - 1]);
+    rings.push(rnd.pick(from));
+  }
+
+  // Outer rings are wider, as they are when you open a compass step by step.
+  const widths = rings.map((_, i) => rnd.between(0.75, 1.35) * (1 + i * 0.12));
+  const total = widths.reduce((a, b) => a + b, 0);
+  const hub = rnd.between(0.12, 0.2);
+  const gutter = 0.022;
+
+  const strokes: MarkStroke[] = [];
+  let lo = hub;
+  rings.forEach((name, ring) => {
+    const hi = lo + ((0.97 - hub) * widths[ring]!) / total;
+    const shift = rnd.next() < 0.5 ? 0.5 : 0;
+    for (const base of PROFILES[name](lo + gutter, hi - gutter, rnd)) {
+      const turns = Array.from({ length: FOLD }, (_, k) => rotate(base, k + shift));
+      strokes.push({ ring, turns, d: toPath(turns), half: toPath(turns.slice(0, FOLD / 2)) });
+    }
+    lo = hi;
+  });
+
+  return { seed, rings, strokes, path: strokes.map((s) => s.d).join("") };
+}
+
+function rotate(c: Cubic, sectors: number): Cubic {
+  const t = (sectors * 2 * Math.PI) / FOLD;
+  const [cos, sin] = [Math.cos(t), Math.sin(t)];
+  return c.map(([x, y]): Point => [x * cos - y * sin, x * sin + y * cos]) as unknown as Cubic;
+}
+
+/** Three decimals: a hundredth of a pixel at the sizes we draw, and no trailing float noise between engines. */
+const num = (v: number) => String(Math.round(v * 1000) / 1000 || 0);
+const pt = (p: Point) => `${num(p[0])} ${num(p[1])}`;
+const toPath = (cubics: Cubic[]) => cubics.map(([a, b, c, d]) => `M${pt(a)}C${pt(b)} ${pt(c)} ${pt(d)}`).join("");
+
+/** Points along one stroke, for the WebGL town. */
+export function sample([a, b, c, d]: Cubic, steps: number): Point[] {
+  return Array.from({ length: steps + 1 }, (_, i): Point => {
+    const t = i / steps;
+    const u = 1 - t;
+    const [w0, w1, w2, w3] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    return [
+      w0 * a[0] + w1 * b[0] + w2 * c[0] + w3 * d[0],
+      w0 * a[1] + w1 * b[1] + w2 * c[1] + w3 * d[1],
+    ];
+  });
+}

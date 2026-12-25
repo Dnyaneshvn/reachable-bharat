@@ -1,0 +1,194 @@
+/**
+ * Bakes the demo area's map once, so the app needs no tile provider and no key.
+ *
+ *   node scripts/bake-map.ts          (raw downloads are cached in .cache/, delete it to refetch)
+ *
+ * Roads, rivers and places: OpenStreetMap via Overpass (ODbL).
+ * Buildings: Microsoft Global ML Building Footprints (ODbL). OSM has 321 buildings mapped in Phaltan, this
+ * set has 10,290 (counted 25 Dec 2026). Without it the town would be a few blocks in an empty field.
+ *
+ * Output: x east, y north, in whole `unit` metres from Phaltan's centre, each line delta-encoded.
+ */
+import { createReadStream, existsSync } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { createInterface } from "node:readline";
+import { createGunzip } from "node:zlib";
+import { project } from "../lib/map/project.ts";
+
+type Box = { s: number; w: number; n: number; e: number };
+type Pt = [number, number];
+interface OsmElement {
+  type: string;
+  lat?: number;
+  lon?: number;
+  tags?: Record<string, string>;
+  geometry?: { lat: number; lon: number }[];
+}
+
+const CACHE = new URL("../.cache/", import.meta.url);
+const OUT = new URL("../public/map/", import.meta.url);
+const AGENT = "map-bake-script/1.0";
+const FOOTPRINTS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv";
+
+const TOWNS = [
+  { file: "phaltan", box: { s: 17.955, w: 74.395, n: 18.02, e: 74.475 }, centre: [74.4335, 17.991], reach: 2400, quadkey: "123301203" },
+  { file: "baramati", box: { s: 18.125, w: 74.545, n: 18.175, e: 74.605 }, centre: [74.5725, 18.1505], reach: 1700, quadkey: "123301212" },
+] as const;
+const REGION: Box = { s: 17.9, w: 74.28, n: 18.26, e: 74.72 };
+
+/** 0 is the widest. The renderer picks width and brightness from this. */
+const ROAD_CLASS: Record<string, number> = {
+  motorway: 0, trunk: 0, primary: 0, secondary: 1, tertiary: 2, unclassified: 3, residential: 3, service: 4,
+};
+
+async function cached(name: string, fetcher: () => Promise<Uint8Array>): Promise<URL> {
+  const file = new URL(name, CACHE);
+  if (!existsSync(file)) await writeFile(file, await fetcher());
+  return file;
+}
+
+async function overpass(name: string, query: string): Promise<OsmElement[]> {
+  const file = await cached(name, async () => {
+    // The public server answers 502/504 when full; it asks for exponential backoff.
+    for (let wait = 10_000; ; wait *= 2) {
+      const res = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        headers: { "User-Agent": AGENT },
+        body: new URLSearchParams({ data: `[out:json][timeout:90];${query}` }),
+      });
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+      if (wait > 160_000) throw new Error(`Overpass: ${res.status}`);
+      console.log(`Overpass ${res.status}, retrying in ${wait / 1000}s`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  });
+  return (JSON.parse(await readFile(file, "utf8")) as { elements: OsmElement[] }).elements;
+}
+
+async function footprints(quadkey: string): Promise<URL> {
+  return cached(`${quadkey}.csv.gz`, async () => {
+    const links = await (await fetch(FOOTPRINTS)).text();
+    const row = links.split("\n").find((l) => l.startsWith(`India,${quadkey},`));
+    const url = row?.split(",")[2];
+    if (!url) throw new Error(`No footprint tile ${quadkey}`);
+    return new Uint8Array(await (await fetch(url)).arrayBuffer());
+  });
+}
+
+/** Douglas–Peucker, tolerance in metres. */
+function simplify(points: Pt[], tolerance: number): Pt[] {
+  if (points.length < 3) return points;
+  const a = points[0]!;
+  const b = points.at(-1)!;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  let far = 0;
+  let at = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i]!;
+    const d = len === 0
+      ? Math.hypot(p[0] - a[0], p[1] - a[1])
+      : Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / len;
+    if (d > far) [far, at] = [d, i];
+  }
+  if (far <= tolerance) return [a, b];
+  return [...simplify(points.slice(0, at + 1), tolerance).slice(0, -1), ...simplify(points.slice(at), tolerance)];
+}
+
+function encode(points: Pt[], unit: number): number[] {
+  const out: number[] = [];
+  let px = 0;
+  let py = 0;
+  for (const [x, y] of points) {
+    const qx = Math.round(x / unit);
+    const qy = Math.round(y / unit);
+    if (out.length > 0 && qx === px && qy === py) continue;
+    out.push(qx - px, qy - py);
+    [px, py] = [qx, qy];
+  }
+  return out;
+}
+
+const line = (el: OsmElement): Pt[] => (el.geometry ?? []).map((g) => project(g.lon, g.lat));
+const bbox = (b: Box) => `(${b.s},${b.w},${b.n},${b.e})`;
+
+function roads(elements: OsmElement[], unit: number, tolerance: number): number[][] {
+  return elements.flatMap((el) => {
+    const cls = ROAD_CLASS[el.tags?.highway ?? ""];
+    if (cls === undefined) return [];
+    const coords = encode(simplify(line(el), tolerance), unit);
+    return coords.length >= 4 ? [[cls, ...coords]] : [];
+  }).sort((a, b) => b[0]! - a[0]!);
+}
+
+const water = (elements: OsmElement[], unit: number, tolerance: number) =>
+  elements.filter((el) => el.tags?.waterway).map((el) => encode(simplify(line(el), tolerance), unit));
+
+function ringArea(p: Pt[]): number {
+  let sum = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i]!;
+    const b = p[(i + 1) % p.length]!;
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return sum / 2;
+}
+
+/** Counter-clockwise rings, nearest to the centre first, so a slow phone can draw only the first few thousand. */
+async function buildings(town: (typeof TOWNS)[number], unit: number): Promise<number[][]> {
+  const [cx, cy] = project(town.centre[0], town.centre[1]);
+  const { box } = town;
+  const found: { d: number; row: number[] }[] = [];
+  const lines = createInterface({ input: createReadStream(await footprints(town.quadkey)).pipe(createGunzip()) });
+  for await (const text of lines) {
+    const at = text.indexOf("[[[") + 3;
+    const [lng, lat] = text.slice(at, text.indexOf("]", at)).split(",").map(Number) as Pt;
+    if (lng < box.w || lng > box.e || lat < box.s || lat > box.n) continue;
+    const ring = (JSON.parse(text) as { geometry: { coordinates: Pt[][] } }).geometry.coordinates[0]!;
+    const pts = ring.map(([x, y]) => project(x, y));
+    const d = Math.hypot(pts[0]![0] - cx, pts[0]![1] - cy);
+    if (d > town.reach) continue;
+    // Split at the far corner first: a closed ring has no baseline to simplify against.
+    const mid = Math.floor(pts.length / 2);
+    const slim = [...simplify(pts.slice(0, mid + 1), 1).slice(0, -1), ...simplify(pts.slice(mid), 1).slice(0, -1)];
+    const area = ringArea(slim);
+    if (slim.length < 3 || Math.abs(area) < 18) continue;
+    if (area < 0) slim.reverse();
+    const row = encode(slim, unit);
+    if (row.length >= 6) found.push({ d, row });
+  }
+  return found.sort((a, b) => a.d - b.d).map((f) => f.row);
+}
+
+async function save(name: string, data: unknown) {
+  const file = new URL(`${name}.json`, OUT);
+  await writeFile(file, JSON.stringify(data));
+  console.log(`${name}.json  ${((await stat(file)).size / 1024).toFixed(0)} KB`);
+}
+
+await mkdir(CACHE, { recursive: true });
+await mkdir(OUT, { recursive: true });
+
+for (const town of TOWNS) {
+  const osm = await overpass(`${town.file}.json`, `(way["highway"]${bbox(town.box)};way["waterway"]${bbox(town.box)};);out geom;`);
+  const data = { unit: 0.5, roads: roads(osm, 0.5, 1.5), water: water(osm, 0.5, 3), buildings: await buildings(town, 0.5) };
+  console.log(`${town.file}: ${data.roads.length} roads, ${data.buildings.length} buildings`);
+  await save(town.file, data);
+}
+
+const region = await overpass(
+  "region.json",
+  `(way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]${bbox(REGION)};way["waterway"="river"]${bbox(REGION)};);out geom;`,
+);
+const places = await overpass("places.json", `node["place"~"^(town|village)$"]["name"]${bbox(REGION)};out;`);
+await save("region", {
+  unit: 4,
+  roads: roads(region, 4, 18),
+  water: water(region, 4, 25),
+  places: places.map((p) => {
+    const [x, y] = project(p.lon!, p.lat!);
+    const t = p.tags!;
+    return { x: Math.round(x), y: Math.round(y), town: t.place === "town", en: t.name, mr: t["name:mr"], hi: t["name:hi"] };
+  }),
+});

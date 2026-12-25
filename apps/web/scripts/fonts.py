@@ -1,0 +1,49 @@
+"""Cut the self-hosted fonts down to what the app uses.
+
+    npm pack @fontsource-variable/anek-devanagari @fontsource-variable/anek-latin \
+        @fontsource/tiro-devanagari-marathi @fontsource/ibm-plex-mono     # unpack each into SRC/<name>
+    uvx --with 'fonttools[woff]' python scripts/fonts.py SRC public/fonts
+
+Anek Devanagari with its full weight and width axes is 726 KB (25 Dec 2026), too heavy for a phone on 4G.
+We keep the weights we use, and the width axis on Latin only, where dense data and display type need it.
+"""
+
+import sys
+from io import BytesIO
+from pathlib import Path
+
+from fontTools.subset import Options, Subsetter
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+
+src, out = Path(sys.argv[1]), Path(sys.argv[2])
+LATIN = [*range(0x20, 0x7F), *range(0xA0, 0x100), 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20B9, 0x2212]
+MONO = [*LATIN, 0x00D7, 0x2192]
+
+JOBS = [
+    ("anek-latin/files/anek-latin-latin-standard-normal.woff2", "anek-latin.woff2",
+     {"wght": (400, 700), "wdth": (75, 125)}, LATIN),
+    ("anek-devanagari/files/anek-devanagari-devanagari-standard-normal.woff2", "anek-devanagari.woff2",
+     {"wght": (400, 600), "wdth": 100}, None),
+    ("tiro-devanagari-marathi/files/tiro-devanagari-marathi-devanagari-400-normal.woff2",
+     "tiro-devanagari-marathi.woff2", None, None),
+    ("ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", "plex-mono-400.woff2", None, MONO),
+    ("ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2", "plex-mono-500.woff2", None, MONO),
+]
+
+for path, name, axes, codepoints in JOBS:
+    font = TTFont(src / path)
+    if axes:
+        # Round-trip through bytes: the subsetter can't work on the instancer's lazy tables.
+        buffer = BytesIO()
+        instancer.instantiateVariableFont(font, axes).save(buffer)
+        buffer.seek(0)
+        font = TTFont(buffer)
+    options = Options(layout_features=["*"], flavor="woff2", notdef_outline=True)
+    subsetter = Subsetter(options)
+    subsetter.populate(unicodes=codepoints or list(font.getBestCmap()))
+    subsetter.subset(font)
+    font.flavor = "woff2"
+    font.save(out / name)
+    missing = [hex(c) for c in (0x20B9, 0x2022) if c not in font.getBestCmap()]
+    print(f"{name:34} {(out / name).stat().st_size / 1024:6.1f} KB", "missing", missing)
