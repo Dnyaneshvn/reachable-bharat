@@ -81,5 +81,5 @@ def emit_verdict(record: CallRecord, verdict: Verdict) -> None:
     record.log.emit(
         "verdict.set", lead_id=record.lead_id, call_id=record.call_id, has_item=verdict.has_item,
         p_yes=verdict.p_yes, price_inr=record.price_inr if verdict.has_item == "yes" else None,
-        note=verdict.note if record.reached else "Nobody answered.",
+        note=verdict.note,
     )  # fmt: skip

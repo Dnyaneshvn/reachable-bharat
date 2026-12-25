@@ -1,0 +1,10 @@
+{"v":1,"run":"live-no-answer","seq":1,"at":"2026-12-25T12:50:07.628Z","type":"run.started","buyer_lang":"mr-IN","origin":{"name":"Phaltan","lat":17.9908,"lng":74.4299}}
+{"v":1,"run":"live-no-answer","seq":2,"at":"2026-12-25T12:50:07.633Z","type":"brief.set","item":"डबल बेडची मच्छरदाणी","item_en":"Double-bed mosquito net","must_have":["चेनवाली, उघडता येणारी"],"budget_inr":1500,"area":{"name":"Phaltan","lat":17.9908,"lng":74.4299,"radius_km":5},"source":"text"}
+{"v":1,"run":"live-no-answer","seq":3,"at":"2026-12-25T12:50:07.636Z","type":"lead.added","lead_id":"lead-1","shop":{"id":"shop-1","name":"Your shop","name_local":"तुमचं दुकान","place":{"name":"Phaltan","lat":17.9908,"lng":74.4299}},"source":"buyer"}
+{"v":1,"run":"live-no-answer","seq":4,"at":"2026-12-25T12:50:07.639Z","type":"call.started","call_id":"call-1","lead_id":"lead-1","attempt":1}
+{"v":1,"run":"live-no-answer","seq":5,"at":"2026-12-25T12:50:07.644Z","type":"call.status","call_id":"call-1","status":"dialing"}
+{"v":1,"run":"live-no-answer","seq":6,"at":"2026-12-25T12:50:07.649Z","type":"call.status","call_id":"call-1","status":"ringing"}
+{"v":1,"run":"live-no-answer","seq":7,"at":"2026-12-25T12:50:27.651Z","type":"call.status","call_id":"call-1","status":"no_answer"}
+{"v":1,"run":"live-no-answer","seq":8,"at":"2026-12-25T12:50:27.652Z","type":"call.ended","call_id":"call-1","duration_s":0,"reached":false}
+{"v":1,"run":"live-no-answer","seq":9,"at":"2026-12-25T12:50:29.856Z","type":"verdict.set","lead_id":"lead-1","call_id":"call-1","has_item":"unknown","p_yes":null}
+{"v":1,"run":"live-no-answer","seq":10,"at":"2026-12-25T12:50:29.857Z","type":"run.ended","reason":"exhausted"}

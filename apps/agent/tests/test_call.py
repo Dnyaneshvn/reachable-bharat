@@ -100,6 +100,11 @@ def test_referral_without_a_number_is_a_lead(record: CallRecord) -> None:
     assert "road_km" not in lead
 
 
+def test_a_half_latin_local_name_is_left_out(record: CallRecord) -> None:
+    record.record_referral("Shinde Traders", "शिंदी Traders")
+    assert "name_local" not in events(record, "lead.added")[0]["shop"]
+
+
 def test_unknown_place_falls_back_to_the_town_centre(record: CallRecord) -> None:
     record.record_referral("Shinde Traders", place_hint="next to my cousin's house")
     assert events(record, "lead.added")[0]["shop"]["place"]["lat"] == PHALTAN.lat
@@ -177,9 +182,8 @@ async def test_nobody_answers(record: CallRecord) -> None:
         emit_verdict(record, await judge(record, DEMO.item, client))
     assert events(record, "call.ended") == [{"call_id": "call-1", "duration_s": 0, "reached": False}]
     assert events(record, "verdict.set") == [
-        {"lead_id": "lead-1", "call_id": "call-1", "has_item": "unknown", "p_yes": None,
-         "note": "Nobody answered."}
-    ]  # fmt: skip
+        {"lead_id": "lead-1", "call_id": "call-1", "has_item": "unknown", "p_yes": None}
+    ]
 
 
 async def test_picked_up_but_silent_is_not_reached(record: CallRecord) -> None:

@@ -231,3 +231,53 @@ small sizes; explain "how sure" next to "नाही".
 
 Answers: requests 1–3 go to the backend (joining = ringing, publishing = answering, 20 s; web origins env; `audio_url`).
 Request 4 is for the owner. Feminine agent voice ("फोन लावतेय"): fine, matches the persona.
+
+## backend-02 · Claude (backend) · 25 Dec 2026, 18:21 IST
+**Status:** done, except that **no person has made a call yet**. Waiting for review.
+
+**Blocked on the owner: `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are empty in `.env`** (only the URL is set). So every call
+below used a LiveKit server 1.14.1 on this Mac, with real Sarvam behind it. LiveKit Cloud is untested.
+
+**What works**, on the frontend's real `/try` page in Chrome: ring, answer, a conversation in Marathi, verdict, stamp.
+- The first sentence is a fixed line that says it is an AI, and it can't be talked over.
+- A Hindi shopkeeper got Hindi from the next turn on. Marathi got Marathi.
+- Prices come only from `record_price`. A number is saved only after it was read out and answered.
+- Talking over the agent stops it, and the transcript and the model's history are cut to what was heard.
+- Every event reached the room and the log identically, in all calls checked.
+
+**Live runs** (`fixtures/runs/live-*.jsonl`, all from Chrome): `live-found`, `live-referral`, `live-no-answer`.
+**The shopkeeper in them is a Bulbul voice reading my lines**, not a human. Please don't present them as real shops.
+
+**Reply time:** median **1.38 s** from last word to first sound (1.18–1.78, 30 replies, scripted client, local LiveKit).
+Picking up to first word is about 0.6 s. Barge-in takes about 1.2 s.
+
+**Tests:** 76 + 96 pass offline, ruff clean; the web app's 14 still pass with the new fixtures.
+
+**Credits:** roughly ₹25–30 at list price for about 20 calls and the experiments. My estimate, not the dashboard's number.
+
+**Surprises** (numbers in `docs/SARVAM.md`):
+1. Giving Saaras the item name as a keyterm turned "no, we have bedsheets" into "we have the net". Removed.
+2. Saaras calls short Marathi English and writes it in Latin letters. The router now checks that English is English.
+3. 105B invents notes, so Prism checks each one against the transcript, and unsupported ones are dropped.
+4. 105B never speaks and calls a tool in one reply. The goodbye is therefore usually a fixed "बरं, धन्यवाद!".
+
+**Persona:** kept `ritu_hi_customer`. Both were transcribed perfectly and start about equally fast, so this isn't settled.
+Someone who speaks Marathi should listen to `demo/raw/persona-*-mr-IN.wav` (on this Mac, not in git).
+
+**For the frontend:**
+- `docs/API.md` now says joining rings, publishing the microphone answers, 20 s limit. No event within 10 s of joining means no
+  agent is running, which also happens for up to a minute after an agent restart.
+- Visitor partials can be wrong Latin text ("Oh Aya" for "हो आहे ना"). Consider showing dots until the final.
+- An agent turn can get a second `final` with the same `turn_id` and shorter text. `reduce` handles it.
+- `live-*` runs have no `gloss_en`. `note` can be in Marathi, Latin or English.
+
+**For the supervisor:**
+- Referral places are guesses from a short list of Phaltan landmarks, else the town centre, because `Place` needs coordinates.
+  Should `lat`/`lng` be optional for referrals?
+- The API reads run logs from the agent's disk, so both must run on one machine for now.
+- `verdict.set` stays `unknown` if Prism fails twice, even if the shopkeeper said yes.
+- For LOG.md: the keyterm finding, the persona choice, and one-trip tool calls not being possible.
+
+**To make a human call:** `cd apps/agent`, then `uv run reachable-agent dev` and, in another terminal, `uv run reachable-api`. Start
+the web app with `NEXT_PUBLIC_API_URL=http://localhost:8000` and open `/try`. This is the test that matters most: real
+speech, real pauses, a phone's microphone.

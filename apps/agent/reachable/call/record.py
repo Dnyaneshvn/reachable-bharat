@@ -132,9 +132,9 @@ class CallRecord:
         name = name.strip()
         if not name:
             return "Not saved: ask for the shop's name."
-        local = (name_local or "").strip() or None
-        if local is None and scripts(name) and not scripts(name)["LATIN"]:
-            local = name
+        # Saaras mixes scripts, and the model copies it: "शिंदी Traders" is nobody's name for the shop.
+        written = [n.strip() for n in (name_local, name) if n and scripts(n) and not scripts(n)["LATIN"]]
+        local = written[0] if written else None
         referral = Referral(name, local, (place_hint or "").strip() or None)
         if not digits_in(phone or ""):
             self._save(referral)

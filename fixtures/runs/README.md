@@ -1,6 +1,7 @@
 # Recorded runs
 
-One `RunEvent` per line. Written by `python3 scripts/make_fixtures.py`; edit that, not these files.
+One `RunEvent` per line. The `phaltan-` runs are written by `python3 scripts/make_fixtures.py`; edit that, not these
+files. The `live-` runs are real calls, saved by `scripts/save_run.py` with only the run ID changed.
 
 | Run | What happens |
 |---|---|
@@ -9,3 +10,13 @@ One `RunEvent` per line. Written by `python3 scripts/make_fixtures.py`; edit tha
 | `phaltan-declined` | Geyser element, Hindi buyer. The buyer says no to Baramati and the run ends. |
 
 **Shops, people and calls are invented.** The streets are real (© OpenStreetMap contributors).
+
+## Live runs, 25 Dec 2026
+Real calls between our agent and the `/try` page in Chrome. **The shopkeeper is a synthetic voice reading invented lines,
+not a person.** There are no English glosses and no tone events yet.
+
+| Run | What happens |
+|---|---|
+| `live-found` | Has it, for ₹1,350. The agent reads the price back. |
+| `live-referral` | Doesn't have it, and names Shinde Traders. The number is read back and confirmed, then masked. |
+| `live-no-answer` | Rings for 20 s. The verdict is `unknown`, not no. |

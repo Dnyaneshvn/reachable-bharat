@@ -21,14 +21,14 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 |---|---|---|---|
 | Chat | `POST /v2/chat/completions`, `sarvam-105b` (128K, reasoning on, `low` by default) and `sarvam-105b-conversations` (32K, no reasoning, tuned for voice) | OpenAI-compatible with base URL `https://api.sarvam.ai/v2`. Streams SSE. Set `max_tokens` (v2 otherwise runs to the context limit). `tools` + `tool_choice` documented, and the v2 feature table covers both models; streamed tool calls worked 10 times out of 10 (question 1). 60 req/min on pay-as-you-go. | verified (2026-12-25) for `sarvam-105b-conversations`; `sarvam-105b` docs |
 | Prism | `POST /v2/systemone`, `sarvam-prism` | Question types: `noul` (yes/no, returns P(yes)), `choice`, `score`. ₹4 per 1M input tokens, 120 req/min. | verified (2026-12-25) for `noul`; `choice`, `score` docs |
-| Saaras v4 realtime | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `language_code=auto`, `mode=codemix`, `stream_type=balanced`, 8 or 16 kHz linear16, ~100 ms chunks (500 ms max). Events: `vad.speech_start/end`, `transcript.partial/final`. Up to 50 `keyterms` (use for item names). | docs |
+| Saaras v4 realtime | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `language_code=auto`, `mode=codemix`, `stream_type=balanced`, 8 or 16 kHz linear16, ~100 ms chunks (500 ms max). Events: `vad.speech_start/end`, `transcript.partial/final`. Up to 50 `keyterms`, but **don't pass the item name** (see "In a live call"). `silence_duration_ms` sets the end-of-speech wait. | verified (2026-12-25) for `auto`, `codemix`, `balanced`, 16 kHz, through the LiveKit plugin |
 | Bulbul v4 Flash | `wss://api.sarvam.ai/text-to-speech/ws?model=bulbul:v4-flash` for calls; `POST /text-to-speech/stream` (3,500 chars) when the full text is known | Config: `language_code`, `speaker` (persona ID), `pace` 0.5–2.0, `pitch` −0.5–0.5, `loudness` 0.1–2.5, `temperature` ≤ 1.0. **No SSML. No server-side cancel**: on barge-in, close and reconnect. Up to 2,500 characters per message; we keep them under ~500. | verified (2026-12-25) for WebSocket, HTTP stream and `pace`; `pitch`, `loudness` docs |
 | Bulbul personas | e.g. `ritu_hi_customer`, `simran_en_customer`, `simran_hi_conversation`, `aditya_hi_conversational`, `shubh_enhi_ads` | Style is part of the persona ID. `enhi` = English–Hindi code-mixed. v3 names like `priya` are rejected with a 400 that lists the valid ones. Marathi personas named in the docs: `ishita_mr_conversational`, `nilesh_mr_conversation`, `ritu_mr_insurance`, `ritu_mr_narration`. No `*_mr_customer` found; compare `ritu_hi_customer` speaking `mr-IN` with `ishita_mr_conversational` by ear. | verified (2026-12-25) for `ritu_hi_customer` speaking `mr-IN` and `simran_en_customer`; rest docs |
 | Mayura | `POST /translate`, `mayura:v1` | `source_language_code=auto`, `mode` formal / modern-colloquial / code-mixed, 1,000 chars max. | verified (2026-12-25) for mr→en, modern-colloquial; rest docs |
 | Document AI | `/doc-ai/v1`, `sarvam-vision-v1` | Python: `client.doc_ai.parse(...)`, then poll and download. 23 languages. | docs |
 | Dictate | `POST /v2/dictate`, `dictate-v1-2026-11-05` | Multipart. `file` (up to 30 s, 10 MB); optional `language_code`, `mode`, `style`, `vocabulary`, `context`, `output_rules`, `model`. Returns `transcript` (as heard) and `text` (cleaned up). No trailing slash: it redirects to plain `http`. Longer audio: `/v2/dictate/jobs`; live: `/v2/dictate/ws`. ₹0.50/min. | docs |
 | Saaras v4 REST | `POST /speech-to-text` | Up to 30 s. `language_code=unknown` to detect (realtime calls it `auto`). `mode=codemix`. For scripts and tests; calls use realtime. | verified (2026-12-25) |
-| LiveKit plugin | `livekit-agents[sarvam]>=1.9,<2` | `sarvam.STTRealtime`, `sarvam.LLM`, `sarvam.TTS`. Guide recommends `vad=None`, STT turn detection. | docs |
+| LiveKit plugin | `livekit-agents[sarvam]>=1.9,<2` | `sarvam.STTRealtime`, `sarvam.LLM`, `sarvam.TTS`; `vad=None`, STT turn detection. Pass every `model`: the defaults are v3 models. **Pass `base_url="https://api.sarvam.ai/v2"` to `sarvam.LLM`**: it picks the legacy `/v1` for `sarvam-105b-conversations`. | verified (2026-12-25), 1.9.7 |
 
 ## Do not use
 `sarvam-m`, `sarvam-30b` (removed); `saarika:v2.5`, `saaras:v2.5` (deprecated); `saaras:v3` (legacy);
@@ -46,11 +46,11 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 
 ## Answers, measured 2026-12-25
 From `scripts/check_sarvam.py --tool-calls 10` (16 of 16 OK) and `scripts/measure_tts.py` (10 rounds), run from
-the owner's Mac. **Not run yet:** Saaras realtime, Document AI, Dictate, the LiveKit plugin, `sarvam-105b`.
+the owner's Mac. **Not run yet:** Document AI, Dictate, `sarvam-105b`.
 
 **1. Streamed tool calls: yes, for the simple case.** 10 of 10 returned `record_price({"price_inr": 1350})` from
-"तेराशे पन्नास", with the first token in 72–102 ms. That was one tool and one short prompt; several tools in a long
-call are still to test. A plain Marathi reply took 67 ms to its first token.
+"तेराशे पन्नास", with the first token in 72–102 ms. In real calls with
+four tools it also chose and filled them correctly, except free-text notes (see below). A plain Marathi reply took 67 ms to its first token.
 
 **3. v4 Flash starts about twice as fast as v3, and changing pace mid-reply costs nothing you can hear.**
 Marathi, WebSocket kept open, `linear16` at 16 kHz, median (min–max):
@@ -82,3 +82,24 @@ Marathi, WebSocket kept open, `linear16` at 16 kHz, median (min–max):
 
 **Also seen:** Saaras `codemix` wrote "डबल बेडची" as "double bed-ची", so match item names loosely. Mayura wrote the price
 in words ("thirteen hundred and fifty rupees"), so take prices from `record_price`, never from a translation.
+
+## In a live call, measured 2026-12-25
+From about 20 real calls through `/api/try`. The shopkeeper was a Bulbul voice (`nilesh_mr_conversation`), not a person,
+so there was no accent, noise or phone line.
+
+- **A `keyterm` can turn a no into a yes.** With "डबल बेडची मच्छरदाणी" as a keyterm, "नाही, आमच्याकडे बेडशीट आहेत" (no, we have
+  bedsheets) came back as "…डबल बेडची मच्छरदाणी आहे" (we have the net), 2 out of 2. Without it, correct. We send none.
+- **`auto` often labels short Marathi `en-IN` and writes it in Latin letters:** "नाही" → "Nahi.", "फक्त सिंगल बेडची आहे" →
+  "Phakta single bedchi aahe." The same sentence can go either way. Don't switch language on `en-IN` unless the words are
+  English (`is_english` in `call/language.py`). Partials are Latin more often than finals.
+- **105B conversations returns words or a tool call, never both** (0 of 24, even when told to). A turn that saves something
+  takes two trips, about 0.4 s each.
+- **105B invents notes.** Asked for "what the shopkeeper said", it added the buyer's own wishes and "it's a good one".
+  Prism catches it: asked if the shopkeeper really said the note, true ones scored 0.75–0.97 and invented ones 0.03–0.14.
+- **Prism verdicts were never close:** yes 0.97–0.98, no 0.02–0.04. "Wrong number" and "hello? hello?" scored 0.25 and 0.06
+  for "did they answer", so they stay `unknown`.
+- **Reply time, last word to first sound: median 1.38 s** (1.18–1.78, 30 replies), with a LiveKit server on the same Mac. The
+  default end-of-speech wait is about 1.5 s; at `vad_min_silence_ms=400` nobody was cut off, but nobody paused to think.
+- **Barge-in: quiet about 1.2 s after they start talking.** Most of that is Saaras noticing speech.
+- **Personas speaking Marathi:** Saaras transcribed both without a mistake. First audio, 8 alternating rounds:
+  `ritu_hi_customer` 90 ms, `ishita_mr_conversational` 116 ms. Nobody has compared them by ear.

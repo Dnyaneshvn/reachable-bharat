@@ -1,0 +1,33 @@
+{"v":1,"run":"live-found","seq":1,"at":"2026-12-25T12:46:20.759Z","type":"run.started","buyer_lang":"mr-IN","origin":{"name":"Phaltan","lat":17.9908,"lng":74.4299}}
+{"v":1,"run":"live-found","seq":2,"at":"2026-12-25T12:46:20.760Z","type":"brief.set","item":"डबल बेडची मच्छरदाणी","item_en":"Double-bed mosquito net","must_have":["चेनवाली, उघडता येणारी"],"budget_inr":1500,"area":{"name":"Phaltan","lat":17.9908,"lng":74.4299,"radius_km":5},"source":"text"}
+{"v":1,"run":"live-found","seq":3,"at":"2026-12-25T12:46:20.761Z","type":"lead.added","lead_id":"lead-1","shop":{"id":"shop-1","name":"Your shop","name_local":"तुमचं दुकान","place":{"name":"Phaltan","lat":17.9908,"lng":74.4299}},"source":"buyer"}
+{"v":1,"run":"live-found","seq":4,"at":"2026-12-25T12:46:20.763Z","type":"call.started","call_id":"call-1","lead_id":"lead-1","attempt":1}
+{"v":1,"run":"live-found","seq":5,"at":"2026-12-25T12:46:20.764Z","type":"call.status","call_id":"call-1","status":"dialing"}
+{"v":1,"run":"live-found","seq":6,"at":"2026-12-25T12:46:22.124Z","type":"call.status","call_id":"call-1","status":"ringing"}
+{"v":1,"run":"live-found","seq":7,"at":"2026-12-25T12:46:22.365Z","type":"call.status","call_id":"call-1","status":"connected"}
+{"v":1,"run":"live-found","seq":8,"at":"2026-12-25T12:46:22.592Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t1","speaker":"agent","text":"नमस्कार, मी रीचेबलची AI असिस्टंट बोलतेय, एका ग्राहकासाठी फोन केलाय.","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":9,"at":"2026-12-25T12:46:23.297Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t1","speaker":"agent","text":"नमस्कार, मी रीचेबलची AI असिस्टंट बोलतेय, एका ग्राहकासाठी फोन केलाय.","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":10,"at":"2026-12-25T12:46:27.840Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t2","speaker":"agent","text":"तुमच्याकडे डबल बेडची मच्छरदाणी आहे का?","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":11,"at":"2026-12-25T12:46:28.117Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t2","speaker":"agent","text":"तुमच्याकडे डबल बेडची मच्छरदाणी आहे का?","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":12,"at":"2026-12-25T12:46:35.778Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t3","speaker":"shop","text":"Oh Aya","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":13,"at":"2026-12-25T12:46:36.437Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t3","speaker":"shop","text":"Oh Ayana double bedchi","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":14,"at":"2026-12-25T12:46:37.076Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t3","speaker":"shop","text":"Oh Ayana double bedchi aahe","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":15,"at":"2026-12-25T12:46:37.654Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t3","speaker":"shop","text":"Oh Ayana double bedchi aahe Chainchi.","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":16,"at":"2026-12-25T12:46:37.778Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t3","speaker":"shop","text":"हो, आहे ना? double bed-ची आहे, chain-ची.","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":17,"at":"2026-12-25T12:46:38.222Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t4","speaker":"agent","text":"किती रुपये घेणार?","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":18,"at":"2026-12-25T12:46:38.344Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t4","speaker":"agent","text":"किती रुपये घेणार?","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":19,"at":"2026-12-25T12:46:43.754Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t5","speaker":"shop","text":"साडे","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":20,"at":"2026-12-25T12:46:44.331Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t5","speaker":"shop","text":"साडे तेराशे रुप","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":21,"at":"2026-12-25T12:46:45.012Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t5","speaker":"shop","text":"साडे तेराशे रुपये","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":22,"at":"2026-12-25T12:46:45.107Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t5","speaker":"shop","text":"₹1350.","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":23,"at":"2026-12-25T12:46:45.494Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t6","speaker":"agent","text":"एक हजार तीनशे पन्नास रुपये?","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":24,"at":"2026-12-25T12:46:45.693Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t6","speaker":"agent","text":"एक हजार तीनशे पन्नास रुपये? बरोबर ना?","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":25,"at":"2026-12-25T12:46:45.850Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t6","speaker":"agent","text":"एक हजार तीनशे पन्नास रुपये? बरोबर ना?","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":26,"at":"2026-12-25T12:46:51.733Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t7","speaker":"shop","text":"हो बरोब","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":27,"at":"2026-12-25T12:46:52.240Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t7","speaker":"shop","text":"हो बरोबर","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":28,"at":"2026-12-25T12:46:52.325Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t7","speaker":"shop","text":"हो, बरोबर.","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":29,"at":"2026-12-25T12:46:52.563Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t8","speaker":"agent","text":"बरं, धन्यवाद!","lang":"mr-IN","final":false}
+{"v":1,"run":"live-found","seq":30,"at":"2026-12-25T12:46:52.650Z","type":"call.turn","call_id":"call-1","turn_id":"call-1-t8","speaker":"agent","text":"बरं, धन्यवाद!","lang":"mr-IN","final":true}
+{"v":1,"run":"live-found","seq":31,"at":"2026-12-25T12:46:53.771Z","type":"call.ended","call_id":"call-1","duration_s":31,"reached":true}
+{"v":1,"run":"live-found","seq":32,"at":"2026-12-25T12:46:55.982Z","type":"verdict.set","lead_id":"lead-1","call_id":"call-1","has_item":"yes","p_yes":0.97,"price_inr":1350}
+{"v":1,"run":"live-found","seq":33,"at":"2026-12-25T12:46:55.983Z","type":"run.ended","reason":"found"}
