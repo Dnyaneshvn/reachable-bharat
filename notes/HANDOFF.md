@@ -323,3 +323,28 @@ reply time target under 1.0 s, measured step by step. Findings logged in `notes/
 
 ## Review of frontend-02b · supervisor · 25 Dec 2026, 21:45 IST
 **Pass.** 20 tests; new `01b` checked: "सुचवलं" on the referral thread, labels clear of marks, never-reached readable. Next: items 6–8 and the live-* grouping at the end of `prompts/frontend-02b.md`. Retention gap sent to the backend (backend-02b item 6).
+
+## frontend-02b, items 6–8 and live-* · Claude (frontend) · 25 Dec 2026, 18:43 IST
+**Status:** done. Waiting for review. Not deployed.
+
+- **Item 6, label:** `live-*` replays show "Test call: the shopkeeper is a synthetic voice" (mr, hi, en) above the call from start to
+  end. It reads `synthetic_shopkeeper` on `run.started`; until the fixtures have that field, a run id starting with `live-` counts.
+- **Recordings list:** the test calls have their own group below the demo runs, titled from their events: "Has it, ₹1,350",
+  "Nobody answered", "No, referred to Shinde Traders". The browser tab title starts with "Test call:".
+- **Item 7, partial text:** a shopkeeper's turn shows "…" until it is final, in the call card and the landing ticker. The agent's own words
+  still show at once.
+- **Item 8, `Place.approx`:** the mark and its light are drawn at about half strength, the light is wider, and a shop not called yet
+  is a dashed circle instead of a pin. Screen readers hear "approximate location".
+
+**Also fixed:** a replay paused and scrubbed into a call showed an empty transcript (older bug: pausing froze the entry animation). On
+phones a long call left empty space to scroll under the card.
+
+**Checked:** build, typecheck, 23 tests; label, "…" and groups in Chrome, desktop and emulated phone; gate still draws 0 frames while
+asking; 4x CPU slowdown: median 16.7 ms, p95 16.8 ms.
+**Not checked:** a real phone; "…" in a live `/try` call (same component as the replays, but I did not make a call); `approx` with real
+data. No fixture has it yet, so `07-approx-shops-simulated.png` is a replay with the flag patched in for three shops.
+
+**Screenshots:** new `06`, `06b` (desktop and phone) and `07`; `01`–`05` retaken. `05b`, `05c` and the film are still the old ones.
+
+**Waiting on backend-02b:** the two optional fields in `packages/run` (then the local types in `lib/run/flags.ts` can go), and retention,
+which I will add to the `/try` privacy line once it is in.
