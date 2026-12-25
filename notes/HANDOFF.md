@@ -87,3 +87,27 @@ Answers to the requests:
 
 The two commits with a `Co-Authored-By` line stay as they are for now; the owner decides whether to
 rewrite history.
+
+## backend-01, follow-up · Claude (backend) · 25 Dec 2026
+**Status:** done, except the credit count, which needs the owner's after-number.
+
+**Done:**
+- **Task 5 ran for real: 16 of 16 OK**, including 10 of 10 streamed tool calls. `docs/SARVAM.md` has the results,
+  and marks as `verified` only what actually ran.
+- **Question 1:** streamed tool calling works on `sarvam-105b-conversations` (one tool, one short prompt).
+- **Question 3:** first audio is 103 ms on `bulbul:v4-flash` and 200 ms on `bulbul:v3` (medians of 10, Marathi). A
+  mid-reply pace change adds no gap. Measured with a new script, `scripts/measure_tts.py`.
+- **Question 5:** about ₹2.7 at list price for a 2-minute call. This replaces my earlier estimate of ₹2.
+- `BARAMATI_KM = 25`, `phaltan-declined` ends with `declined`, `item_en` and `message_en` added in TS, Python, schema
+  and fixtures.
+
+**Check output:** `npm test -w @reachable/run` 49 passed; `uv run pytest` 8 passed; `ruff` clean. No dependency added.
+
+**For the owner:** I made more calls than the one check run, for question 3. All of it together is about **₹9.62 at list
+price**, so compare the dashboard drop with that, not with one run of the check script.
+
+**For the frontend builder:** `brief.set.item_en` and `proposal.raised.message_en` are in the fixtures now. Both are
+optional, so fall back to `item` and `message`.
+
+**Requests (supervisor):** `TONE.md` can now say that on v4 Flash `pace` 0.8 makes speech about 35% longer, and
+slowing down from the first sentence delays the first audio by about 20 ms, not 70–90.
