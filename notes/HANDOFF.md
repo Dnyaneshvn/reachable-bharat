@@ -356,3 +356,38 @@ shopkeeper, and the "has it" path also passed on the `/try` page in Chrome. Repl
 
 Saaras sometimes hears an extra zero in my test number, which has five in a row (`docs/SARVAM.md`). On Cloud it did so twice in
 one call; the agent asked once more, then kept only the shop's name. **Still missing: a call made by a person.**
+
+## frontend-04 · Claude (frontend) · 25 Dec 2026, 19:50 IST
+**Status:** done. Waiting for review. Not deployed.
+
+**Language.** English is the default; a browser set to `mr` or `hi` starts in that; a choice is remembered on every page. `<html lang>`
+follows. Shop names and stamps now stay in the call's language on all pages, with the English under them for English readers. On phone
+maps there is room for the local name only; the card next to the map has both. Inside English sentences the Latin name is used.
+
+**Landing.** The hero is unchanged apart from a small "How a search runs" link. Below it are the six sections in your order. The second map
+draws exactly the events the reader has scrolled past (`lib/run/story.ts`). The gate card there links to the real gate in the replay.
+
+**Where I left the prompt, because the code or the recordings say otherwise. Please check:**
+1. **Mayura is not listed.** Nothing in `apps/agent` calls it, only `scripts/check_sarvam.py`. The English lines in the demo runs are part of
+   the fixtures, and I translated the ones for the test calls by hand (`lib/run/lines.ts`). The root `README.md` table lists Mayura,
+   Document AI and Dictate, which the agent doesn't use yet either.
+2. **"A real no vs I didn't hear you"** became "“No” is not the same as no answer". No `live-*` run has a shopkeeper who didn't hear. If the
+   backend records one, I can swap it in.
+3. **"It calls that shop next"** became "goes on the list and gets a call too": in the recording two other shops are called first.
+4. "22 Indian languages" is from Sarvam's page on Saaras v4 (checked today). The row adds that our test calls are in Marathi.
+
+**Speed.** Placing the map labels took most of the script time while scrolling (my code from 02b). Fixed: 8.7 s of script down to 2.2 s
+for the same scroll at 4x CPU slowdown. The replays use the same code.
+
+**Checked:** build, typecheck, 26 tests, the earlier replay and gate checks. Lighthouse on localhost, desktop: performance 96 and 100 in two
+runs, accessibility 100; phone preset: 86, one run. No sideways scroll from 360 to 1440 px in three languages. After scrolling
+stops, the map draws nothing more within about 5 s (the slowest is the pull-out to Baramati). The hero's run stops when out of
+view. Reduced motion shows each step's last frame.
+**Not checked:** a real phone; Safari and Firefox; scroll smoothness above 30 fps (headless Chrome caps scripted scrolling there).
+
+**For the owner:** please read the Marathi and Hindi copy: the `why`, `how`, `hard`, `built`, `watch` and `foot` keys in `lib/i18n`.
+**Side effect:** `/try` sends the interface language as the opening language, so for most visitors the agent now opens in English, then
+follows what they speak. Say so if it should open in Marathi instead.
+
+**Screenshots:** `design/review/landing-*.png`, 40 files: `-en` and `-mr`, desktop and `-phone`. Make them again with
+`node scripts/shoot.ts landing`. The older `01`–`07` stills are from before this change.
