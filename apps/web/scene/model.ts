@@ -1,0 +1,65 @@
+/** What the town shows, folded from the run. Pure: the same state always gives the same picture. */
+import { shopState, type CallStatus, type RunState, type ShopState, type Speaker } from "@reachable/run";
+import { project } from "@/lib/map/project.ts";
+
+export interface ShopView {
+  id: string;
+  /** What the mark is drawn from. */
+  seed: string;
+  name: string;
+  x: number;
+  z: number;
+  state: ShopState;
+}
+
+export interface ThreadView {
+  id: string;
+  kind: "call" | "referral";
+  /** A shop's lead id, or null for the buyer. */
+  from: string | null;
+  to: string;
+  state: ShopState;
+  status: CallStatus | null;
+}
+
+export interface SceneModel {
+  origin: { x: number; z: number };
+  shops: ShopView[];
+  threads: ThreadView[];
+  active: string | null;
+  speaking: Speaker | null;
+}
+
+const flat = (p: { lat: number; lng: number }) => {
+  const [x, y] = project(p.lng, p.lat);
+  return { x, z: -y };
+};
+
+/** Shop ids are only unique inside a run, so the run is part of the seed. */
+export const markSeed = (run: string, shopId: string) => `${run}/${shopId}`;
+
+export function sceneModel(state: RunState, speaking: Speaker | null): SceneModel {
+  const run = state.started?.run ?? "";
+  const shops = state.leads.map((lead): ShopView => ({
+    id: lead.lead_id,
+    seed: markSeed(run, lead.shop.id),
+    name: lead.shop.name,
+    ...flat(lead.shop.place),
+    state: shopState(state, lead.lead_id),
+  }));
+  const at = new Map(shops.map((s) => [s.id, s]));
+  const threads: ThreadView[] = [];
+  for (const lead of state.leads) {
+    if (lead.referred_by && at.has(lead.referred_by)) {
+      threads.push({ id: `r-${lead.lead_id}`, kind: "referral", from: lead.referred_by, to: lead.lead_id, state: at.get(lead.lead_id)!.state, status: null });
+    }
+  }
+  // One thread per shop, for its latest call.
+  const latest = new Map(state.calls.map((c) => [c.lead_id, c]));
+  for (const [leadId, call] of latest) {
+    const shop = at.get(leadId);
+    if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status });
+  }
+  const active = shops.find((s) => s.state === "dialing" || s.state === "connected")?.id ?? null;
+  return { origin: flat(state.started?.origin ?? { lat: 17.9908, lng: 74.4299 }), shops, threads, active, speaking };
+}
