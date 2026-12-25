@@ -2,6 +2,18 @@
 
 Newest first. One dated entry per decision or dead end.
 
+## 2026-12-25 (evening)
+- **Saaras keyterms can flip a verdict.** With the item name as a keyterm, "no, we have bedsheets" came back as "we
+  have the net". Keyterms removed from calls.
+- **Short Marathi is often labelled English** by Saaras and written in Latin letters. The router checks that English
+  words really are English before switching voice language.
+- **105B adds notes nobody said.** Prism checks each note against the transcript; unsupported ones are dropped.
+- **105B doesn't speak and call a tool in the same reply**, so the closing line is a fixed "बरं, धन्यवाद!".
+- **Persona:** `ritu_hi_customer` speaking `mr-IN` kept for now; a Marathi speaker still has to compare it with
+  `ishita_mr_conversational` by ear.
+- **Reply time 1.38 s median** on a local LiveKit server (30 replies). Target under 1.0 s.
+- **Saaras heard "शिंदे" as "शिंदी"**: a referral's shop name should be confirmed back, like the number.
+
 ## 2026-12-25
 - **New repo, all code fresh.** Whether earlier work may be reused isn't answered officially; one
   participant said "brand new". We write everything from today and keep only lessons

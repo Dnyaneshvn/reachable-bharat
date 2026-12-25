@@ -15,3 +15,10 @@ Short task. Same ownership and rules as before. Stage only `apps/web` and `desig
    explanation on hover/tap ("how sure we are of this answer"), since 95% next to "नाही" can read as "95% has it".
 
 New screenshots `01b`, `04`, `05` (desktop and phone), then a short report in `notes/HANDOFF.md`.
+
+## Added after the backend-02 review
+6. Runs whose `run.started` has `synthetic_shopkeeper: true` (the `live-*` runs) show a small label:
+   "Test call: the shopkeeper is a synthetic voice" (mr/hi/en). Never present them as real shops.
+7. Visitor partial transcripts can be wrong Latin text ("Oh Aya" for "हो आहे ना"). Show a quiet "…" until the final.
+8. `Place.approx: true` (coming from the backend) = an approximate location: draw the shop's mark softer, with no
+   exact pin.

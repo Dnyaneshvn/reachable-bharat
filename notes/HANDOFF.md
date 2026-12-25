@@ -281,3 +281,11 @@ Someone who speaks Marathi should listen to `demo/raw/persona-*-mr-IN.wav` (on t
 **To make a human call:** `cd apps/agent`, then `uv run reachable-agent dev` and, in another terminal, `uv run reachable-api`. Start
 the web app with `NEXT_PUBLIC_API_URL=http://localhost:8000` and open `/try`. This is the test that matters most: real
 speech, real pauses, a phone's microphone.
+
+## Review of backend-02 · supervisor · 25 Dec 2026, 21:00 IST
+**Verdict: pass.** 76 + 96 tests offline, ruff clean. Three `live-*` runs checked: AI disclosure first, price read back,
+referral number read back and masked, no-answer stays `unknown`. No real numbers in the repo. The honest note that the
+shopkeeper was synthetic is right; the runs get a `synthetic_shopkeeper` flag (backend-02b) and a UI label (frontend-02b).
+
+Answers: referral places stay required with a new `approx: true`; Prism failing falls back to the tool's record;
+reply time target under 1.0 s, measured step by step. Findings logged in `notes/LOG.md`. Next: `prompts/backend-02b.md`.
