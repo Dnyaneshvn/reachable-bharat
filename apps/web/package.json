@@ -11,7 +11,8 @@
     "test": "vitest run",
     "bake-map": "node scripts/bake-map.ts",
     "poster": "node scripts/shoot.ts poster",
-    "shoot": "node scripts/shoot.ts review"
+    "shoot": "node scripts/shoot.ts review",
+    "film": "node scripts/shoot.ts film"
   },
   "dependencies": {
     "@reachable/run": "0.1.0",

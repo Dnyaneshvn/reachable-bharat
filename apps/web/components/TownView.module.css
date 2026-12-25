@@ -1,0 +1,38 @@
+.town { position: absolute; inset: 0; overflow: hidden; isolation: isolate; transition: filter var(--time-slow) linear; }
+.town[data-held] { filter: saturate(0.06) brightness(0.62); }
+.poster, .canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.poster { object-fit: cover; }
+.canvas { opacity: 0; transition: opacity var(--time-slow) linear; }
+.town[data-ready] .canvas { opacity: 1; }
+
+.labels { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.town[data-ready] .labels { opacity: 1; }
+.labels li { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: var(--text-small); line-height: 1.2; }
+.labels i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border: 1px solid var(--ink-400); }
+.labels span { position: absolute; top: 38px; transform: translateX(-50%); font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
+
+.shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { top: auto; bottom: 34px; }
+.shop[data-state="unreached"] span { top: 9px; }
+.shop[data-above]:is([data-state="unreached"], [data-state="dialing"]) span { top: auto; bottom: 9px; }
+.shop[data-state="dialing"] i { border-color: var(--sodium); }
+.shop[data-state="dialing"] span { color: var(--sodium); }
+.shop[data-state="dialing"]:not([data-above]) span { top: 11px; }
+.shop[data-state="connected"] span { color: var(--sodium); font-size: var(--text-body); font-weight: 560; }
+.shop[data-state="yes"] span { color: var(--leaf); font-size: var(--text-body); font-weight: 560; }
+.shop:not([data-state="unreached"], [data-state="dialing"]) i { display: none; }
+
+.place span { top: 0; color: var(--ink-300); }
+.place[data-town] span { font-size: var(--text-title); font-weight: 520; font-stretch: 100%; color: var(--paper); }
+
+.you { color: var(--marigold); padding: 0 0 0 12px; margin-top: -0.6em; font-weight: 560; }
+.you i { left: 0; top: 0.6em; background: var(--marigold); border: 0; }
+
+.credit { position: absolute; font-size: 0.6875rem; line-height: 1.4; color: var(--ink-300); text-shadow: 0 0 4px var(--ink-900); }
+.credit a { text-decoration: none; }
+.credit a:hover { text-decoration: underline; }
+@media (max-width: 759px) {
+  .labels li { font-size: var(--text-micro); }
+  .labels span { top: 27px; }
+  .shop:is([data-state="connected"], [data-state="yes"]) span { font-size: var(--text-small); }
+  .shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { bottom: 25px; }
+}

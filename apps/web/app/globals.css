@@ -1,0 +1,43 @@
+@font-face { font-family: Anek; src: url(/fonts/anek-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
+@font-face { font-family: Anek; src: url(/fonts/anek-devanagari.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF; }
+@font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-devanagari-marathi.woff2) format("woff2"); font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF; }
+@font-face { font-family: Plex; src: url(/fonts/plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
+@font-face { font-family: Plex; src: url(/fonts/plex-mono-500.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
+@font-face { font-family: Plex; src: url(/fonts/plex-mono-400-rupee.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+20B9; }
+@font-face { font-family: Plex; src: url(/fonts/plex-mono-500-rupee.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+20B9; }
+/* Until Tiro arrives: the phone's own Devanagari, narrowed so the question breaks into the same two lines. */
+@font-face { font-family: "Tiro Wait"; src: local("Noto Serif Devanagari"), local("Noto Sans Devanagari"), local("Kohinoor Devanagari"), local("KohinoorDevanagari-Regular"), local("Nirmala UI"), local("Devanagari MT"); size-adjust: 86%; ascent-override: 100%; descent-override: 40%; }
+
+:root {
+  --font: Anek, sans-serif;
+  --font-display: "Tiro Marathi", "Tiro Wait", Anek, serif;
+  --font-mono: Plex, Anek, monospace;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { background: var(--ink-900); -webkit-text-size-adjust: 100%; }
+body {
+  font: 420 var(--text-body) / var(--leading-body) var(--font);
+  color: var(--paper);
+  background: var(--ink-900);
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; border-radius: 0; }
+button { cursor: pointer; text-align: start; }
+a { color: inherit; }
+ul, ol { list-style: none; padding: 0; }
+:focus-visible { outline: 2px solid var(--focus, var(--sodium)); outline-offset: 4px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+/* Stills are photographs of a finished moment. */
+[data-still] *, [data-still] *::before, [data-still] *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
+[data-paused] * { animation-play-state: paused !important; }
+
+[data-word] { animation: said var(--time-quick) linear both; animation-delay: var(--at); }
+@keyframes said { from { opacity: 0.28; } }

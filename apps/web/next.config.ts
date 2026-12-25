@@ -5,6 +5,9 @@ const config: NextConfig = {
   transpilePackages: ["@reachable/run"],
   poweredByHeader: false,
   devIndicators: false,
+  // This repo has its own AGENTS.md; without this, `next dev` writes another one here.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default config;

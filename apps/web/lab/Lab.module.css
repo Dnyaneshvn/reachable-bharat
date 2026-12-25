@@ -1,0 +1,15 @@
+.lab { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.stage { position: relative; overflow: hidden; min-height: 0; }
+.bar {
+  display: flex; gap: var(--space-5); overflow-x: auto; scrollbar-width: none;
+  padding: var(--space-2) var(--space-5);
+  background: var(--ink-800); border-top: 1px solid var(--ink-700);
+  font-size: var(--text-small); font-stretch: 90%; white-space: nowrap;
+}
+.bar > div { display: flex; gap: var(--space-1); }
+.bar > :last-child { margin-left: auto; }
+.bar button { padding: 4px 8px; color: var(--ink-300); }
+.bar button:hover { color: var(--paper); }
+.bar button[aria-pressed="true"] { color: var(--paper); box-shadow: inset 0 -2px var(--sodium); }
+.bar button:focus-visible { outline-offset: -2px; }
+.bar kbd { font: 400 var(--text-micro) var(--font-mono); margin-right: 6px; color: var(--ink-300); }

@@ -1,0 +1,22 @@
+.mark { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6px; }
+.mark path, .mark rect { vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.live { color: var(--sodium); }
+.yes { color: var(--leaf); stroke-width: 2px; }
+.no { color: var(--ink-400); stroke-width: 1px; }
+.unknown { color: var(--ink-300); stroke-width: 1.4px; }
+.unknown path { stroke-dasharray: 3 4; stroke-linecap: butt; }
+.empty { color: var(--ink-400); }
+
+.live .drawn, .yes .drawn, .no .drawn {
+  /* pathLength counts in the path's own units, which non-scaling-stroke ignores. */
+  vector-effect: none;
+  stroke-width: 0.028;
+  stroke-dasharray: 1 1;
+  animation: draw 900ms cubic-bezier(0.4, 0, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 1100ms);
+}
+.yes .drawn { stroke-width: 0.034; }
+.no .drawn { stroke-width: 0.018; }
+.unknown .drawn { animation: appear 300ms both; animation-delay: calc(var(--i) * 700ms); }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
