@@ -25,7 +25,7 @@ need something from them, write it under "Requests" in `notes/HANDOFF.md`.
 
 ### 1. App foundation
 - `apps/web`: Next.js (App Router, TypeScript strict), part of the root npm workspace. It depends on
-  `@reachable/run` (the backend builder is publishing it in `packages/run`; pull to get it).
+  `@reachable/run` (the backend builder is writing it in `packages/run`, in this same folder; it appears there once committed).
 - Design tokens from `DESIGN.md` as CSS variables + a typed TS export: palette, type scale, spacing,
   radii, motion durations and springs.
 - Fonts, self-hosted: **Anek** (Latin + Devanagari at least, others as each language lands),
@@ -57,7 +57,7 @@ One page, three full-viewport frames, real fonts, palette and data:
    Accept / Decline.
 
 Data: play `fixtures/runs/phaltan-net-found.jsonl` and `phaltan-widen.jsonl` through `@reachable/run`'s
-reducer and replay player. If they aren't pushed yet, start with tasks 1–3, then pull. Only if you are
+reducer and replay player. If they aren't in the folder yet, start with tasks 1–3 and check back. Only if you are
 blocked for more than an hour, use a temporary sample in `apps/web/lab/sample.ts` that follows
 `docs/CONTRACT.md` exactly, and say so in the handoff.
 
