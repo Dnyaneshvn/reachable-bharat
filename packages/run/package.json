@@ -1,0 +1,24 @@
+{
+  "name": "@reachable/run",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./schema/run-event.schema.json"
+  },
+  "scripts": {
+    "schema": "node scripts/schema.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && node scripts/schema.mjs --check && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "ts-json-schema-generator": "^3.0.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

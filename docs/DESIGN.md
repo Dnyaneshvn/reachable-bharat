@@ -107,7 +107,7 @@ Linear (precision), Stripe Sessions pages (motion with meaning), Teenage Enginee
 CRED (craft in India), Zerodha Kite (clarity of data), Arc browser (warmth).
 
 ## How we get there
-1. **Design gate first.** Codex builds a `/lab` page with three still frames: the landing town, a live
+1. **Design gate first.** The frontend builder builds a `/lab` page with three still frames: the landing town, a live
    call card and the consent gate, using the real fonts, palette and a recorded run. Supervisor and owner
    review. Nothing else is built until it passes.
 2. Then the real pages, in the order the demo needs them: replay, `/try`, live run, ledger.

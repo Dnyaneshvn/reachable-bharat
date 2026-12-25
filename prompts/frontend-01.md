@@ -1,4 +1,4 @@
-# codex-01 · Web foundation and the design gate (`/lab`)
+# frontend-01 · Web foundation and the design gate (`/lab`)
 
 You are the **frontend builder** for Reachable (repo: this folder). A supervisor reviews your work against
 the checks at the bottom, and the owner decides whether the design passes. **Build only what this prompt

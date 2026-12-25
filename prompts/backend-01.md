@@ -1,7 +1,7 @@
 # backend-01 · Contract, fixtures, API spec, first Sarvam calls
 
 You are the **backend builder** for Reachable (repo: this folder). A supervisor session reviews your work
-against the checks at the bottom. A separate builder (Codex) is building the web app at the same time and
+against the checks at the bottom. A separate frontend builder (another Claude session) is building the web app at the same time and
 **is waiting on your contract and fixtures**, so do tasks 1–2 first and push them as soon as they pass.
 
 ## Read first
@@ -22,7 +22,7 @@ against the checks at the bottom. A separate builder (Codex) is building the web
 
 ### 1. `packages/run`: the contract in TypeScript (push as soon as it passes)
 - npm workspace package `@reachable/run`, TypeScript strict, `vitest`. Add a root `package.json` with
-  workspaces `apps/*` and `packages/*` (leave `apps/web` for Codex; don't create it).
+  workspaces `apps/*` and `packages/*` (leave `apps/web` for the frontend builder; don't create it).
 - `src/types.ts`: every event in `docs/CONTRACT.md`, as a discriminated union on `type`.
 - `src/reduce.ts`: pure `reduce(state, event)`; idempotent by `seq`; `initialState()`.
 - `src/selectors.ts`: `stage`, `activeCall`, `leads`, `coverage`, `ranked`, `shopState`, exactly as the
@@ -71,7 +71,7 @@ questions 1, 3 and 5 that you can now answer (credits used: check the Indus dash
 
 ## When done
 Append a report to `notes/HANDOFF.md` (template inside): what's done, the check output (key redacted),
-what changed from the spec and why, and anything Codex needs to know. Then stop and wait for review.
+what changed from the spec and why, and anything the frontend builder needs to know. Then stop and wait for review.
 
 ## Acceptance checks (the supervisor runs these)
 - [ ] `npm test -w @reachable/run` passes; `uv run pytest` in `apps/agent` passes; both offline.

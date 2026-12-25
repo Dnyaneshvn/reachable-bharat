@@ -8,10 +8,10 @@ entries in `notes/LOG.md`.
 | Role | Owns | Never edits |
 |---|---|---|
 | **Backend builder** (Claude) | `packages/run/`, `apps/agent/`, `scripts/`, `fixtures/`, `docs/API.md`, `docs/SARVAM.md` | `apps/web/`, `design/` |
-| **Frontend builder** (Codex) | `apps/web/`, `design/` | everything the backend owns |
+| **Frontend builder** (Claude, its own session) | `apps/web/`, `design/` | everything the backend owns |
 | **Supervisor** (Claude) | `prompts/`, `docs/` (other files), `notes/LOG.md`, reviews in `notes/HANDOFF.md` | product code |
 
-- Work comes as prompt files in `prompts/` (`backend-NN.md`, `codex-NN.md`). Do only what the prompt asks.
+- Work comes as prompt files in `prompts/` (`backend-NN.md`, `frontend-NN.md`). Do only what the prompt asks.
 - Finish by appending your report to `notes/HANDOFF.md`, then stop for review.
 - **The contract (`docs/CONTRACT.md`, `packages/run`) changes only through the backend**, after a request
   in `notes/HANDOFF.md` and supervisor approval.

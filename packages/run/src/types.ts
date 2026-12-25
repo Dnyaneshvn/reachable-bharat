@@ -1,0 +1,211 @@
+/**
+ * The run-event contract, v1. The agreement itself is docs/CONTRACT.md; this file is its TypeScript form.
+ *
+ * `schema/run-event.schema.json` is generated from this file, and the Python mirror
+ * (apps/agent/reachable/events.py) is tested against that schema. After any change here, run
+ * `npm run schema -w @reachable/run`.
+ */
+
+export type Lang =
+  | "hi-IN" | "mr-IN" | "en-IN" | "bn-IN" | "gu-IN" | "kn-IN"
+  | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN";
+
+/**
+ * A masked phone number. The pattern has room for five digits only, so a real number cannot validate.
+ * @pattern ^\+91 [0-9]{2}••• ••[0-9]{3}$
+ */
+export type MaskedPhone = string;
+
+export interface Place {
+  name: string;
+  /** @minimum -90
+   *  @maximum 90 */
+  lat: number;
+  /** @minimum -180
+   *  @maximum 180 */
+  lng: number;
+}
+
+export interface Area extends Place {
+  /** @exclusiveMinimum 0 */
+  radius_km: number;
+}
+
+export interface Shop {
+  id: string;
+  name: string;
+  kind?: string;
+  place: Place;
+  phone_masked?: MaskedPhone;
+}
+
+export interface Pick {
+  lead_id: string;
+  /** @minimum 0 */
+  price_inr?: number;
+  /** @minimum 0 */
+  road_km?: number;
+}
+
+export type BriefSource = "text" | "voice" | "photo";
+export type LeadSource = "buyer" | "map" | "referral";
+export type CallStatus = "dialing" | "ringing" | "connected" | "no_answer" | "busy" | "failed";
+export type Speaker = "agent" | "shop";
+export type ToneStyle = "repair" | "brisk" | "calm_exit" | "grateful";
+export type HasItem = "yes" | "no" | "unknown";
+export type ProposalKind = "widen_area" | "change_item" | "over_budget";
+export type EndReason = "found" | "exhausted" | "declined" | "stopped";
+
+interface Envelope {
+  v: 1;
+  run: string;
+  /** @asType integer
+   *  @minimum 1 */
+  seq: number;
+  /** ISO 8601, UTC.
+   *  @format date-time
+   *  @pattern Z$ */
+  at: string;
+}
+
+export interface RunStarted extends Envelope {
+  type: "run.started";
+  buyer_lang: Lang;
+  origin: Place;
+}
+
+export interface BriefSet extends Envelope {
+  type: "brief.set";
+  item: string;
+  must_have: string[];
+  /** @minimum 0 */
+  budget_inr?: number;
+  area: Area;
+  source: BriefSource;
+}
+
+export interface LeadAdded extends Envelope {
+  type: "lead.added";
+  lead_id: string;
+  shop: Shop;
+  source: LeadSource;
+  referred_by?: string;
+  /** @minimum 0 */
+  road_km?: number;
+}
+
+export interface CallStarted extends Envelope {
+  type: "call.started";
+  call_id: string;
+  lead_id: string;
+  /** @asType integer
+   *  @minimum 1 */
+  attempt: number;
+}
+
+export interface CallStatusChanged extends Envelope {
+  type: "call.status";
+  call_id: string;
+  status: CallStatus;
+}
+
+export interface CallTurn extends Envelope {
+  type: "call.turn";
+  call_id: string;
+  turn_id: string;
+  speaker: Speaker;
+  text: string;
+  lang: Lang;
+  gloss_en?: string;
+  final: boolean;
+}
+
+export interface ToneApplied extends Envelope {
+  type: "tone.applied";
+  call_id: string;
+  /** The agent turn spoken in this style. The style is chosen before the reply is generated, so this
+   *  event arrives before that turn's first `call.turn`. */
+  turn_id: string;
+  style: ToneStyle;
+  reason: string;
+}
+
+export interface CallEnded extends Envelope {
+  type: "call.ended";
+  call_id: string;
+  /** @minimum 0 */
+  duration_s: number;
+  reached: boolean;
+}
+
+export interface VerdictSet extends Envelope {
+  type: "verdict.set";
+  lead_id: string;
+  call_id: string;
+  has_item: HasItem;
+  /** From Sarvam Prism. Null when nobody was reached.
+   *  @minimum 0
+   *  @maximum 1 */
+  p_yes: number | null;
+  /** @minimum 0 */
+  price_inr?: number;
+  note?: string;
+}
+
+export interface ReferralCaptured extends Envelope {
+  type: "referral.captured";
+  call_id: string;
+  from_lead_id: string;
+  name: string;
+  place_hint?: string;
+  phone_masked?: MaskedPhone;
+}
+
+export interface ProposalRaised extends Envelope {
+  type: "proposal.raised";
+  proposal_id: string;
+  kind: ProposalKind;
+  message: string;
+  to_area?: Area;
+  /** @asType integer
+   *  @minimum 0 */
+  new_leads?: number;
+}
+
+export interface ProposalAnswered extends Envelope {
+  type: "proposal.answered";
+  proposal_id: string;
+  accepted: boolean;
+}
+
+export interface SummaryReady extends Envelope {
+  type: "summary.ready";
+  lang: Lang;
+  text: string;
+  text_en: string;
+  audio_url?: string;
+  picks: Pick[];
+}
+
+export interface RunEnded extends Envelope {
+  type: "run.ended";
+  reason: EndReason;
+}
+
+export type RunEvent =
+  | RunStarted
+  | BriefSet
+  | LeadAdded
+  | CallStarted
+  | CallStatusChanged
+  | CallTurn
+  | ToneApplied
+  | CallEnded
+  | VerdictSet
+  | ReferralCaptured
+  | ProposalRaised
+  | ProposalAnswered
+  | SummaryReady
+  | RunEnded;
+
+export type RunEventType = RunEvent["type"];
