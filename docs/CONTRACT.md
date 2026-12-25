@@ -15,7 +15,11 @@ anything.
    replays and reconnects are safe.
 4. **No real phone numbers in events.** Use `phone_masked` (`+91 98••• ••210`). The real number lives
    only in the agent's private store.
-5. Text is stored in the language it was spoken in. `gloss_en` is an optional English line for the UI.
+5. Text is stored in the language it was spoken in. `gloss_en`, `item_en` and `message_en` are optional
+   English lines for the UI. `verdict.set.note` is English.
+6. **Masking happens before emitting.** In a live call the agent reads the real number back to the shop;
+   the `call.turn` text that leaves the agent has it masked.
+7. `ranked`: has it, then `unknown` (never reached, may still have it), then `no`.
 
 ## Envelope (every event)
 ```ts
@@ -26,7 +30,7 @@ anything.
 | `type` | Payload | Notes |
 |---|---|---|
 | `run.started` | `buyer_lang: Lang`, `origin: Place` | first event of every run |
-| `brief.set` | `item: string`, `must_have: string[]`, `budget_inr?: number`, `area: Place & { radius_km: number }`, `source: "text" \| "voice" \| "photo"` | may be sent again if the buyer edits it |
+| `brief.set` | `item: string`, `item_en?: string`, `must_have: string[]`, `budget_inr?: number`, `area: Place & { radius_km: number }`, `source: "text" \| "voice" \| "photo"` | may be sent again if the buyer edits it |
 | `lead.added` | `lead_id`, `shop: Shop`, `source: "buyer" \| "map" \| "referral"`, `referred_by?: lead_id`, `road_km?: number` | |
 | `call.started` | `call_id`, `lead_id`, `attempt: number` | |
 | `call.status` | `call_id`, `status: "dialing" \| "ringing" \| "connected" \| "no_answer" \| "busy" \| "failed"` | |
@@ -35,10 +39,10 @@ anything.
 | `call.ended` | `call_id`, `duration_s: number`, `reached: boolean` | |
 | `verdict.set` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `p_yes: number \| null`, `price_inr?: number`, `note?: string` | `p_yes` from Sarvam Prism; `unknown` when not reached |
 | `referral.captured` | `call_id`, `from_lead_id`, `name: string`, `place_hint?: string`, `phone_masked?: string` | normally followed by a `lead.added` with `source: "referral"` |
-| `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget"`, `message: string`, `to_area?: Place & { radius_km }`, `new_leads?: number` | the run is paused until answered |
+| `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget"`, `message: string`, `message_en?: string`, `to_area?: Place & { radius_km }`, `new_leads?: number` | the run is paused until answered |
 | `proposal.answered` | `proposal_id`, `accepted: boolean` | |
 | `summary.ready` | `lang: Lang`, `text: string`, `text_en: string`, `audio_url?: string`, `picks: { lead_id, price_inr?, road_km? }[]` | |
-| `run.ended` | `reason: "found" \| "exhausted" \| "declined" \| "stopped"` | last event |
+| `run.ended` | `reason: "found" \| "exhausted" \| "declined" \| "stopped"` | last event. `exhausted`: every lead tried, no widening possible. `declined`: the buyer said no to a proposal. |
 
 ```ts
 type Lang = "hi-IN" | "mr-IN" | "en-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN"

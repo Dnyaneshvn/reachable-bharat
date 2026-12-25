@@ -71,7 +71,7 @@ Two accents at most on any screen. Colour carries meaning (state), never decorat
 3. **The verdict.** Prism's probability fills a ring around the shop's window, then settles into a stamp.
    `unknown` is a dashed hollow ring.
 4. **The consent gate.** When the search wants to widen, **all motion stops**, the town desaturates, and
-   one card asks: *"Nobody in Phaltan has it. Baramati is 47 km; 3 shops were recommended. Call them?"*
+   one card asks: *"Nobody in Phaltan has it. Baramati is 25 km by road; 3 shops were recommended. Call them?"*
    Stillness is the design: nothing happens without the buyer.
 5. **The ledger result.** Paper, stamps, shop names, prices, distance by road, "how sure" per line, a
    read-aloud button, and "share on WhatsApp" as an image.

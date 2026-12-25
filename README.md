@@ -62,3 +62,8 @@ Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 
 Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
 track **Stop Procrastinating**.
+
+## Rights
+
+© 2026 Dnyanesh Nimbalkar. All rights reserved. The code is public so it can be read and judged; it is
+not licensed for reuse.

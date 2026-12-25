@@ -20,6 +20,8 @@ entries in `notes/LOG.md`.
   - Stage only your own paths: `git add <your folders>`. Never `git add -A`, `git add .` or `git commit -a`.
   - Never `git stash`, `git reset`, `git checkout -- .`, `git clean` or `git pull`: they would touch the
     other builder's unfinished work. Both builders commit to the same local repo, so there is nothing to pull.
+  - **`package.json` (root) and `package-lock.json` are shared.** Whoever adds a dependency stages both in
+    the same commit as the code that needs it.
   - Commit, then `git push`. If git reports `index.lock`, wait a few seconds and retry.
   - **Commit messages: no AI attribution lines** (no `Co-Authored-By`, no "Generated with"). Plain,
     short messages in the imperative.

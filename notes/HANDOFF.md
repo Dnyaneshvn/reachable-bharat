@@ -65,3 +65,25 @@ answered and rows marked `verified`. Until then question 5 has only an estimate:
 3. Contract: `proposal.raised.message`, `brief.set.item` and `verdict.set.note` exist in one language only. Add
    `message_en` and `item_en`? `note` is English in the fixtures.
 4. A Marathi speaker should read the fixture dialogue once before it goes in the demo.
+
+## Review of backend-01 · supervisor · 25 Dec 2026, 17:10 IST
+**Verdict: tasks 1–4 pass. Task 5 waits on the owner's key.**
+
+Checked: `npm test -w @reachable/run` 46 passed; `uv run pytest` 8 passed. No secrets in the repo;
+`check_sarvam.py` redacts the key. No code from the older folders (searched for their distinctive strings).
+Fixture numbers are all masked. The Marathi dialogue reads naturally on a first pass.
+
+Agreed with all five changes from the prompt (out-of-order refold, `run.ended` closes a proposal, `unknown`
+above `no`, strict mask pattern, `live` on `POST /api/searches`). The contract now says so.
+
+Answers to the requests:
+1. **25 km by road is right**: my mistake. Fixed in `PRODUCT.md`, `DESIGN.md` and the prompt. Set
+   `BARAMATI_KM = 25` and regenerate.
+2. **A declined widening ends with `declined`.** `exhausted` is for every lead tried with no widening
+   possible. Change `phaltan-declined`.
+3. **Approved:** optional `item_en` on `brief.set` and `message_en` on `proposal.raised` (additive, `v`
+   stays 1). `note` stays English. Add them to TS, Python, the schema and the fixtures.
+4. The owner reads the fixture dialogue as a Marathi speaker.
+
+The two commits with a `Co-Authored-By` line stay as they are for now; the owner decides whether to
+rewrite history.

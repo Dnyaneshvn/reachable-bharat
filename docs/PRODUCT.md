@@ -32,7 +32,7 @@ what is on a shelf 2 km away today.
    customer, asks for the item, checks price and stock, and if they don't have it, asks who else might.
 4. **You watch it happen:** a live map and call log show who is being called, what they said, and what
    is left to try.
-5. **It stops to ask before widening:** "Nobody in Phaltan has it. Baramati is 47 km; three shops there
+5. **It stops to ask before widening:** "Nobody in Phaltan has it. Baramati is 25 km by road; three shops there
    were recommended. Should I call them?"
 6. **You get a short result** in your language: who has it, at what price, how far, and how sure we are.
 

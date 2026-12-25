@@ -40,7 +40,7 @@ Invented shops and masked numbers only; the real streets and places of Phaltan, 
    `unknown`), one "no" with a referral, one repair moment ("kay? parat sanga") with a `tone.applied`,
    one busy shopkeeper with `brisk`, and the referred shop has it for ₹1,350. Mostly Marathi with some
    Hindi and English, `gloss_en` on every shop turn. Summary in Marathi.
-2. `phaltan-widen.jsonl`: nobody local has it → `proposal.raised` (widen to Baramati, 47 km) →
+2. `phaltan-widen.jsonl`: nobody local has it → `proposal.raised` (widen to Baramati, 25 km by road) →
    accepted → two calls there → found.
 3. `phaltan-declined.jsonl`: the buyer declines the widening → `run.ended` with `exhausted`.
 
