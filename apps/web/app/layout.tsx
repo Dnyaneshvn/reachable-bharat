@@ -17,10 +17,9 @@ export const viewport: Viewport = { themeColor: color["ink-900"], colorScheme: "
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="mr">
+    <html lang="en">
       <head>
         <style dangerouslySetInnerHTML={{ __html: tokensCss() }} />
-        <link rel="preload" href="/fonts/tiro-devanagari-marathi.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>{children}</body>

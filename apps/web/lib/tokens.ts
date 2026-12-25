@@ -32,6 +32,7 @@ export const type = {
   body: [16, 17, 1.5],
   line: [19, 22, 1.42],
   title: [24, 32, 1.15],
+  heading: [29, 46, 1.14],
   display: [38, 68, 1.12],
 } as const;
 

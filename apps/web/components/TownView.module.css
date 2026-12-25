@@ -13,6 +13,7 @@
 .labels li > :is(span, button) { position: absolute; left: 0; top: 0; translate: -50% -50%; }
 .labels li > span { font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
 
+.shop > span { text-align: center; }
 .shop[data-state="dialing"] i { border-color: var(--sodium); }
 .shop:is([data-state="dialing"], [data-state="connected"]) > span { color: var(--sodium); }
 .shop[data-state="yes"] > span { color: var(--leaf); }
@@ -53,5 +54,7 @@
 @media (max-width: 759px) {
   .labels li { font-size: var(--text-micro); }
   .referral button { padding-inline: 6px; }
+  /* No room for two lines per name here. The card beside the map has both. */
+  .shop small { display: none; }
   .shop:is([data-state="connected"], [data-state="yes"]) > span { font-size: var(--text-small); }
 }

@@ -18,10 +18,12 @@ interface Props {
   still?: boolean;
   lang: UiLang;
   setLang(lang: UiLang): void;
+  /** Scrolled away. */
+  asleep?: boolean;
 }
 
 /** The question, in front of a recorded search that is really running. */
-export function Landing({ replay, still = false, lang, setLang }: Props) {
+export function Landing({ replay, still = false, lang, setLang, asleep = false }: Props) {
   const { state, clock } = replay;
   const t = useMemo(() => translator(lang), [lang]);
   const speaking = useSpeaking(state, clock);
@@ -40,8 +42,8 @@ export function Landing({ replay, still = false, lang, setLang }: Props) {
     router.push(item ? `/try?${new URLSearchParams({ item })}` : "/try");
   };
   return (
-    <main className={css.landing}>
-      <TownView state={state} speaking={speaking} frame={landingShot} still={still} poster t={t} />
+    <section data-hero className={css.landing}>
+      <TownView state={state} speaking={speaking} frame={landingShot} still={still} asleep={asleep} poster t={t} />
       <div className={css.shade} aria-hidden="true" />
       <header data-over-map className={css.top}>
         <p className={css.brand}>{t("brand")}</p>
@@ -69,7 +71,8 @@ export function Landing({ replay, still = false, lang, setLang }: Props) {
           {t("recorded")} {state.started && <Link href={`/replay/${state.started.run}`}>{t("recorded.watch")}</Link>}
         </p>
       </section>
+      <a data-over-map href="#how" className={css.more}>{t("how.title")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2V13M3.5 8.5 8 13l4.5-4.5" /></svg></a>
       <MapCredit className={css.credit} />
-    </main>
+    </section>
   );
 }

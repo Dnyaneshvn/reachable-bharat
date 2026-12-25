@@ -1,11 +1,12 @@
 import type { RunState } from "@reachable/run";
 import { markSeed } from "@/scene/model.ts";
-import { shopName, type Translate } from "@/lib/i18n/index.ts";
+import type { Translate } from "@/lib/i18n/index.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import { speeches } from "@/lib/run/speech.ts";
 import { Mark } from "./Mark.tsx";
 import css from "./Ticker.module.css";
 import { isPending, Said } from "./Said.tsx";
+import { ShopName } from "./ShopName.tsx";
 import { ToneChip } from "./Transcript.tsx";
 
 /** The latest call in three lines: who, what was just said, and what it means in English. */
@@ -25,7 +26,7 @@ export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: 
         <Mark small key={call.call_id} seed={markSeed(lead.run, lead.shop.id)} look={judged?.has_item ?? (connected ? "live" : "empty")} draw={!judged || judged.has_item === "unknown"} />
       </div>
       <header>
-        <h2>{shopName(lead.shop, t.lang)}</h2>
+        <h2><ShopName shop={lead.shop} lang={t.lang} /></h2>
         <p className={css.status}>{status}</p>
       </header>
       {turn && (

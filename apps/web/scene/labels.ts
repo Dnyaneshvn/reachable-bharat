@@ -93,20 +93,21 @@ function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {
   return out.sort((a, b) => a.rank - b.rank);
 }
 
-/** Whether the piece from `a` to `b` passes through a box. Points alone won't do: on a long road they are far apart. */
-function crosses(a: Point, b: Point, box: Point, halfW: number, halfH: number): boolean {
-  let from = 0;
-  let to = 1;
-  for (const [p, d, half] of [[a.x - box.x, b.x - a.x, halfW], [a.y - box.y, b.y - a.y, halfH]] as const) {
-    if (d === 0) {
-      if (Math.abs(p) > half) return false;
-      continue;
-    }
-    const [t0, t1] = [(-half - p) / d, (half - p) / d];
-    from = Math.max(from, Math.min(t0, t1));
-    to = Math.min(to, Math.max(t0, t1));
+/**
+ * Whether a thread passes through a box. Pieces and not points: on a long road the points are far apart. This runs
+ * for every spot of every name in every frame, so it allocates nothing and drops far pieces first.
+ */
+function crosses(points: readonly Point[], box: Point, halfW: number, halfH: number): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const ax = a.x - box.x, ay = a.y - box.y, bx = b.x - box.x, by = b.y - box.y;
+    if ((ax > halfW && bx > halfW) || (ax < -halfW && bx < -halfW) || (ay > halfH && by > halfH) || (ay < -halfH && by < -halfH)) continue;
+    // What is left misses only if the whole box is on one side of the line.
+    const dx = bx - ax, dy = by - ay;
+    if (Math.abs(ax * dy - ay * dx) <= halfW * Math.abs(dy) + halfH * Math.abs(dx)) return true;
   }
-  return from <= to;
+  return false;
 }
 
 /** Gives each label its centre, or null if there is no room for it. `over`: what the page lays over the map. */
@@ -114,7 +115,8 @@ export function arrange(l: Layout, sizes: ReadonlyMap<string, Size>, before: Bef
   const taken: Box[] = [...over];
   const placed = new Map<string, Point | null>();
 
-  const cost = (at: Point, { w, h }: Size, own: string | undefined) => {
+  /** Gives up once a spot costs `enough`: it can't be chosen any more. */
+  const cost = (at: Point, { w, h }: Size, own: string | undefined, enough: number) => {
     let sum = 0;
     for (const s of l.shops) {
       const { rx, ry } = radii(s, l.mark);
@@ -129,9 +131,10 @@ export function arrange(l: Layout, sizes: ReadonlyMap<string, Size>, before: Bef
       if (Math.abs(at.x - o.x) < (w + o.w) / 2 + 2 && Math.abs(at.y - o.y) < (h + o.h) / 2 + 1) sum += COLLIDES;
     }
     if (at.x - w / 2 < 2 || at.x + w / 2 > l.w - 2 || at.y - h / 2 < 2 || at.y + h / 2 > l.h - 2) sum += COLLIDES;
+    if (sum >= enough) return sum;
     for (const t of l.threads) {
       if (t.id === own) continue;
-      if (t.points.some((p, i) => i > 0 && crosses(t.points[i - 1]!, p, at, w / 2 + 2, h / 2))) sum += CROSSED;
+      if (crosses(t.points, at, w / 2 + 2, h / 2)) sum += CROSSED;
     }
     return sum;
   };
@@ -141,7 +144,8 @@ export function arrange(l: Layout, sizes: ReadonlyMap<string, Size>, before: Bef
     let best = 0;
     let least = Infinity;
     label.spots.forEach((spot, i) => {
-      const c = cost(spot, size, label.own) + i * LATER_SPOT - (before.get(label.id) === i ? STAY : 0);
+      const extra = i * LATER_SPOT - (before.get(label.id) === i ? STAY : 0);
+      const c = cost(spot, size, label.own, least - extra) + extra;
       if (c < least) [best, least] = [i, c];
     });
     const shown = label.keep || least < COLLIDES - STAY;

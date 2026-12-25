@@ -1,10 +1,11 @@
 import { activeCall, type RunState } from "@reachable/run";
 import type { ReactNode } from "react";
-import { shopName, type Translate } from "@/lib/i18n/index.ts";
+import { runLang, shopName, type Translate } from "@/lib/i18n/index.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import type { Levels } from "@/lib/run/levels.ts";
 import { markSeed } from "@/scene/model.ts";
 import css from "./CallCard.module.css";
+import { ShopName } from "./ShopName.tsx";
 import { Transcript } from "./Transcript.tsx";
 import { VerdictRing, VerdictSlip } from "./Verdict.tsx";
 import { Waveforms } from "./Waveforms.tsx";
@@ -41,7 +42,7 @@ export function CallCard({ state, clock, playing, levels, actions, t }: Props) {
           <p className={css.status} data-live={!call.ended || undefined}>
             {t(call.ended && !missed ? "status.ended" : `status.${call.status ?? "dialing"}`)}
           </p>
-          <h1>{name}</h1>
+          <h1><ShopName shop={lead.shop} lang={t.lang} /></h1>
           <p className={css.facts}>{facts.filter(Boolean).map((f) => <span key={String(f)}>{f}</span>)}</p>
           {from && <p className={css.via}>{t("call.referredBy", { shop: shopName(from.shop, t.lang) })}</p>}
         </div>
@@ -52,7 +53,7 @@ export function CallCard({ state, clock, playing, levels, actions, t }: Props) {
       <Waveforms key={`w-${call.call_id}`} events={state.events} call={call} clock={clock} playing={playing} levels={levels} t={t} />
       <div className={css.talk}><Transcript key={call.call_id} events={state.events} call={call} clock={clock} t={t} /></div>
       {actions && <div className={css.actions}>{actions}</div>}
-      {judged && <div className={css.slip}><VerdictSlip key={judged.call_id} seed={seed} shop={name} verdict={judged} t={t} /></div>}
+      {judged && <div className={css.slip}><VerdictSlip key={judged.call_id} seed={seed} shop={lead.shop} verdict={judged} lang={runLang(state)} t={t} /></div>}
     </article>
   );
 }

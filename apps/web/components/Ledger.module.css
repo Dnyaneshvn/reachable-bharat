@@ -6,8 +6,8 @@
 /* The double red rule down the left of every khata page. */
 .page::before { content: ""; position: absolute; inset: 0 auto 0 var(--space-7); width: 5px; border: solid color-mix(in srgb, var(--kumkum) 55%, transparent); border-width: 0 1px; }
 .head { display: flex; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-2); border-bottom: 1px solid var(--paper-line); font-size: var(--text-small); }
-.page h1 { margin-top: var(--space-5); font: 400 clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem) / 1.25 var(--font-display); text-wrap: balance; }
-:global(html[lang="en"]) .page h1 { font-family: var(--font); font-weight: 540; letter-spacing: -0.015em; }
+.title { margin-top: var(--space-5); font: 400 clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem) / 1.25 var(--font-display); text-wrap: balance; }
+:global(html[lang="en"]) .title { font-family: var(--font); font-weight: 540; letter-spacing: -0.015em; }
 .summary { margin-top: var(--space-4); max-width: 40rem; }
 .summary p { font-size: 1.125rem; line-height: 1.6; text-wrap: pretty; }
 .summary .gloss { margin-top: var(--space-2); font-size: var(--text-small); line-height: 1.5; color: var(--ink-400); }
@@ -38,12 +38,18 @@
 .where { font-size: var(--text-small); line-height: 1.4; }
 .rows [data-picked] .shop { font-size: 1.25rem; }
 .rows [data-picked] th { padding-block: var(--space-4); }
+/* A corner of the page. */
+.page[data-top] { min-height: 0; padding-block: var(--space-4) var(--space-5); padding-right: var(--space-5); }
+.page[data-top] .title { margin-top: var(--space-3); font-size: 1.5rem; }
+.page[data-top] .rows { margin-top: var(--space-2); }
+.page[data-top] .rows :is(thead th, td):nth-child(n + 2) { width: 5.25rem; }
+.page[data-top] .entry { grid-template-columns: 12rem 1fr; gap: var(--space-3); }
 .skipped { margin-top: var(--space-4); font-size: var(--text-small); color: var(--ink-400); }
 
 @media (max-width: 759px) {
   .page { padding: var(--space-4) var(--space-4) var(--space-6) var(--space-6); }
   .page::before { left: var(--space-3); }
-  .page h1 { margin-top: var(--space-4); }
+  .title { margin-top: var(--space-4); }
   .summary p { font-size: 1.0625rem; line-height: 1.55; }
   .rows thead { display: none; }
   .rows { border-top: 1.5px solid var(--carbon); }

@@ -180,6 +180,8 @@ export interface TownOptions {
   detail: number;
   /** No camera moves, no travelling light: prefers-reduced-motion, and stills. */
   calm: boolean;
+  /** Light runs along a ringing thread. Off when scrolling drives the run: then the scene rests when the hand does. */
+  flow: boolean;
   /** Called after every frame, so the names can follow. */
   onLayout(layout: Layout): void;
 }
@@ -199,21 +201,25 @@ export class Town {
   private held = false;
   private placed = false;
   private synced = false;
-  private view = {
-    x: new Follow(0, spring.camera),
-    z: new Follow(0, spring.camera),
-    /** Log of the distance, so a pull-out to Baramati feels as even as a step across the street. */
-    far: new Follow(Math.log(3000), spring.camera),
-    ox: new Follow(0, spring.camera),
-    oy: new Follow(0, spring.camera),
-  };
+  private view;
   /** Extra height while crossing open country, so the road between the towns stays in sight. */
-  private climb = new Follow(0, { omega: 3, damping: 1 });
+  private climb = new Follow(0, { omega: 3, damping: 1 }, 2);
   private places: RegionData["places"] = [];
   /** Frames drawn so far. Tests read it to prove the consent gate is really still. */
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private options: TownOptions) {
+    // Behind a scrolling hand the camera has to keep up.
+    const glide = options.flow ? spring.camera : { omega: 4, damping: 1 };
+    this.view = {
+      // Metres. A fifth of a pixel at the closest shot: nobody sees the last step, and the loop can stop.
+      x: new Follow(0, glide, 0.2),
+      z: new Follow(0, glide, 0.2),
+      /** Log of the distance, so a pull-out to Baramati feels as even as a step across the street. */
+      far: new Follow(Math.log(3000), glide, 5e-4),
+      ox: new Follow(0, glide, 0.15),
+      oy: new Follow(0, glide, 0.15),
+    };
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
     this.renderer.setClearColor(new Color(color["ink-900"]));
     this.addTown(options.town);
@@ -374,7 +380,7 @@ export class Town {
     let moving = false;
     for (const f of Object.values(this.view)) moving = f.step(dt) || moving;
     for (const s of this.shops.values()) moving = s.step(dt) || moving;
-    for (const t of this.threads.values()) moving = t.step(dt, speaking, this.options.calm || still) || moving;
+    for (const t of this.threads.values()) moving = t.step(dt, speaking, this.options.calm || !this.options.flow || still) || moving;
 
     const { w, h } = this.size;
     const { x, z, far, ox, oy } = this.view;

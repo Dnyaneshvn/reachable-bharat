@@ -1,0 +1,38 @@
+.how { background: var(--ink-900); }
+.head { padding: var(--space-8) var(--space-6) var(--space-6); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-7); }
+.head p { font-size: var(--text-small); color: var(--ink-300); }
+
+.search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); }
+.map { grid-area: 1 / 2; position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+/* The town goes on past its edge; the words beside it need a quiet ground. */
+.map::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 22%; pointer-events: none; background: linear-gradient(to right, var(--ink-900), transparent); }
+.credit { right: var(--space-5); bottom: var(--space-3); }
+
+.steps { grid-area: 1 / 1; padding-left: var(--space-6); }
+.steps > li { min-height: 150vh; }
+.steps > li:last-child { min-height: 135vh; }
+.step { position: sticky; top: max(var(--space-5), 50vh - 21rem); padding-block: var(--space-5) var(--space-7); max-width: 37rem; }
+/* Short ones sit in the middle, the ones with a card start higher. */
+[data-step="near"] .step, [data-step="refer"] .step { top: 32vh; }
+.step h3 { font: 400 clamp(1.625rem, 1.2rem + 1.5vw, 2.5rem) / 1.2 var(--font-display); text-wrap: balance; }
+:global(html[lang="en"]) .step h3 { font-family: var(--font); font-weight: 560; font-stretch: 108%; letter-spacing: -0.012em; }
+.step h3 + p { max-width: 33rem; margin-top: var(--space-3); font-size: clamp(1rem, 0.9rem + 0.35vw, 1.1875rem); line-height: 1.5; color: var(--ink-300); text-wrap: pretty; }
+
+.quote { margin: var(--space-5) 0 0; padding-left: var(--space-4); border-left: 2px solid var(--sodium); max-width: 31rem; }
+.quote p { font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
+.quote p + p { margin-top: 2px; font-size: var(--text-small); color: var(--ink-300); }
+.card { margin-top: var(--space-5); }
+.whole { margin-top: var(--space-4); }
+
+@media (max-width: 759px) {
+  .head { padding: var(--space-7) var(--space-4) var(--space-4); }
+  .search { grid-template-columns: minmax(0, 1fr); }
+  .map { grid-area: auto; z-index: 1; height: 44svh; }
+  .map::after { inset: auto 0 0; width: auto; height: 18%; background: linear-gradient(to top, var(--ink-900), transparent); }
+  .credit { left: var(--space-4); right: auto; bottom: var(--space-1); z-index: 1; }
+  .steps { grid-area: auto; padding: 0 var(--space-4); }
+  .steps > li, .steps > li:last-child { min-height: 0; padding-block: var(--space-5) 22svh; }
+  .steps > li:last-child { padding-bottom: var(--space-7); }
+  .step, [data-step] .step { position: static; padding: 0; }
+  .card { margin-inline: calc(-1 * var(--space-4)); }
+}

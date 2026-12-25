@@ -2,7 +2,7 @@ import en from "./en.json" with { type: "json" };
 import hi from "./hi.json" with { type: "json" };
 import mr from "./mr.json" with { type: "json" };
 
-export const UI_LANGS = ["mr", "hi", "en"] as const;
+export const UI_LANGS = ["en", "mr", "hi"] as const;
 export type UiLang = (typeof UI_LANGS)[number];
 export type MessageKey = keyof typeof en;
 /** Keys that come in a singular and a plural form. */
@@ -40,6 +40,12 @@ export const townName = (name: string, lang: UiLang) => TOWNS[name]?.[lang] ?? n
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-/** A shop's name in the reader's script. The local one is Devanagari, so English keeps the Latin name. */
+/** The language a run is held in. Its stamps are cut in it, whatever the reader reads. */
+export const runLang = (state: { started: { buyer_lang: string } | null }): UiLang => {
+  const lang = state.started?.buyer_lang.slice(0, 2);
+  return isUiLang(lang) ? lang : "en";
+};
+
+/** A shop's name inside a sentence of the interface. On its own, use `ShopName`: it keeps the shop's script. */
 export const shopName = (shop: { name: string; name_local?: string }, lang: UiLang) =>
   lang === "en" ? shop.name : shop.name_local ?? shop.name;

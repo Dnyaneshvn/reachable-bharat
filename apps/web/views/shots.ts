@@ -47,6 +47,13 @@ function ledgerShot(m: SceneModel, phone: boolean): Shot {
   return { points: found.length > 0 ? found : [m.origin, ...m.shops], safe, minSpan: phone ? 500 : 800 };
 }
 
+/** The landing's story: the map has its own half of the page, or the top of a phone. */
+export function storyShot(m: SceneModel): Shot {
+  const away = m.shops.some((s) => Math.hypot(s.x, s.z) > FAR);
+  return { points: [m.origin, ...m.shops], // Baramati's own name stands above its shops.
+    safe: away ? [0.17, 0.32, 0.83, 0.82] : [0.17, 0.2, 0.78, 0.8], minSpan: away ? 5000 : 800, lean: active(m) };
+}
+
 export const SHOTS: Record<Phase, (m: SceneModel, phone: boolean) => Shot> = {
   brief: (m, phone) => ({ ...besideCard(m, phone), ...(phone && { safe: [0.2, 0.09, 0.8, 0.15] as const }) }),
   call: callShot,

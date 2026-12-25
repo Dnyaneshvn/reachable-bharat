@@ -4,6 +4,10 @@
 .landing > :is(header, form, section) { position: relative; }
 .credit { right: var(--space-6); bottom: var(--space-3); }
 
+.more { position: absolute; left: var(--space-6); bottom: 6px; display: flex; align-items: center; gap: 6px; padding: 6px 0; font-size: var(--text-small); line-height: 1.3; color: var(--ink-300); text-decoration: none; }
+.more:hover { color: var(--paper); }
+.more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
 .top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: var(--space-5); }
 .brand { font-size: 1.5rem; font-weight: 640; font-stretch: 122%; letter-spacing: -0.015em; line-height: 1; }
 .recorded { font-size: var(--text-small); line-height: 1.5; color: var(--ink-300); }
@@ -28,9 +32,10 @@
 .ticker > :first-child:not(.recorded) { min-height: 12.5rem; }
 
 @media (max-width: 759px) {
-  .landing { padding: var(--space-4) var(--space-4) var(--space-6); grid-template: auto 1fr auto / minmax(0, 1fr); row-gap: var(--space-4); }
+  .landing { padding: var(--space-4) var(--space-4) var(--space-7); grid-template: auto 1fr auto / minmax(0, 1fr); row-gap: var(--space-4); }
   .shade { background: linear-gradient(to top, var(--ink-900) 40%, color-mix(in srgb, var(--ink-900) 75%, transparent) 50%, transparent 60%); }
-  .credit { left: var(--space-4); right: auto; bottom: var(--space-2); }
+  .credit { left: var(--space-4); right: auto; bottom: var(--space-1); max-width: 12rem; }
+  .more { left: auto; right: var(--space-4); bottom: 2px; }
   .brand { font-size: 1.25rem; }
   .ticker { grid-row: 2; justify-self: stretch; gap: var(--space-2); }
   .ticker > :first-child:not(.recorded) { min-height: 9.5rem; }

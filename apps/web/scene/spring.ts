@@ -6,7 +6,8 @@ export class Follow {
   target: number;
   #velocity = 0;
 
-  constructor(value: number, private spec: SpringSpec) {
+  /** `rest`: how close counts as arrived, in the value's own unit. */
+  constructor(value: number, private spec: SpringSpec, private rest?: number) {
     this.value = value;
     this.target = value;
   }
@@ -19,7 +20,7 @@ export class Follow {
     const decay = Math.exp(-w * dt);
     this.value = this.target + (gap + push) * decay;
     this.#velocity = (this.#velocity - w * push) * decay;
-    if (Math.abs(this.value - this.target) + Math.abs(this.#velocity) > 1e-3 * (1 + Math.abs(this.target))) return true;
+    if (Math.abs(this.value - this.target) + Math.abs(this.#velocity) > (this.rest ?? 1e-3 * (1 + Math.abs(this.target)))) return true;
     this.jump();
     return false;
   }

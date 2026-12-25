@@ -20,7 +20,7 @@ export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) 
   const frame = FRAMES[Number(query.get("frame") ?? 1) - 1] ?? "landing";
   const still = query.get("still") === "1";
   const asked = query.get("lang");
-  const lang = isUiLang(asked) ? asked : "mr";
+  const lang = isUiLang(asked) ? asked : "en";
   const asking = Number(query.get("speed"));
   const speed = asking > 0 && asking <= 8 ? asking : 1;
   const at = Number(query.get("at")) || null;
@@ -76,7 +76,7 @@ function Stage({ frame, still, lang, setLang, speed, events, moment, setFrame, s
     <div className={css.lab} data-still={still || undefined} data-paused={!still && !replay.playing ? "" : undefined}>
       <div className={css.stage}>
         {frame === "landing"
-          ? <Landing {...{ replay, still, lang, setLang }} />
+          ? <main><Landing {...{ replay, still, lang, setLang }} /></main>
           : <RunStage {...replay} {...{ still, lang, setLang }} wide={frame === "gate"} />}
       </div>
       {!still && (

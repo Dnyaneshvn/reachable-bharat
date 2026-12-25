@@ -1,7 +1,8 @@
-import type { HasItem, VerdictSet } from "@reachable/run";
+import type { HasItem, Shop, VerdictSet } from "@reachable/run";
 import type { CSSProperties } from "react";
-import { rupees, type Translate } from "@/lib/i18n/index.ts";
+import { rupees, translator, type Translate, type UiLang } from "@/lib/i18n/index.ts";
 import { Mark } from "./Mark.tsx";
+import { ShopName } from "./ShopName.tsx";
 import css from "./Verdict.module.css";
 
 const CIRCLE = 2 * Math.PI * 1.2;
@@ -25,24 +26,26 @@ export function VerdictRing({ seed, live, verdict }: { seed: string; live: boole
 }
 
 /** The ring's answer, pressed onto a slip of ledger paper. */
-export function VerdictSlip({ seed, shop, verdict, t }: { seed: string; shop: string; verdict: VerdictSet; t: Translate }) {
+export function VerdictSlip({ seed, shop, verdict, lang, t }: { seed: string; shop: Shop; verdict: VerdictSet; lang: UiLang; t: Translate }) {
   return (
     <div className={css.slip}>
-      <Stamp seed={seed} answer={verdict.has_item} price={verdict.price_inr} t={t} />
+      <Stamp seed={seed} answer={verdict.has_item} price={verdict.price_inr} lang={lang} t={t} />
       <div className={css.lines}>
-        <p className={css.shop}>{shop}</p>
+        <p className={css.shop}><ShopName shop={shop} lang={t.lang} /></p>
         {verdict.note && <p lang="en">{verdict.note}</p>}
       </div>
     </div>
   );
 }
 
-export function Stamp({ seed, answer, price, t }: { seed: string; answer: HasItem; price?: number | undefined; t: Translate }) {
+/** Cut in the language of the call (`lang`), with a small line for a reader of another one. */
+export function Stamp({ seed, answer, price, lang, t }: { seed: string; answer: HasItem; price?: number | undefined; lang: UiLang; t: Translate }) {
   return (
     <div className={css.stamp} data-verdict={answer}>
       <div className={css.stampMark}><Mark seed={seed} look={answer} /></div>
       <p>
-        <strong>{t(`verdict.${answer}`)}</strong>
+        <strong lang={lang}>{translator(lang)(`verdict.${answer}`)}</strong>
+        {lang !== t.lang && <small>{t(`verdict.${answer}`)}</small>}
         {price !== undefined && <span>{rupees(price)}</span>}
       </p>
     </div>

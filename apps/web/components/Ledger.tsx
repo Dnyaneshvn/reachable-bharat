@@ -2,14 +2,18 @@
 
 import { ranked, type LeadView, type RunState } from "@reachable/run";
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { shopName, townName, type Translate } from "@/lib/i18n/index.ts";
+import { runLang, shopName, townName, type Translate, type UiLang } from "@/lib/i18n/index.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Button } from "./Button.tsx";
 import css from "./Ledger.module.css";
+import { ShopName } from "./ShopName.tsx";
 import { Stamp } from "./Verdict.tsx";
 
-/** The answer, written up as a page of the shop ledger. `children` goes under the page's last line. */
-export function Ledger({ state, t, children }: { state: RunState; t: Translate; children?: ReactNode }) {
+/**
+ * The answer, written up as a page of the shop ledger. `children` goes under the page's last line.
+ * `top` shows only the first rows and no summary: a corner of the page, for the landing.
+ */
+export function Ledger({ state, t, top, children }: { state: RunState; t: Translate; top?: number; children?: ReactNode }) {
   const { summary, brief, started } = state;
   if (!summary) return null;
   const all = ranked(state);
@@ -17,28 +21,29 @@ export function Ledger({ state, t, children }: { state: RunState; t: Translate; 
   const called = all.filter((l) => l.verdict);
   const skipped = all.filter((l) => !l.verdict);
   const date = new Date(started?.at ?? summary.at).toLocaleDateString(`${t.lang}-IN-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  const Title = top ? "h4" : "h1";
   const inBuyersWords = t.lang !== "en";
   return (
-    <article className={css.page} aria-labelledby="ledger-title">
+    <article className={css.page} data-top={top ? "" : undefined} aria-labelledby="ledger-title">
       <header className={css.head}>
         <p>{t("ledger.title")}</p>
         <p>{townName(brief?.area.name ?? "", t.lang)}, {date}</p>
       </header>
-      <h1 id="ledger-title">{t.lang === "en" ? brief?.item_en ?? brief?.item : brief?.item}</h1>
-      <div className={css.summary}>
+      <Title id="ledger-title" className={css.title}>{t.lang === "en" ? brief?.item_en ?? brief?.item : brief?.item}</Title>
+      {!top && <div className={css.summary}>
         <p lang={inBuyersWords ? summary.lang : "en"}>{inBuyersWords ? summary.text : summary.text_en}</p>
         {inBuyersWords && <p lang="en" className={css.gloss}>{summary.text_en}</p>}
-      </div>
-      <ReadAloud url={summary.audio_url} t={t} />
+      </div>}
+      {!top && <ReadAloud url={summary.audio_url} t={t} />}
       <table className={css.rows}>
         <thead>
           <tr><th scope="col">{t("ledger.shop")}</th><th scope="col">{t("ledger.distance")}</th><th scope="col"><HowSure t={t} /></th></tr>
         </thead>
         <tbody>
-          {called.map((lead, i) => <Row key={lead.lead_id} lead={lead} picked={picks.has(lead.lead_id)} i={i} t={t} />)}
+          {called.slice(0, top).map((lead, i) => <Row key={lead.lead_id} lead={lead} lang={runLang(state)} picked={picks.has(lead.lead_id)} i={i} t={t} />)}
         </tbody>
       </table>
-      {skipped.length > 0 && (
+      {!top && skipped.length > 0 && (
         <p className={css.skipped}>{t.count("ledger.notcalled", skipped.length, { shops: skipped.map((l) => shopName(l.shop, t.lang)).join(", ") })}</p>
       )}
       {children}
@@ -46,16 +51,16 @@ export function Ledger({ state, t, children }: { state: RunState; t: Translate; 
   );
 }
 
-function Row({ lead, picked, i, t }: { lead: LeadView; picked: boolean; i: number; t: Translate }) {
+function Row({ lead, lang, picked, i, t }: { lead: LeadView; lang: UiLang; picked: boolean; i: number; t: Translate }) {
   const verdict = lead.verdict!;
   const { has_item, p_yes, price_inr, note } = verdict;
   return (
     <tr data-picked={picked || undefined} style={{ "--i": i } as CSSProperties}>
       <th scope="row">
         <div className={css.entry}>
-          <div className={css.stamp}><Stamp seed={markSeed(lead.run, lead.shop.id)} answer={has_item} price={price_inr} t={t} /></div>
+          <div className={css.stamp}><Stamp seed={markSeed(lead.run, lead.shop.id)} answer={has_item} price={price_inr} lang={lang} t={t} /></div>
           <div>
-            <p className={css.shop}>{shopName(lead.shop, t.lang)}</p>
+            <p className={css.shop}><ShopName shop={lead.shop} lang={t.lang} /></p>
             <p className={css.where}>{lead.shop.place.name}</p>
             {note && <p lang="en" className={css.where}>{note}</p>}
           </div>

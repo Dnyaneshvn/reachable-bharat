@@ -7,6 +7,7 @@ import { loadRegion, loadTown, type PlaceName } from "@/lib/map/load.ts";
 import { sceneModel, type SceneModel } from "@/scene/model.ts";
 import { arrange, type Before, type Box, type Layout, type Size } from "@/scene/labels.ts";
 import type { Shot, Town } from "@/scene/town.ts";
+import { ShopName } from "./ShopName.tsx";
 import css from "./TownView.module.css";
 
 interface Props {
@@ -16,6 +17,12 @@ interface Props {
   frame(model: SceneModel, phone: boolean): Shot;
   /** The buyer is deciding: drain the colour and draw nothing new. */
   held?: boolean;
+  /** Nobody can see it, so it draws nothing. */
+  asleep?: boolean;
+  /** Drain the colour, but let the scene settle. */
+  dim?: boolean;
+  /** Let light run along a ringing thread. Fixed once the map has started. */
+  flow?: boolean;
   /** Load the road to Baramati and the town at the end of it. */
   wide?: boolean;
   still: boolean;
@@ -29,7 +36,7 @@ interface Props {
 const calmQuery = "(prefers-reduced-motion: reduce)";
 const isPhone = (width: number) => width < 760;
 
-export function TownView({ state, speaking, frame, held = false, wide = false, still, poster = false, origin, t }: Props) {
+export function TownView({ state, speaking, frame, held = false, asleep = false, dim = false, flow = true, wide = false, still, poster = false, origin, t }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -40,8 +47,9 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
   const [town, setTown] = useState<Town | null>(null);
   const [places, setPlaces] = useState<PlaceName[]>([]);
   const model = useMemo(() => sceneModel(state, speaking), [state, speaking]);
-  const now = useRef({ model, frame, held });
-  now.current = { model, frame, held };
+  const now = useRef({ model, frame });
+  now.current = { model, frame };
+  const stop = held || asleep;
 
   const putLabels = useCallback(() => {
     const layout = seen.current;
@@ -96,6 +104,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
         town: data,
         detail: isPhone(host.clientWidth) ? 4200 : 7000,
         calm: still || matchMedia(calmQuery).matches,
+        flow,
         onLayout(layout) {
           seen.current = layout;
           putLabels();
@@ -125,7 +134,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
       observer?.disconnect();
       made?.dispose();
     };
-  }, [still, putLabels]);
+  }, [still, flow, putLabels]);
 
   useEffect(() => {
     if (!town || !wide) return;
@@ -144,11 +153,11 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
   useEffect(() => {
     if (!town) return;
     // Order matters: take in the last event before holding, and let go before moving on.
-    if (!held) town.hold(false);
+    if (!stop) town.hold(false);
     town.sync(model);
     town.look(frame(model, isPhone(box.current?.clientWidth ?? 0)));
-    if (held) town.hold(true);
-  }, [town, model, frame, held]);
+    if (stop) town.hold(true);
+  }, [town, model, frame, stop]);
 
   const place = state.started?.origin.name ?? "";
   const name = (id: string | null) => {
@@ -161,7 +170,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
   };
 
   return (
-    <div ref={box} className={css.town} data-held={held || undefined} data-ready={town ? "" : undefined}>
+    <div ref={box} className={css.town} data-held={held || dim || undefined} data-ready={town ? "" : undefined}>
       {poster && <picture>
         <source media="(max-width: 759px)" srcSet="/map/poster-phone.webp" />
         <img className={css.poster} src="/map/poster.webp" alt="" fetchPriority="high" />
@@ -177,7 +186,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
           return (
             <li key={lead.lead_id} ref={label(lead.lead_id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined}>
               <i />
-              <span>{shopName(lead.shop, t.lang)}{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}</span>
+              <span><ShopName shop={lead.shop} lang={t.lang} />{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}</span>
             </li>
           );
         })}
