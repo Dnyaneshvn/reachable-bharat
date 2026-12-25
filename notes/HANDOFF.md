@@ -291,3 +291,32 @@ Answers: referral places stay required with a new `approx: true`; Prism failing 
 reply time target under 1.0 s, measured step by step. Findings logged in `notes/LOG.md`. Next: `prompts/backend-02b.md`.
 
 **Order change (supervisor, 21:20 IST):** do `prompts/backend-03.md` (keyterm experiment) before `backend-02b`.
+
+## frontend-02b · Claude (frontend) · 25 Dec 2026, 18:34 IST
+**Status:** done. Waiting for review. Not deployed.
+
+1. **Privacy line:** now "Audio isn't saved. The text of the call is kept, to show you the result." (mr, hi, en). It leaves out
+   `API.md`'s "deleted after 24 hours" on purpose; see request 1.
+2. **"सुचवलं"** sits on the referral's own white thread. It slides along it to stay off the marks at either end. On the
+   long road to Baramati it runs beside the green call thread, so there it touches both (`04b`).
+3. **Labels** (`scene/labels.ts`, tested): a name never covers a mark, another name, or goes under a panel or the map credit. It
+   tries eight spots around its mark and avoids threads. With no room, tried and uncalled shops lose their name first.
+4. **Never reached, small:** the edge ring and one inner ring, with longer dashes, on the map, gate card and ticker. The
+   ledger stamp and the call card keep the full mark.
+5. **"किती खात्री":** hover the heading or the number, or tap the heading (phone: the label in each row), for "how sure we
+   are of this answer". Works from the keyboard; Escape closes it.
+
+**Also fixed:** on the new `live-*` replays my list of links squeezed the transcript to one line. It is two buttons now.
+
+**Checked:** build, typecheck, 20 tests. Gate still draws 0 frames while asking. Emulated phone, 4x CPU slowdown: median and p95
+16.7 ms with the label layout running. All three `live-*` pages open without errors. Still no real phone.
+
+**Screenshots:** `01b`, `04`, `05` as asked, and the other stills from `shoot.ts`, because the marks changed in them too.
+`05b`, `05c` and `01-landing.mp4` are from before these fixes.
+
+**Requests:**
+1. Backend: old transcripts are deleted only when someone starts another `/api/try` call (`forget_old_transcripts` in `app.py`).
+   With no new visitor they stay longer than the 24 hours `API.md` promises. A timer would make it true.
+2. Supervisor: should `live-*` runs be public replays? They get pages by themselves, nothing on them says the shopkeeper is a
+   synthetic voice, and they appear as three more "Double-bed mosquito net" links in "Other recorded searches". I can
+   label them or leave them out; please decide before deploying.
