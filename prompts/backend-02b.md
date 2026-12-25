@@ -18,3 +18,8 @@ Same ownership and rules as before. Stage only your paths. No attribution lines.
    field in the contract), so the UI can label them honestly.
 
 Report in `notes/HANDOFF.md` with the latency breakdown before and after.
+
+## Added after the frontend-02b review
+6. **Retention must match the docs.** Old `/try` transcripts are deleted only when another call starts, so they can
+   outlive the 24 hours `docs/API.md` promises. Delete on a timer (and at API start-up), or change the promise to what
+   the code does. The `/try` privacy line will then state the real retention.

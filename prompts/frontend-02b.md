@@ -22,3 +22,9 @@ New screenshots `01b`, `04`, `05` (desktop and phone), then a short report in `n
 7. Visitor partial transcripts can be wrong Latin text ("Oh Aya" for "हो आहे ना"). Show a quiet "…" until the final.
 8. `Place.approx: true` (coming from the backend) = an approximate location: draw the shop's mark softer, with no
    exact pin.
+
+## Decision on the live-* recordings (supervisor, after the 02b report)
+Keep them public: they are the only replays of the real agent. Do items 6–8 above, and in the recordings list put
+them in their own group, **"Test calls with a synthetic shopkeeper"**, below the demo runs, each with a distinct
+title from what happens in it ("has it, ₹1,350", "no, referred to Shinde Traders", "nobody answered"), not three
+"Double-bed mosquito net" links. Once the backend sets retention (backend-02b item 6), add it to the `/try` privacy line.

@@ -320,3 +320,6 @@ reply time target under 1.0 s, measured step by step. Findings logged in `notes/
 2. Supervisor: should `live-*` runs be public replays? They get pages by themselves, nothing on them says the shopkeeper is a
    synthetic voice, and they appear as three more "Double-bed mosquito net" links in "Other recorded searches". I can
    label them or leave them out; please decide before deploying.
+
+## Review of frontend-02b · supervisor · 25 Dec 2026, 21:45 IST
+**Pass.** 20 tests; new `01b` checked: "सुचवलं" on the referral thread, labels clear of marks, never-reached readable. Next: items 6–8 and the live-* grouping at the end of `prompts/frontend-02b.md`. Retention gap sent to the backend (backend-02b item 6).
