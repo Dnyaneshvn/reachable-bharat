@@ -64,6 +64,13 @@ describe.each(fixtures)("%s", (name, events) => {
     }
   });
 
+  it("gives the brief and every proposal an English line", () => {
+    for (const event of events) {
+      if (event.type === "brief.set") expect(event.item_en).toBeTruthy();
+      if (event.type === "proposal.raised") expect(event.message_en).toBeTruthy();
+    }
+  });
+
   it("does nothing between a proposal and its answer", () => {
     events.forEach((event, i) => {
       if (event.type === "proposal.raised") expect(events[i + 1]?.type).toBe("proposal.answered");
@@ -112,5 +119,5 @@ it("ends without calling further when the buyer declines", () => {
   const answered = events.findIndex((e) => e.type === "proposal.answered");
   expect(events[answered]).toMatchObject({ accepted: false });
   expect(events.slice(answered + 1).map((e) => e.type)).toEqual(["summary.ready", "run.ended"]);
-  expect(events.at(-1)).toMatchObject({ reason: "exhausted" });
+  expect(events.at(-1)).toMatchObject({ reason: "declined" });
 });

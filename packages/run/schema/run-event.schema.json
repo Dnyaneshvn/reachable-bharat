@@ -158,6 +158,9 @@
         "item": {
           "type": "string"
         },
+        "item_en": {
+          "type": "string"
+        },
         "must_have": {
           "type": "array",
           "items": {
@@ -746,6 +749,9 @@
           "$ref": "#/definitions/ProposalKind"
         },
         "message": {
+          "type": "string"
+        },
+        "message_en": {
           "type": "string"
         },
         "to_area": {

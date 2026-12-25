@@ -95,6 +95,7 @@ class RunStarted(_Event):
 class BriefSet(_Event):
     type: Literal["brief.set"] = "brief.set"
     item: str
+    item_en: str | None = None
     must_have: list[str]
     budget_inr: NonNegative | None = None
     area: Area
@@ -176,6 +177,7 @@ class ProposalRaised(_Event):
     proposal_id: str
     kind: Literal["widen_area", "change_item", "over_budget"]
     message: str
+    message_en: str | None = None
     to_area: Area | None = None
     new_leads: Annotated[int, Field(ge=0)] | None = None
 

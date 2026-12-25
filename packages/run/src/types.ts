@@ -77,6 +77,7 @@ export interface RunStarted extends Envelope {
 export interface BriefSet extends Envelope {
   type: "brief.set";
   item: string;
+  item_en?: string;
   must_have: string[];
   /** @minimum 0 */
   budget_inr?: number;
@@ -166,6 +167,7 @@ export interface ProposalRaised extends Envelope {
   proposal_id: string;
   kind: ProposalKind;
   message: string;
+  message_en?: string;
   to_area?: Area;
   /** @asType integer
    *  @minimum 0 */

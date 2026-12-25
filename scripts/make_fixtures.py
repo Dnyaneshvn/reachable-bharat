@@ -17,8 +17,8 @@ OUT = Path(__file__).resolve().parent.parent / "fixtures" / "runs"
 
 PHALTAN = {"name": "Phaltan", "lat": 17.9908, "lng": 74.4299}
 BARAMATI = {"name": "Baramati", "lat": 18.1479, "lng": 74.5734}
-# From prompts/backend-01.md. OSRM's driving route is 25.0 km (2026-12-25); see notes/HANDOFF.md.
-BARAMATI_KM = 47
+# By road: OSRM driving route, 25.0 km (2026-12-25).
+BARAMATI_KM = 25
 
 MR, HI = "mr-IN", "hi-IN"
 # Characters per second, by ear for unhurried shop talk. An assumption, not a measurement.
@@ -147,7 +147,7 @@ def net_found() -> None:
     r = Run("phaltan-net-found", "2026-12-25T11:04:12+05:30", seed=1)
     r.emit("run.started", buyer_lang=MR, origin=PHALTAN)
     r.wait(3.4)
-    r.emit("brief.set", item="डबल बेडची मच्छरदाणी", must_have=["चेनवाली, उघडता येणारी"], budget_inr=1500,
+    r.emit("brief.set", item="डबल बेडची मच्छरदाणी", item_en="Double-bed mosquito net", must_have=["चेनवाली, उघडता येणारी"], budget_inr=1500,
            area={**PHALTAN, "radius_km": 5}, source="photo")
     r.wait(1.1)
     r.lead("lead-1", "Varad Bedding House", "bedding", "Ring Road", 17.9854, 74.4359, "+91 98••• ••142",
@@ -254,7 +254,7 @@ def widen() -> None:
     r = Run("phaltan-widen", "2026-12-25T16:32:40+05:30", seed=2)
     r.emit("run.started", buyer_lang=MR, origin=PHALTAN)
     r.wait(4.2)
-    r.emit("brief.set", item="वयस्कर माणसांसाठी वॉकर", must_have=["घडी होणारा", "उंची कमी-जास्त होणारा"],
+    r.emit("brief.set", item="वयस्कर माणसांसाठी वॉकर", item_en="Walker for an elderly person", must_have=["घडी होणारा", "उंची कमी-जास्त होणारा"],
            budget_inr=2500, area={**PHALTAN, "radius_km": 5}, source="voice")
     r.wait(1.0)
     r.lead("lead-1", "Anushka Medical", "pharmacy", "Phaltan ST Stand Road", 17.9911, 74.4369,
@@ -301,6 +301,8 @@ def widen() -> None:
     r.emit("proposal.raised", proposal_id="prop-1", kind="widen_area",
            message=f"फलटणमध्ये दोन दुकानांत वॉकर नाही आणि एकाने फोन उचलला नाही. बारामती {BARAMATI_KM} किमीवर आहे, "
                    "तिथली दोन दुकानं सुचवली आहेत. तिथे फोन करू का?",
+           message_en=f"Two shops in Phaltan don't have a walker, and one didn't pick up. Baramati is {BARAMATI_KM} km "
+                      "away by road, and two shops there were recommended. Should I call them?",
            to_area={**BARAMATI, "radius_km": 5}, new_leads=2)
     r.wait(11.3)
     r.emit("proposal.answered", proposal_id="prop-1", accepted=True)
@@ -354,7 +356,7 @@ def declined() -> None:
     r = Run("phaltan-declined", "2026-12-25T18:15:05+05:30", seed=3)
     r.emit("run.started", buyer_lang=HI, origin=PHALTAN)
     r.wait(2.6)
-    r.emit("brief.set", item="गीज़र का हीटिंग एलिमेंट, 2 kW", must_have=["15 लीटर गीज़र के लिए"], budget_inr=800,
+    r.emit("brief.set", item="गीज़र का हीटिंग एलिमेंट, 2 kW", item_en="Geyser heating element, 2 kW", must_have=["15 लीटर गीज़र के लिए"], budget_inr=800,
            area={**PHALTAN, "radius_km": 5}, source="text")
     r.wait(1.0)
     r.lead("lead-1", "Prasanna Electricals", "electrical", "Ring Road", 17.9824, 74.4289, "+91 91••• ••660",
@@ -412,6 +414,8 @@ def declined() -> None:
     r.emit("proposal.raised", proposal_id="prop-1", kind="widen_area",
            message=f"फलटण की तीनों दुकानों में यह एलिमेंट नहीं है। बारामती {BARAMATI_KM} किमी दूर है, वहाँ की एक दुकान का नाम मिला "
                    "है। क्या वहाँ फ़ोन करूँ?",
+           message_en=f"None of the three shops in Phaltan has this element. Baramati is {BARAMATI_KM} km away by road, "
+                      "and one shop there was recommended. Should I call it?",
            to_area={**BARAMATI, "radius_km": 5}, new_leads=1)
     r.wait(8.7)
     r.emit("proposal.answered", proposal_id="prop-1", accepted=False)
@@ -423,7 +427,7 @@ def declined() -> None:
                    "Appliance suggested Suyash Spares in Baramati. As you asked, we didn't call them.",
            picks=[])
     r.wait(12)
-    r.emit("run.ended", reason="exhausted")
+    r.emit("run.ended", reason="declined")
     r.save()
 
 
