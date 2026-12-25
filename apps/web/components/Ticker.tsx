@@ -22,7 +22,7 @@ export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: 
   return (
     <section className={css.ticker} data-verdict={judged?.has_item} aria-live="off">
       <div className={css.mark}>
-        <Mark key={call.call_id} seed={markSeed(lead.run, lead.shop.id)} look={judged?.has_item ?? (connected ? "live" : "empty")} draw={!judged || judged.has_item === "unknown"} />
+        <Mark small key={call.call_id} seed={markSeed(lead.run, lead.shop.id)} look={judged?.has_item ?? (connected ? "live" : "empty")} draw={!judged || judged.has_item === "unknown"} />
       </div>
       <header>
         <h2>{shopName(lead.shop, t.lang)}</h2>

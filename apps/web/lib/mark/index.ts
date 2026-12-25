@@ -16,12 +16,15 @@ export interface MarkStroke {
   rest: string;
   /** One dash plus one gap, when this stroke is drawn dashed. 0 if it is too short to cut and stays whole. */
   period: number;
+  /** In the small version of an unfinished mark: the same, with longer dashes. Null if the stroke is left out of it. */
+  sketch: { period: number } | null;
 }
 
 /** How much of a period is dash. */
 export const DASH = 0.7;
 /** Strokes shorter than this turn into crumbs when cut, and the shape is lost. */
 const CUT_FROM = 0.3;
+const SKETCH_CUT_FROM = 0.5;
 
 export interface Mark {
   seed: string;
@@ -63,20 +66,34 @@ function draw(seed: string): Mark {
     const shift = rnd.next() < 0.5 ? 0.5 : 0;
     for (const base of PROFILES[name](lo + gutter, hi - gutter, rnd)) {
       const turns = Array.from({ length: FOLD }, (_, k) => rotate(base, k + shift));
-      strokes.push({ ring, turns, d: toPath(turns), half: toPath(turns.slice(0, FOLD / 2)), rest: toPath(turns.slice(FOLD / 2)), period: period(base) });
+      strokes.push({ ring, turns, d: toPath(turns), half: toPath(turns.slice(0, FOLD / 2)), rest: toPath(turns.slice(FOLD / 2)), period: period(base, 0.26, CUT_FROM), sketch: null });
     }
     lo = hi;
   });
+
+  // Dashed and small, a whole mark turns to noise. The edge ring gives the outline, and one ring well inside it the
+  // pattern; that is enough to know the shop by.
+  const longest = (ring: number) => Math.max(...strokes.filter((s) => s.ring === ring).map((s) => length(s.turns[0]!)));
+  const inside = rings.map((_, i) => i).slice(0, Math.max(1, count - 2));
+  const inner = inside.reduce((a, b) => (longest(b) >= longest(a) ? b : a));
+  for (const s of strokes) {
+    if (s.ring !== count - 1 && s.ring !== inner) continue;
+    if (length(s.turns[0]!) >= longest(s.ring) * 0.6) s.sketch = { period: period(s.turns[0]!, 0.42, SKETCH_CUT_FROM) };
+  }
 
   return { seed, rings, strokes, path: strokes.map((s) => s.d).join("") };
 }
 
 /** Fits whole dashes to the stroke, so it starts and ends on one. */
-function period(c: Cubic): number {
+function period(c: Cubic, about: number, cutFrom: number): number {
+  const long = length(c);
+  if (long < cutFrom) return 0;
+  return long / (Math.max(2, Math.round(long / about)) - (1 - DASH));
+}
+
+function length(c: Cubic): number {
   const points = sample(c, 24);
-  const long = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]), 0);
-  if (long < CUT_FROM) return 0;
-  return long / (Math.max(2, Math.round(long / 0.26)) - (1 - DASH));
+  return points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1]), 0);
 }
 
 function rotate(c: Cubic, sectors: number): Cubic {

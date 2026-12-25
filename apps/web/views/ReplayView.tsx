@@ -39,6 +39,7 @@ export function ReplayView({ events, others }: { events: RunEvent[]; others: Rec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events]);
 
+  const search = others.find((o) => o.id === "phaltan-net-found");
   const more = (
     <nav className={css.more} data-on={state.summary ? "paper" : "dark"} aria-label={t("replay.more")}>
       <LinkButton href="/try" look="main" on={state.summary ? "paper" : "dark"}>{t("replay.try")}</LinkButton>
@@ -58,7 +59,12 @@ export function ReplayView({ events, others }: { events: RunEvent[]; others: Rec
         wide={events.some((e) => e.type === "proposal.raised")}
         after={more}
         // A recorded single call has no summary; its card is the end of it.
-        callActions={state.ended ? more : undefined}
+        callActions={state.ended && (
+          <>
+            <LinkButton href="/try" look="main">{t("replay.try")}</LinkButton>
+            {search && <LinkButton href={`/replay/${search.id}`}>{t("try.watch")}</LinkButton>}
+          </>
+        )}
       >
         <div className={css.player}>
           <button type="button" className={css.play} disabled={waiting} onClick={() => setPlaying(!playing)} aria-label={t(playing ? "lab.pause" : "lab.play")}>

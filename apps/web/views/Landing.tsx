@@ -43,11 +43,11 @@ export function Landing({ replay, still = false, lang, setLang }: Props) {
     <main className={css.landing}>
       <TownView state={state} speaking={speaking} frame={landingShot} still={still} poster t={t} />
       <div className={css.shade} aria-hidden="true" />
-      <header className={css.top}>
+      <header data-over-map className={css.top}>
         <p className={css.brand}>{t("brand")}</p>
         <LangSwitch setLang={setLang} t={t} />
       </header>
-      <form className={css.ask} onSubmit={ask}>
+      <form data-over-map className={css.ask} onSubmit={ask}>
         <p className={css.line}>{t("ask.line")}</p>
         <h1><label htmlFor="need">{t("ask.question")}</label></h1>
         <div className={css.field}>
@@ -63,7 +63,7 @@ export function Landing({ replay, still = false, lang, setLang }: Props) {
           {UI_LANGS.filter((l) => l !== lang).map((l) => <li key={l} lang={l}>{messages[l]["ask.question"]}</li>)}
         </ul>
       </form>
-      <section className={css.ticker}>
+      <section data-over-map className={css.ticker}>
         <Ticker state={state} clock={clock} t={t} />
         <p className={css.recorded}>
           {t("recorded")} {state.started && <Link href={`/replay/${state.started.run}`}>{t("recorded.watch")}</Link>}

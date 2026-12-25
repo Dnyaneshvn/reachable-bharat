@@ -45,7 +45,7 @@ export function ConsentCard({ state, answer, recorded = null, t }: Props) {
       <ul className={css.tried}>
         {leads(state).filter((l) => l.verdict).map((l) => (
           <li key={l.lead_id}>
-            <div><Mark seed={markSeed(l.run, l.shop.id)} look={l.verdict!.has_item} /></div>
+            <div><Mark small seed={markSeed(l.run, l.shop.id)} look={l.verdict!.has_item} /></div>
             <p>{shopName(l.shop, t.lang)}</p>
             <p>{t(`verdict.${l.verdict!.has_item}`)}</p>
           </li>

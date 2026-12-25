@@ -1,0 +1,149 @@
+/** Where the names go on the map: beside their marks, never over a mark or another name. Pure. */
+import type { ShopState } from "@reachable/run";
+
+export interface Point { x: number; y: number }
+export interface Size { w: number; h: number }
+/** By its centre. */
+export type Box = Point & Size;
+
+/** What is on screen this frame, in CSS pixels. */
+export interface Layout extends Size {
+  /** A mark's radius across and, because it lies on the ground, up and down. */
+  mark: { rx: number; ry: number };
+  origin: Point;
+  shops: (Point & { id: string; state: ShopState })[];
+  threads: { id: string; kind: "call" | "referral"; points: Point[]; drawn: boolean }[];
+  places: (Point & { id: string; town: boolean })[];
+}
+
+interface Label {
+  id: string;
+  /** Lower goes first and keeps its place. */
+  rank: number;
+  /** Shown even when every spot collides. The others are left out. */
+  keep: boolean;
+  /** Centres to try, best first. */
+  spots: Point[];
+  /** The thread it belongs to, and may lie on. */
+  own?: string;
+}
+
+/** The chosen spot per label, so a name doesn't hop back and forth while the camera moves. */
+export type Before = Map<string, number>;
+
+const GAP = 5;
+const DOT = 4;
+const COLLIDES = 1000;
+/** A thread through a name makes it hard to read, but is better than no name. */
+const CROSSED = 14;
+const LATER_SPOT = 3;
+const STAY = 8;
+
+const tried = (s: ShopState) => s !== "unreached" && s !== "dialing";
+
+function around(at: Point, { rx, ry }: { rx: number; ry: number }, { w, h }: Size): Point[] {
+  const [dx, dy] = [rx + GAP + w / 2, ry + GAP + h / 2];
+  const [sx, sy] = [rx * 0.7 + GAP + w / 2, ry * 0.7 + GAP + h / 2];
+  return [[0, dy], [0, -dy], [dx, 0], [-dx, 0], [sx, sy], [-sx, sy], [sx, -sy], [-sx, -sy]].map(
+    ([x, y]) => ({ x: at.x + x!, y: at.y + y! }),
+  );
+}
+
+function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {
+  const dot = { rx: DOT, ry: DOT };
+  const out: Label[] = [];
+  const add = (id: string, rest: (size: Size) => Omit<Label, "id">) => {
+    const size = sizes.get(id);
+    if (size) out.push({ id, ...rest(size) });
+  };
+  for (const s of l.shops) {
+    const main = s.state === "yes" || s.state === "connected" || s.state === "dialing";
+    add(s.id, (size) => ({
+      rank: main ? 0 : tried(s.state) ? 3 : 4,
+      keep: main,
+      spots: around(s, tried(s.state) ? l.mark : dot, size),
+    }));
+  }
+  for (const t of l.threads) {
+    if (t.kind !== "referral" || !t.drawn || t.points.length === 0) continue;
+    // First, because it can only slide along its line while names can go round their mark. On that line, as near the middle as the marks at either end allow.
+    const last = t.points.length - 1;
+    const order = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75];
+    add(t.id, () => ({ rank: -1, keep: true, own: t.id, spots: order.map((k) => t.points[Math.round(k * last)]!) }));
+  }
+  // A shop can stand on the same spot, so there are places outside a mark too.
+  add("origin", (size) => {
+    const [below, above, right, left, ...corners] = around(l.origin, dot, size) as [Point, Point, Point, Point, ...Point[]];
+    return { rank: 2, keep: true, spots: [right, left, below, above, ...corners, ...around(l.origin, l.mark, size)] };
+  });
+  for (const p of l.places) {
+    add(p.id, () => ({
+      rank: p.town ? 2 : 5,
+      keep: p.town,
+      spots: p.town ? [0, -60, 60, -90, 90].map((dy) => ({ x: p.x, y: p.y + dy })) : [p],
+    }));
+  }
+  return out.sort((a, b) => a.rank - b.rank);
+}
+
+/** Whether the piece from `a` to `b` passes through a box. Points alone won't do: on a long road they are far apart. */
+function crosses(a: Point, b: Point, box: Point, halfW: number, halfH: number): boolean {
+  let from = 0;
+  let to = 1;
+  for (const [p, d, half] of [[a.x - box.x, b.x - a.x, halfW], [a.y - box.y, b.y - a.y, halfH]] as const) {
+    if (d === 0) {
+      if (Math.abs(p) > half) return false;
+      continue;
+    }
+    const [t0, t1] = [(-half - p) / d, (half - p) / d];
+    from = Math.max(from, Math.min(t0, t1));
+    to = Math.min(to, Math.max(t0, t1));
+  }
+  return from <= to;
+}
+
+/** Gives each label its centre, or null if there is no room for it. `over`: what the page lays over the map. */
+export function arrange(l: Layout, sizes: ReadonlyMap<string, Size>, before: Before, over: readonly Box[] = []): Map<string, Point | null> {
+  const taken: Box[] = [...over];
+  const placed = new Map<string, Point | null>();
+
+  const cost = (at: Point, { w, h }: Size, own: string | undefined) => {
+    let sum = 0;
+    for (const s of l.shops) {
+      const { rx, ry } = tried(s.state) ? l.mark : { rx: DOT, ry: DOT };
+      // The point of the box nearest the mark's centre, measured in mark radii.
+      const dx = Math.max(0, Math.abs(at.x - s.x) - w / 2) / rx;
+      const dy = Math.max(0, Math.abs(at.y - s.y) - h / 2) / ry;
+      const near = dx * dx + dy * dy;
+      // If every spot touches a mark, take the one that touches it least.
+      if (near < 1) sum += COLLIDES * (2 - near);
+    }
+    for (const o of taken) {
+      if (Math.abs(at.x - o.x) < (w + o.w) / 2 + 2 && Math.abs(at.y - o.y) < (h + o.h) / 2 + 1) sum += COLLIDES;
+    }
+    if (at.x - w / 2 < 2 || at.x + w / 2 > l.w - 2 || at.y - h / 2 < 2 || at.y + h / 2 > l.h - 2) sum += COLLIDES;
+    for (const t of l.threads) {
+      if (t.id === own) continue;
+      if (t.points.some((p, i) => i > 0 && crosses(t.points[i - 1]!, p, at, w / 2 + 2, h / 2))) sum += CROSSED;
+    }
+    return sum;
+  };
+
+  for (const label of labels(l, sizes)) {
+    const size = sizes.get(label.id)!;
+    let best = 0;
+    let least = Infinity;
+    label.spots.forEach((spot, i) => {
+      const c = cost(spot, size, label.own) + i * LATER_SPOT - (before.get(label.id) === i ? STAY : 0);
+      if (c < least) [best, least] = [i, c];
+    });
+    const shown = label.keep || least < COLLIDES - STAY;
+    const spot = shown ? label.spots[best]! : null;
+    if (spot) {
+      taken.push({ ...spot, ...size });
+      before.set(label.id, best);
+    } else before.delete(label.id);
+    placed.set(label.id, spot);
+  }
+  return placed;
+}

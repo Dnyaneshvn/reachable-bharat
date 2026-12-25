@@ -49,19 +49,19 @@ export function RunStage({ state, clock, playing, lang, setLang, answer, recorde
     <div className={css.page}>
       <main className={css.stage} data-phase={panel ? "panel" : now}>
         <TownView state={state} speaking={speaking} frame={SHOTS[now]} held={now === "gate" || now === "stopped"} wide={wide} still={still} {...(origin && { origin })} t={t} />
-        <header className={css.top}>
+        <header data-over-map className={css.top}>
           <Link href="/" className={css.brand} aria-label={t("nav.home")}>{t("brand")}</Link>
           <LangSwitch setLang={setLang} t={t} />
         </header>
         {(now === "leaving" || now === "stopped") && !panel && <div className={css.shade} aria-hidden="true" />}
         <MapCredit className={css.credit} />
-        {panel ? <div className={css.panel}>{panel}</div>
-          : now === "brief" ? <div className={css.panel}><BriefCard state={state} t={t} /></div>
-          : now === "call" ? <div className={css.panel}><CallCard {...{ state, clock, playing, levels, t }} actions={callActions} /></div>
-          : now === "gate" ? <div className={css.gate}><ConsentCard state={state} answer={answer} recorded={recorded} t={t} /></div>
-          : now === "ledger" ? <div className={css.panel} tabIndex={0} key="ledger"><Ledger state={state} t={t}>{after}</Ledger></div>
+        {panel ? <div data-over-map className={css.panel}>{panel}</div>
+          : now === "brief" ? <div data-over-map className={css.panel}><BriefCard state={state} t={t} /></div>
+          : now === "call" ? <div data-over-map className={css.panel}><CallCard {...{ state, clock, playing, levels, t }} actions={callActions} /></div>
+          : now === "gate" ? <div data-over-map className={css.gate}><ConsentCard state={state} answer={answer} recorded={recorded} t={t} /></div>
+          : now === "ledger" ? <div data-over-map className={css.panel} tabIndex={0} key="ledger"><Ledger state={state} t={t}>{after}</Ledger></div>
           : (
-            <div className={css.note} role="status">
+            <div data-over-map className={css.note} role="status">
               <p>{t(now === "leaving" ? "gate.accepted" : "gate.declined", { to })}</p>
               {now === "stopped" && after}
             </div>

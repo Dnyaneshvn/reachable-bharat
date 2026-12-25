@@ -4,12 +4,13 @@ import {
 } from "three";
 
 /**
- * One straight piece: from, to, where it lies along the whole line (0 to 1), which half it is in, and how far
+ * One straight piece: from, to, where it lies along the whole line (0 to 1), which half it is in (2: left out
+ * when only half is drawn), and how far
  * along its own stroke it starts and ends, in the line's units (for dashes).
  */
 export type Segment = [
   ax: number, ay: number, az: number, bx: number, by: number, bz: number,
-  t0: number, t1: number, half: 0 | 1, d0: number, d1: number,
+  t0: number, t1: number, half: 0 | 1 | 2, d0: number, d1: number,
 ];
 
 /** Shared by every line, so a resize is one write. */
@@ -43,7 +44,7 @@ const fragment = /* glsl */ `
   varying float vT; varying float vAcross; varying float vHalf; varying float vDist;
   void main() {
     if (vT < uTrim.x || vT > 1.0 - uTrim.y) discard;
-    if (vT > uDraw) discard;
+    if (vT > uDraw || uHalf * vHalf > 1.5) discard;
     // x is the dash, y the gap. Every stroke starts on a dash, so short ones stay whole.
     if (uDash.y > 0.0 && vHalf < 0.5 && mod(vDist, uDash.x + uDash.y) > uDash.x) discard;
     float r = abs(vAcross);
@@ -123,7 +124,7 @@ export class Line extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
 }
 
 /** Joins points into segments, with `t` running along each polyline from `t0` to `t1`. `unit` scales the dash distance. */
-export function polyline(points: number[][], t0 = 0, t1 = 1, half: 0 | 1 = 0, unit = 1): Segment[] {
+export function polyline(points: number[][], t0 = 0, t1 = 1, half: 0 | 1 | 2 = 0, unit = 1): Segment[] {
   const lengths = points.slice(1).map((p, i) => Math.hypot(...p.map((v, k) => v - points[i]![k]!)));
   const total = lengths.reduce((x, y) => x + y, 0) || 1;
   let run = 0;

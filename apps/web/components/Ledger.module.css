@@ -20,6 +20,17 @@
 .rows tbody tr { border-bottom: 1px solid var(--paper-line); }
 .rows tbody th { padding: var(--space-3) 0; font-weight: 420; text-align: start; }
 .rows td { font: 500 1rem / 1.3 var(--font-mono); vertical-align: middle; }
+.hint { position: relative; display: inline-block; font: 420 var(--text-small) / 1.3 var(--font); color: var(--ink-400); }
+.hint button { padding: 4px 0; text-decoration: underline dotted; text-underline-offset: 4px; }
+.hint [role="tooltip"] {
+  position: absolute; z-index: 1; right: 0; bottom: calc(100% + 4px); padding: 6px 10px; visibility: hidden;
+  background: var(--carbon); color: var(--paper); font-size: var(--text-small); white-space: nowrap;
+}
+.hint:hover [role="tooltip"], .hint button:is(:focus-visible, [aria-expanded="true"]) + [role="tooltip"] { visibility: visible; }
+/* On a wide page the heading is at the top of the column, so the number itself explains too. */
+.sure { position: relative; }
+.label button { display: none; }
+.sure:hover [role="tooltip"] { visibility: visible; }
 .unsure { font: 420 var(--text-small) var(--font); color: var(--ink-400); }
 .entry { display: grid; grid-template-columns: 12.5rem 1fr; align-items: center; gap: var(--space-4); }
 .stamp > * { width: fit-content; margin: 6px 0 6px 4px; animation-delay: calc(250ms + var(--i) * 140ms); }
@@ -39,6 +50,12 @@
   .rows tbody tr { display: grid; grid-template-columns: auto 1fr; padding-bottom: var(--space-3); column-gap: var(--space-5); }
   .rows tbody th { grid-column: 1 / -1; padding-bottom: var(--space-2); }
   .rows td { width: auto !important; text-align: start !important; font-size: 0.9375rem; }
-  .rows td::before { content: attr(data-label) " "; font: 420 var(--text-small) var(--font); color: var(--ink-400); }
+  .rows td[data-label]::before { content: attr(data-label) " "; font: 420 var(--text-small) var(--font); color: var(--ink-400); }
+  .label { margin-right: 6px; }
+  .label button { display: inline; }
+  .sure { position: static; }
+  .rows tbody tr { position: relative; align-items: baseline; }
+  .hint { position: static; }
+  .hint [role="tooltip"] { right: auto; left: 0; bottom: 2.9rem; }
   .entry { grid-template-columns: 1fr; gap: var(--space-2); }
 }

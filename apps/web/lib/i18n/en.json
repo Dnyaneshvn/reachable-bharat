@@ -83,7 +83,7 @@
   "try.idea.refer": "Say you don't, and name another shop.",
   "try.idea.repeat": "Say “what?” twice. It slows down.",
   "try.idea.busy": "Say you're busy. It keeps it short.",
-  "try.mic": "Your browser will ask for the microphone. Your voice is not recorded.",
+  "try.mic": "Your browser will ask for the microphone. Audio isn't saved. The text of the call is kept, to show you the result.",
   "try.start": "Call me",
   "try.asking": "Allow the microphone to take the call",
   "try.connecting": "Connecting",
@@ -103,5 +103,6 @@
   "map.buyer": "The buyer",
   "try.pickup": "Answer",
   "try.decline": "Don't answer",
-  "try.ringing": "Or let it ring. Then Reachable writes “never reached”, not “doesn't have it”."
+  "try.ringing": "Or let it ring. Then Reachable writes “never reached”, not “doesn't have it”.",
+  "ledger.sureWhy": "How sure we are of this answer"
 }

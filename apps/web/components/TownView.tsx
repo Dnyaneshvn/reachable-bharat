@@ -1,10 +1,11 @@
 "use client";
 
 import { leads, type RunState, type Speaker } from "@reachable/run";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import { loadRegion, loadTown, type PlaceName } from "@/lib/map/load.ts";
 import { sceneModel, type SceneModel } from "@/scene/model.ts";
+import { arrange, type Before, type Box, type Layout, type Size } from "@/scene/labels.ts";
 import type { Shot, Town } from "@/scene/town.ts";
 import css from "./TownView.module.css";
 
@@ -32,11 +33,55 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
+  const sizes = useRef(new Map<string, Size>());
+  const over = useRef<Box[] | null>(null);
+  const before = useRef<Before>(new Map());
+  const seen = useRef<Layout | null>(null);
   const [town, setTown] = useState<Town | null>(null);
   const [places, setPlaces] = useState<PlaceName[]>([]);
   const model = useMemo(() => sceneModel(state, speaking), [state, speaking]);
   const now = useRef({ model, frame, held });
   now.current = { model, frame, held };
+
+  const putLabels = useCallback(() => {
+    const layout = seen.current;
+    if (!layout) return;
+    for (const [id, el] of labels.current) {
+      if (!sizes.current.has(id)) sizes.current.set(id, measure(el));
+    }
+    over.current ??= overMap(box.current!);
+    const placed = arrange(layout, sizes.current, before.current, over.current);
+    const anchors = new Map([["origin", layout.origin], ...layout.shops.map((s) => [s.id, s] as const)]);
+    for (const [id, el] of labels.current) {
+      const spot = placed.get(id);
+      const at = anchors.get(id) ?? spot;
+      const text = el.lastElementChild as HTMLElement;
+      // A shop's square stays when there is no room for its name.
+      el.style.visibility = at ? "visible" : "hidden";
+      text.style.visibility = spot ? "" : "hidden";
+      if (!at) continue;
+      el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+      if (spot) text.style.transform = `translate(${(spot.x - at.x).toFixed(1)}px, ${(spot.y - at.y).toFixed(1)}px)`;
+      el.style.setProperty("--x", `${at.x.toFixed(1)}px`);
+      el.style.setProperty("--w", `${layout.w}px`);
+    }
+  }, []);
+
+  // New words, a new language or a bigger name: measure again. The map may be holding still, so don't wait for a frame.
+  useLayoutEffect(() => {
+    sizes.current.clear();
+    over.current = null;
+    putLabels();
+  });
+  useEffect(() => {
+    const again = () => {
+      sizes.current.clear();
+      over.current = null;
+      putLabels();
+    };
+    document.fonts.addEventListener("loadingdone", again);
+    return () => document.fonts.removeEventListener("loadingdone", again);
+  }, [putLabels]);
 
   // The page paints first, with the poster. three.js and the map come after.
   useEffect(() => {
@@ -51,17 +96,15 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
         town: data,
         detail: isPhone(host.clientWidth) ? 4200 : 7000,
         calm: still || matchMedia(calmQuery).matches,
-        onPlace(id, x, y, visible, above) {
-          const label = labels.current.get(id);
-          if (!label) return;
-          label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-          label.style.visibility = visible ? "visible" : "hidden";
-          label.toggleAttribute("data-above", above);
+        onLayout(layout) {
+          seen.current = layout;
+          putLabels();
         },
       });
       const shot = (active: string | null) =>
         now.current.frame({ ...now.current.model, active }, isPhone(host.clientWidth));
       const fit = () => {
+        over.current = null;
         made?.resize(host.clientWidth, host.clientHeight);
         made?.open(shot(now.current.model.active));
       };
@@ -82,7 +125,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
       observer?.disconnect();
       made?.dispose();
     };
-  }, [still]);
+  }, [still, putLabels]);
 
   useEffect(() => {
     if (!town || !wide) return;
@@ -125,7 +168,7 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
       </picture>}
       <canvas ref={canvas} className={css.canvas} role="img" aria-label={t("map.label", { place: townName(place, t.lang) })} />
       <ul className={css.labels}>
-        <li ref={label("origin")} className={css.you}><i />{origin ?? t("map.you")}</li>
+        <li ref={label("origin")} className={css.you}><i /><span>{origin ?? t("map.you")}</span></li>
         {places.map((p, i) => (
           <li key={`place-${i}`} ref={label(`place-${i}`)} className={css.place} data-town={p.town || undefined}><span>{p.town ? townName(p.en, t.lang) : p[t.lang] ?? p.en}</span></li>
         ))}
@@ -148,6 +191,22 @@ export function TownView({ state, speaking, frame, held = false, wide = false, s
   );
 }
 
+/** Whatever beside the map is marked `data-over-map`: names must not run under it. */
+function overMap(host: HTMLElement): Box[] {
+  const { left, top } = host.getBoundingClientRect();
+  return [...(host.parentElement?.querySelectorAll("[data-over-map]") ?? [])].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left - left + r.width / 2, y: r.top - top + r.height / 2, w: r.width, h: r.height };
+  });
+}
+
+/** A label's size without its opened part, so opening one doesn't push the others around. */
+function measure(el: HTMLElement): Size {
+  const text = el.lastElementChild as HTMLElement;
+  const word = text.querySelector("b");
+  return word ? { w: word.offsetWidth + (text.offsetWidth - text.clientWidth) + 2 * parseFloat(getComputedStyle(text).paddingLeft), h: text.offsetHeight } : { w: text.offsetWidth, h: text.offsetHeight };
+}
+
 /** One shop sent us to another. Hover, focus or tap says which. */
 function Referral({ from, to, t }: { from: string; to: string; t: Translate }) {
   const [open, setOpen] = useState(false);
@@ -162,7 +221,7 @@ function Referral({ from, to, t }: { from: string; to: string; t: Translate }) {
 /** Required wherever the map shows (ODbL). Each frame places it on a part of the map nothing covers. */
 export function MapCredit({ className }: { className?: string | undefined }) {
   return (
-    <p className={[css.credit, className].filter(Boolean).join(" ")} lang="en">
+    <p data-over-map className={[css.credit, className].filter(Boolean).join(" ")} lang="en">
       <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
       {" · "}
       <a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Buildings: Microsoft, ODbL</a>

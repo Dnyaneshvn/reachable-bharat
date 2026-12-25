@@ -9,6 +9,7 @@ import type { RegionData, TownData } from "@/lib/map/load.ts";
 import { DASH, mark, sample } from "@/lib/mark/index.ts";
 import { color, spring, type ColorToken } from "@/lib/tokens.ts";
 import { buildings, focus, highways, lights, MAX_LIGHTS, pool, streets } from "./ground.ts";
+import type { Layout } from "./labels.ts";
 import { Line, polyline, viewport, type Segment } from "./line.ts";
 import type { SceneModel, ShopView, ThreadView } from "./model.ts";
 import { Follow } from "./spring.ts";
@@ -27,9 +28,6 @@ export interface Shot {
   lean?: { x: number; z: number } | undefined;
 }
 
-/** `above`: another mark sits just below this one, so the name goes on top. */
-export type Placed = (id: string, x: number, y: number, visible: boolean, above: boolean) => void;
-
 const FOV = 28;
 const PITCH = (50 * Math.PI) / 180;
 const YAW = (-16 * Math.PI) / 180;
@@ -44,7 +42,7 @@ const STATE = {
   connected: { mark: LIVE, light: 1, width: 1.4 },
   yes: { mark: tone("leaf"), light: 0.95, width: 1.8 },
   no: { mark: tone("ink-400"), light: 0, width: 0.9 },
-  unknown: { mark: tone("ink-300"), light: 0, width: 1.5 },
+  unknown: { mark: tone("ink-300"), light: 0, width: 1.7 },
   unreached: { mark: tone("ink-400"), light: 0, width: 1 },
 } as const;
 
@@ -63,7 +61,7 @@ class ShopLight {
       stroke.turns.flatMap((turn, k) => {
         const n = i * 8 + k;
         const points = sample(turn, steps).map(([x, y]) => [x, 0, y]);
-        return polyline(points, n / count, (n + 1) / count, k < 4 ? 0 : 1, stroke.period && 1 / stroke.period);
+        return polyline(points, n / count, (n + 1) / count, !stroke.sketch ? 2 : k < 4 ? 0 : 1, stroke.sketch?.period ? 1 / stroke.sketch.period : 0);
       }),
     );
     this.tint = STATE[view.state].mark.clone();
@@ -115,8 +113,7 @@ class Thread {
   private phase = 0;
   private span: number;
 
-  /** The top of the arc, where a referral carries its label. */
-  readonly crest: Vector3;
+  readonly points: Vector3[];
 
   constructor(public view: ThreadView, from: { x: number; z: number }, to: { x: number; z: number }) {
     const span = this.span = Math.hypot(to.x - from.x, to.z - from.z);
@@ -125,7 +122,7 @@ class Thread {
       const t = i / 48;
       return [from.x + (to.x - from.x) * t, 14 + 4 * rise * t * (1 - t), from.z + (to.z - from.z) * t];
     });
-    this.crest = new Vector3(...(points[24] as [number, number, number]));
+    this.points = points.map(([x, y, z]) => new Vector3(x, y, z));
     this.line = new Line(polyline(points), LIVE, { width: 1.8, halo: true, order: view.kind === "referral" ? 12 : 14 });
     this.draw.target = 1;
   }
@@ -179,7 +176,8 @@ export interface TownOptions {
   detail: number;
   /** No camera moves, no travelling light: prefers-reduced-motion, and stills. */
   calm: boolean;
-  onPlace: Placed;
+  /** Called after every frame, so the names can follow. */
+  onLayout(layout: Layout): void;
 }
 
 export class Town {
@@ -419,30 +417,22 @@ export class Town {
     const at = new Vector3();
     const place = (x: number, z: number, y = 0) => {
       at.set(x, y, z).project(camera);
-      return { x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h };
+      return { x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, behind: at.z > 1 };
     };
     const seen = ({ x, y }: { x: number; y: number }) => x > -80 && x < w + 80 && y > -80 && y < h + 80;
-    const you = place(this.model.origin.x, this.model.origin.z);
-    this.options.onPlace("origin", you.x, you.y, seen(you), false);
-    // Towns and the villages on the way: only once the view is wide enough for them to mean anything.
-    this.places.forEach((p, i) => {
-      const spot = place(p.x, -p.y);
-      this.options.onPlace(`place-${i}`, spot.x, spot.y, wide > 0.5 && seen(spot), false);
+    this.options.onLayout({
+      w, h,
+      mark: { rx: markPx, ry: markPx * Math.sin(PITCH) },
+      origin: place(this.model.origin.x, this.model.origin.z),
+      shops: [...this.shops.values()].map(({ view }) => ({ id: view.id, state: view.state, ...place(view.x, view.z) })).filter(seen),
+      // The word arrives with the thread, once the light has passed the middle.
+      threads: [...this.threads.values()].map((t) => ({
+        id: t.view.id, kind: t.view.kind, // The far end of a long thread can be behind the camera, where a projected point means nothing.
+        points: t.points.map((p) => place(p.x, p.z, p.y)).filter((p) => !p.behind), drawn: t.draw.value > 0.5,
+      })),
+      // Towns and the villages on the way: only once the view is wide enough for them to mean anything.
+      places: wide > 0.5 ? this.places.map((p, i) => ({ id: `place-${i}`, town: Boolean(p.town), ...place(p.x, -p.y) })).filter(seen) : [],
     });
-    for (const t of this.threads.values()) {
-      if (t.view.kind !== "referral") continue;
-      const spot = place(t.crest.x, t.crest.z, t.crest.y);
-      // The word arrives with the thread, once the light has passed the top.
-      const to = this.shops.get(t.view.to)?.view;
-      // Beside the thread, on the side away from the shop it leads to, so it never covers that shop's mark.
-      const left = to !== undefined && place(to.x, to.z).x > spot.x;
-      this.options.onPlace(t.view.id, spot.x, spot.y, t.draw.value > 0.5 && seen(spot), left);
-    }
-    const spots = [...this.shops.values()].map((s) => ({ id: s.view.id, ...place(s.view.x, s.view.z) }));
-    for (const s of spots) {
-      const above = spots.some((o) => o !== s && Math.abs(o.x - s.x) < markPx * 2.3 && o.y - s.y > 0 && o.y - s.y < markPx * 2.6);
-      this.options.onPlace(s.id, s.x, s.y, seen(s), above);
-    }
     return moving && !still;
   }
 }

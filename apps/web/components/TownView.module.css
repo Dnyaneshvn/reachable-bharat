@@ -8,34 +8,34 @@
 .labels { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .town[data-ready] .labels { opacity: 1; }
 .labels li { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: var(--text-small); line-height: 1.2; }
-.shop i, .you i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border: 1px solid var(--ink-400); }
-.place span, .shop span { position: absolute; top: 38px; transform: translateX(-50%); font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
+.labels li > i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border: 1px solid var(--ink-400); }
+/* `scene/labels.ts` chooses the spot; these are centred on it. */
+.labels li > :is(span, button) { position: absolute; left: 0; top: 0; translate: -50% -50%; }
+.labels li > span { font-stretch: 88%; color: var(--ink-300); text-shadow: 0 0 6px var(--ink-900), 0 0 2px var(--ink-900); }
 
-.shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { top: auto; bottom: 34px; }
-.shop[data-state="unreached"] span { top: 9px; }
-.shop[data-above]:is([data-state="unreached"], [data-state="dialing"]) span { top: auto; bottom: 9px; }
 .shop[data-state="dialing"] i { border-color: var(--sodium); }
-.shop[data-state="dialing"] span { color: var(--sodium); }
-.shop[data-state="dialing"]:not([data-above]) span { top: 11px; }
-.shop[data-state="connected"] span { color: var(--sodium); font-size: var(--text-body); font-weight: 560; }
-.shop[data-state="yes"] span { color: var(--leaf); font-size: var(--text-body); font-weight: 560; }
+.shop:is([data-state="dialing"], [data-state="connected"]) > span { color: var(--sodium); }
+.shop[data-state="yes"] > span { color: var(--leaf); }
+.shop:is([data-state="connected"], [data-state="yes"]) > span { font-size: var(--text-body); font-weight: 560; }
 .shop:not([data-state="unreached"], [data-state="dialing"]) i { display: none; }
 
-.place span { top: 0; color: var(--ink-300); }
-.place[data-town] span { font-size: var(--text-title); font-weight: 520; font-stretch: 100%; color: var(--paper); }
+.place[data-town] > span { font-size: var(--text-title); font-weight: 520; font-stretch: 100%; color: var(--paper); }
 
-.you { color: var(--marigold); padding: 0 0 0 12px; margin-top: -0.6em; font-weight: 560; }
-.you i { left: 0; top: 0.6em; background: var(--marigold); border: 0; }
+.labels .you > span { color: var(--marigold); font-weight: 560; }
+.you i { background: var(--marigold); border: 0; }
 
 /* How the search grows: the one label on the map with a surface of its own. */
 .referral { z-index: 1; pointer-events: auto; }
 .referral button {
-  position: absolute; left: 7px; translate: 0 -50%; display: flex; white-space: nowrap; align-items: baseline;
+  display: flex; white-space: nowrap; align-items: baseline;
   padding: 3px 10px; border: 1px solid var(--paper); border-radius: var(--radius-cut);
   background: var(--ink-900); color: var(--paper);
   animation: named var(--time-base) linear both; -webkit-tap-highlight-color: transparent;
 }
-.referral[data-above] button { left: -7px; translate: -100% -50%; }
+/* Opened, it is nearly as wide as a phone: slide it back inside the edges. */
+.labels .referral > button {
+  translate: calc(-50% + max(0px, 50% + 8px - var(--x, 50vw)) - max(0px, 50% + 8px + var(--x, 50vw) - var(--w, 100vw))) -50%;
+}
 /* A finger needs more than the word. */
 .referral button::before { content: ""; position: absolute; inset: -10px; }
 @keyframes named { from { opacity: 0; } }
@@ -50,12 +50,6 @@
 .credit a:hover { text-decoration: underline; }
 @media (max-width: 759px) {
   .labels li { font-size: var(--text-micro); }
-  .shop span { top: 27px; }
-  .shop:is([data-state="connected"], [data-state="yes"]) span { font-size: var(--text-small); }
-  .shop[data-above]:not([data-state="unreached"], [data-state="dialing"]) span { bottom: 25px; }
-}
-
-@media (max-width: 759px) {
-  /* Opened, it is nearly as wide as the screen. */
-  .referral button[aria-expanded="true"], .referral[data-above] button[aria-expanded="true"] { left: 0; translate: -50% -50%; }
+  .referral button { padding-inline: 6px; }
+  .shop:is([data-state="connected"], [data-state="yes"]) > span { font-size: var(--text-small); }
 }

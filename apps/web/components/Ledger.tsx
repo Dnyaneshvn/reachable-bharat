@@ -1,7 +1,7 @@
 "use client";
 
 import { ranked, type LeadView, type RunState } from "@reachable/run";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Button } from "./Button.tsx";
@@ -32,7 +32,7 @@ export function Ledger({ state, t, children }: { state: RunState; t: Translate; 
       <ReadAloud url={summary.audio_url} t={t} />
       <table className={css.rows}>
         <thead>
-          <tr><th scope="col">{t("ledger.shop")}</th><th scope="col">{t("ledger.distance")}</th><th scope="col">{t("ledger.sure")}</th></tr>
+          <tr><th scope="col">{t("ledger.shop")}</th><th scope="col">{t("ledger.distance")}</th><th scope="col"><HowSure t={t} /></th></tr>
         </thead>
         <tbody>
           {called.map((lead, i) => <Row key={lead.lead_id} lead={lead} picked={picks.has(lead.lead_id)} i={i} t={t} />)}
@@ -62,8 +62,27 @@ function Row({ lead, picked, i, t }: { lead: LeadView; picked: boolean; i: numbe
         </div>
       </th>
       <td data-label={t("ledger.distance")}>{lead.road_km === undefined ? "" : `${lead.road_km} km`}</td>
-      <td data-label={t("ledger.sure")}>{p_yes === null ? <span className={css.unsure}>{t("ledger.notsure")}</span> : `${Math.round(sure(has_item, p_yes) * 100)}%`}</td>
+      <td className={css.sure}>
+        <span className={css.label}><HowSure t={t} /></span>
+        {p_yes === null ? <span className={css.unsure}>{t("ledger.notsure")}</span> : `${Math.round(sure(has_item, p_yes) * 100)}%`}</td>
     </tr>
+  );
+}
+
+/** The heading, and what it means: 95% next to a "no" is not a 95% chance that they have it. */
+function HowSure({ t }: { t: Translate }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className={css.hint}>
+      <button
+        type="button" aria-expanded={open} aria-describedby={id}
+        onClick={() => setOpen(!open)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+      >
+        {t("ledger.sure")}
+      </button>
+      <span role="tooltip" id={id}>{t("ledger.sureWhy")}</span>
+    </span>
   );
 }
 

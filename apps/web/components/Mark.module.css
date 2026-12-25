@@ -7,6 +7,8 @@
 /* In the mark's own units, so the dashes scale with it. */
 .unknown path { vector-effect: none; stroke-width: 0.042; stroke-linecap: butt; }
 .unknown .ghost { opacity: 0.34; stroke-width: 0.024; }
+.sketch path { stroke-width: 0.06; }
+.sketch .ghost { opacity: 0.4; stroke-width: 0.034; }
 .empty { color: var(--ink-400); }
 
 .live .drawn, .yes .drawn, .no .drawn {
