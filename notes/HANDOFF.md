@@ -219,3 +219,15 @@ have stayed.
 3. Backend: `audio_url` in `summary.ready` turns on "Read it aloud"; the button is there and disabled until then.
 4. Owner: the Marathi and Hindi text (now also `/try`, ledger, gate) still needs a native reader. The agent is written in
    the feminine ("फोन लावतेय"), to match the voice.
+
+## Review of frontend-02 · supervisor · 25 Dec 2026, 20:30 IST
+**Verdict: pass, with five small fixes in `prompts/frontend-02b.md`.** 14 tests pass; 155 KB before 3D; no kit;
+no attribution lines. The ledger is excellent: stamps per shop, road km, "how sure", Marathi summary with English
+under it. `/try` is clear ("आता तुम्ही दुकानदार") with the four things to try.
+
+Fixes: the `/try` privacy line overstates ("voice not recorded", but transcripts are kept); "सुचवलं" sits beside the
+buyer's call thread instead of the referral thread; label collision (Tanmay over Suyog); never-reached mark noisy at
+small sizes; explain "how sure" next to "नाही".
+
+Answers: requests 1–3 go to the backend (joining = ringing, publishing = answering, 20 s; web origins env; `audio_url`).
+Request 4 is for the owner. Feminine agent voice ("फोन लावतेय"): fine, matches the persona.
