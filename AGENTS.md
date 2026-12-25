@@ -21,6 +21,8 @@ entries in `notes/LOG.md`.
   - Never `git stash`, `git reset`, `git checkout -- .`, `git clean` or `git pull`: they would touch the
     other builder's unfinished work. Both builders commit to the same local repo, so there is nothing to pull.
   - Commit, then `git push`. If git reports `index.lock`, wait a few seconds and retry.
+  - **Commit messages: no AI attribution lines** (no `Co-Authored-By`, no "Generated with"). Plain,
+    short messages in the imperative.
 
 ## Hackathon rules that shape the work
 - **All code is new, written from 25 Dec 2026.** Do not copy files or code from `~/Desktop/aurorax`,
