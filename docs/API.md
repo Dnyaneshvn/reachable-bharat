@@ -1,10 +1,11 @@
 # Backend API (v1)
 
-What the web app calls. **Spec only: nothing here is implemented yet.** Owner: backend. Run events are
+What the web app calls. **Built so far: `POST /api/try` and `GET /api/runs/:id/events`.** The rest is spec. Owner: backend. Run events are
 defined in [CONTRACT.md](CONTRACT.md); this file covers how to start a run, receive its events and answer it.
 
 ## Basics
-- Base URL comes from `NEXT_PUBLIC_API_URL` (local: `http://localhost:8000`). CORS allows the web origin only.
+- Base URL comes from `NEXT_PUBLIC_API_URL` (local: `http://localhost:8000`). CORS allows the web origin only:
+  `http://localhost:3000`, or the comma-separated list in `REACHABLE_WEB_ORIGINS`.
 - Requests and responses are JSON in UTF-8, except uploads (`multipart/form-data`). Times are ISO 8601, UTC.
 - There are no accounts. Live run and proposal IDs are long, random and unique across runs, and **whoever
   holds one can read or answer it**. Don't log them or put them in analytics. (Fixtures use short IDs.)
@@ -115,14 +116,15 @@ The run moves on when `proposal.answered` arrives as an event; keep showing the 
 same answer again returns `200`. A different answer, or a run that has ended, returns `409 already_answered`.
 
 ## `POST /api/try`
-The visitor plays the shopkeeper. **Ask for the microphone first**, then call this: the agent starts ringing as
-soon as the visitor joins the room.
+The visitor plays the shopkeeper. **Joining the room makes it ring; publishing the microphone answers.** Ask for
+microphone permission before calling this, so the prompt doesn't use up the ringing time.
 
 ```json
 { "lang": "mr-IN", "item": "डबल बेडची मच्छरदाणी" }
 ```
-Both are optional. `lang` is only the agent's opening language; after that it follows the visitor. `item` is up
-to 100 characters; left out, the agent asks for the demo item.
+Both are optional. `lang` is only the agent's opening language; after that it follows the visitor. The opening line is
+written for Marathi, Hindi and English, and any other `lang` opens in Hindi. `item` is up to 100 characters; left
+out, the agent asks for the demo item.
 
 **`201 Created`**
 ```json
@@ -133,9 +135,26 @@ to 100 characters; left out, the agent asks for the demo item.
 }
 ```
 
-1. Connect to `live.url` with `live.token` and publish the microphone.
-2. Play the agent's audio track. The transcript, tone and verdict arrive as run events, like any other run.
-3. To hang up, leave the room. The agent emits `call.ended`, then the verdict, then `run.ended`.
+1. Connect to `live.url` with `live.token`. `call.status` becomes `ringing`.
+2. To answer, publish the microphone: `connected`, and the agent speaks within about a second. Nobody answering for
+   20 s, or leaving while it rings, is `no_answer`: `reached: false`, verdict `unknown`.
+3. Play the agent's audio track. The transcript and verdict arrive as run events, like any other run.
+4. The agent hangs up when it is done, after 8 s of silence twice over, or at `max_duration_s`. To hang up yourself,
+   leave the room. Either way come `call.ended`, about 2 s later the verdict and `run.ended`, and the room closes. If you
+   left, read the last events from `GET /api/runs/:id/events`.
+
+**If nothing arrives within 10 s of joining, no agent is running.** The request can't tell: LiveKit drops a call for
+which no agent is registered, and for up to a minute after an agent restarts. Offer a replay.
+
+What to expect in the events:
+- An agent turn first arrives as `final: false`, when its voice starts, and grows a sentence at a time. If the visitor
+  talks over it, a second `final: true` with the same `turn_id` cuts it to what was heard.
+- A visitor turn's partials may be Marathi in Latin letters ("So Ahena double bed") that the final then replaces with
+  Devanagari. Some finals stay in Latin letters; `lang` still says `mr-IN`.
+- Digits in a partial may show as `•` and come back in the final, because a price can look like the start of a number.
+- `run.ended` is `found`, `stopped` if a referral was left to call, or `exhausted`.
+
+Limited to 5 calls per address in 10 minutes (`429`), because every call spends credits.
 
 Visitor audio is not recorded. The transcript is deleted after 24 hours and never listed in `GET /api/runs`.
 

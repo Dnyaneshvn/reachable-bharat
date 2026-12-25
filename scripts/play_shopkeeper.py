@@ -41,7 +41,8 @@ SCENARIOS: dict[str, tuple[str, str, list[tuple[str | None, str]]]] = {
         (r"दुसर|दुकान|कुठे|कोणाकडे|माहीत|माहिती",
          "शिंदे ट्रेडर्सला विचारा, एस टी स्टँडजवळ. त्यांच्याकडे मिळेल."),
         (r"नंबर|फोन|क्रमांक", f"हो, घ्या. {NUMBER}."),
-        (r"(\d[\s,]*){7,}|बरोबर", "हो, बरोबर आहे."),
+        (r"पुन्हा|परत", f"{NUMBER}."),
+        (r"(\d[\s,]*){7,}|•|बरोबर", "हो, बरोबर आहे."),
         (None, "ठीक आहे."),
     ]),
     "hindi": ("hi-IN", "nilesh_mr_conversation", [
@@ -52,10 +53,10 @@ SCENARIOS: dict[str, tuple[str, str, list[tuple[str | None, str]]]] = {
         (None, "ठीक है, भेज दीजिए।"),
     ]),
     "barge-in": ("mr-IN", "nilesh_mr_conversation", [
-        (r"आहे का", "हो, आहे. साडेतेराशे रुपये."),
-        (None, "थांबा थांबा, एक मिनिट, गिऱ्हाईक आहे."),
-        (None, "हां, बोला आता."),
-        (None, "हो, बरोबर. ठीक आहे."),
+        (None, "थांबा, थांबा, कोण बोलतंय?"),  # over the question
+        (r"आहे का|AI", "अच्छा. हो, आहे डबल बेडची."),
+        (r"किंमत|किती", "साडेतेराशे रुपये."),
+        (r"1350|१३५०|तेराशे|बरोबर", "हो, बरोबर."),
     ]),
     "no-answer": ("mr-IN", "", []),
 }  # fmt: skip
@@ -182,9 +183,9 @@ class Shopkeeper:
         if self.agent_heard_at < seen + 0.3:
             return None
         quiet = time.monotonic() - self.agent_heard_at
-        interrupt = self.scenario == "barge-in" and len(self.script) == 3
+        interrupt = self.scenario == "barge-in" and len(self.script) == 4
         if interrupt:
-            if self._agent_talking_for(turns[-1]) < 1.0:
+            if self._agent_talking_for(turns[-1]) < 0.7:
                 return None
         elif quiet < 1.5 or not turns[-1]["final"]:
             return None
@@ -217,6 +218,13 @@ async def play(scenario: str, api: str) -> None:
     got = {event["seq"]: event for event in shopkeeper.events}
     missed = [e["seq"] for e in logged if got and e["seq"] > min(got) and got.get(e["seq"]) != e]
     print(f"{scenario}: {len(logged)} events logged, {len(got)} live, missed or changed: {missed or 'none'}")
+    for start, _, text in shopkeeper.lines:
+        sound = [t for t in shopkeeper.agent_sound if t > start]
+        if sound and sound[0] - start < 0.1:
+            # The agent was talking when this line began. When did it stop?
+            pairs = zip(sound, [*sound[1:], sound[-1] + 9], strict=True)
+            stop = next(this for this, after in pairs if after - this > 0.4)
+            print(f"{scenario}: agent went quiet {(stop - start) * 1000:.0f} ms into {text}")
     for text, delay in shopkeeper.replies():
         print(f"{scenario}: {'talked over' if delay is None else f'{delay * 1000:5.0f} ms'} after {text}")
     ms = [delay * 1000 for _, delay in shopkeeper.replies() if delay is not None]

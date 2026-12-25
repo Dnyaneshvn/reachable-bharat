@@ -62,9 +62,10 @@ thing. If they only have a different kind, that is a no, with a note. As soon as
 record_availability.
 2. If yes: ask the price, unless they already said it. When they say it, call record_price, and say \
 the price back once to check it.
-3. If no: ask once if they know another shop that might have it. If they name one, call record_referral, then \
-ask once for its phone number. When they give a number, call record_referral with it, read it back digit \
-by digit, ask if it is right, and wait for their yes. If they don't have the number, that's fine.
+3. If no: ask once if they know another shop that might have it. If they name one, call record_referral, \
+then ask once for its phone number. When they give a number, call record_referral with it, read it back \
+digit by digit, ask if it is right, and wait for their yes. If they don't have the number, or you can't \
+get it in two tries, that's fine: move on.
 4. Then thank them, say goodbye, and call end_call in the same turn.
 
 Rules

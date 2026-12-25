@@ -7,7 +7,8 @@ from contextlib import suppress
 
 import httpx
 from livekit import rtc
-from livekit.agents import AgentServer, JobContext, cli, room_io
+from livekit.agents import AgentServer, AgentSession, JobContext, cli, room_io
+from livekit.agents.voice.transcription import TranscriptSynchronizer
 
 from reachable import settings
 from reachable.brief import Brief
@@ -143,9 +144,11 @@ async def run_call(ctx: JobContext, record: CallRecord, brief: Brief) -> None:
             text_input=False,
         ),
     )
+    track_what_is_heard(session)
     ring_left = settings.RING_SECONDS - (time.monotonic() - ringing_since)
     if await first_of(line.answered, line.left, timeout=ring_left) is not line.answered:
         record.status("no_answer")
+        record.end()
         await session.aclose()
         return
     record.status("connected")
@@ -157,6 +160,15 @@ async def run_call(ctx: JobContext, record: CallRecord, brief: Brief) -> None:
     silence.cancel()
     record.end()
     await session.aclose()
+
+
+def track_what_is_heard(session: AgentSession) -> None:
+    """Paces the agent's words against its voice, so an interrupted reply is cut to what was played, in the
+    model's history and in our transcript. The framework does this only while it publishes transcripts, which
+    is off because those would carry unmasked numbers. Here the text goes nowhere."""
+    synchronizer = TranscriptSynchronizer(next_in_chain_audio=session.output.audio, next_in_chain_text=None)
+    session.output.audio = synchronizer.audio_output
+    session.output.transcription = synchronizer.text_output
 
 
 async def watch_silence(caller: ShopCaller) -> None:

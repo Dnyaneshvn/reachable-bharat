@@ -26,14 +26,19 @@ class RunLog:
         self.path = directory / f"{run_id}.jsonl"
         self.events: list[RunEvent] = []
         self._publish = publish
-        self._mask_turn = NumberMask()
+        self._mask_shop = NumberMask()
         directory.mkdir(parents=True, exist_ok=True)
 
     def emit(self, type_: str, **payload: Any) -> RunEvent:  # noqa: ANN401
         """Leave a field out, or pass None, when there is nothing to say. `p_yes=None` is kept."""
         payload = {k: v for k, v in payload.items() if v is not None or k == "p_yes"}
         if type_ == "call.turn":
-            payload["text"] = self._mask_turn(payload["text"], final=payload["final"])
+            if payload["speaker"] == "shop":
+                payload["text"] = self._mask_shop(payload["text"], final=payload["final"])
+            else:
+                # The agent's turns grow by whole sentences and hold whole numbers, so there is nothing to
+                # guess at. "10 digits" stays readable.
+                payload["text"] = NumberMask()(payload["text"])
         else:
             for field in _SPOKEN:
                 if isinstance(payload.get(field), str):

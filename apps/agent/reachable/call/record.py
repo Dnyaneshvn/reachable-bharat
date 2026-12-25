@@ -46,6 +46,7 @@ class CallRecord:
         self._turn_count = 0
         self._open_shop_turn: str | None = None
         self._unconfirmed: Referral | None = None
+        self._bad_numbers = 0
 
     # --- the line ---------------------------------------------------------------------------------------
 
@@ -143,7 +144,10 @@ class CallRecord:
         national = normalise_phone(phone or "")
         if national is None:
             count = len(digits_in(phone or ""))
-            return f"Not saved: that is {count} digits, and a number has 10. Ask for the whole number again."
+            self._bad_numbers += 1
+            if self._bad_numbers > 1:
+                return "Not saved, and that's fine: the name is enough. Don't ask again. Thank them."
+            return f"Not saved: that is {count} digits, not 10. Ask once more for the whole number."
         if not self._confirmed(national):
             return (
                 f"Not saved yet. Read it back exactly like this: {digit_by_digit(national)}. Ask if it is "

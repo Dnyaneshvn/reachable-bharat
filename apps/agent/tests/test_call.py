@@ -121,6 +121,14 @@ def test_a_number_needs_a_read_back_and_an_answer(record: CallRecord) -> None:
 def test_an_incomplete_number_is_asked_for_again(record: CallRecord) -> None:
     connect(record)
     assert "9 digits" in record.record_referral("Shinde Traders", phone=NATIONAL[:9])
+    assert "Don't ask again" in record.record_referral("Shinde Traders", phone=NATIONAL[:9])
+
+
+def test_the_agent_can_say_how_many_digits(record: CallRecord) -> None:
+    connect(record)
+    say(record, "shop", "घ्या 90000")
+    say(record, "agent", "नंबर 10 आकड्यांचा असतो.")
+    assert events(record, "call.turn")[-1]["text"] == "नंबर 10 आकड्यांचा असतो."
 
 
 def test_an_unconfirmed_number_is_dropped_but_the_shop_is_kept(record: CallRecord) -> None:

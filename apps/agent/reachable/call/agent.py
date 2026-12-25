@@ -17,6 +17,7 @@ from livekit.agents import (
     RunContext,
     StopResponse,
     UserInputTranscribedEvent,
+    UserStateChangedEvent,
     function_tool,
 )
 from livekit.plugins import sarvam
@@ -95,12 +96,15 @@ class ShopCaller(Agent):
         self._last_sound = time.monotonic()
         self._utterance: Utterance | None = None
         self._goodbye: asyncio.Task[None] | None = None
+        self._barge_in: asyncio.Task[None] | None = None
+        self._spoke_last = False  # nothing from the shopkeeper since our last words
 
     async def on_enter(self) -> None:
         """Runs while the phone is still ringing, so that both sockets are open when somebody picks up."""
         self.session.on("user_input_transcribed", self._on_heard)
         self.session.on("agent_state_changed", self._on_state)
         self.session.on("conversation_item_added", self._on_item)
+        self.session.on("user_state_changed", self._on_user_state)
         assert self.session.tts
         self.session.tts.prewarm()
 
@@ -124,8 +128,22 @@ class ShopCaller(Agent):
         text = event.transcript.strip()
         if not text:
             return
+        self._spoke_last = False
         lang = self.router.heard(text, event.language) if event.is_final else self.router.current
         self.record.shop_turn(text, lang, final=event.is_final)
+
+    def _on_user_state(self, event: UserStateChangedEvent) -> None:
+        if event.new_state == "speaking" and self.session.agent_state == "speaking":
+            self._barge_in = asyncio.create_task(self._stop_if_talked_over())
+
+    async def _stop_if_talked_over(self) -> None:
+        """The framework waits for the first words of a transcript, about 1.5 s after they start talking.
+        Saaras says when speech starts, so go by that. The wait lets a cough or a "हं" pass: Saaras needs
+        0.4 s of silence to call it over, so only sounds longer than about 0.2 s get through."""
+        await asyncio.sleep(0.6)
+        speech = self.session.current_speech
+        if self.session.user_state == "speaking" and speech and speech.allow_interruptions:
+            self.session.interrupt()
 
     # --- speaking ---------------------------------------------------------------------------------------
 
@@ -140,6 +158,7 @@ class ShopCaller(Agent):
             if utterance is None:
                 utterance = self._utterance = Utterance(self.record.new_turn(), lang)
             utterance.sentences.append(sentence)
+            self._spoke_last = True
             self._show(utterance)
             tts = self.session.tts
             assert isinstance(tts, sarvam.TTS)
@@ -227,7 +246,7 @@ class ShopCaller(Agent):
             reason: Why the call is over.
         """
         logger.info("end_call: %s", reason)
-        said_goodbye = self._utterance is not None
+        said_goodbye = self._spoke_last
         if self._goodbye is None:
             self._goodbye = asyncio.create_task(self._hang_up_after(ctx, said_goodbye))
         raise StopResponse()
