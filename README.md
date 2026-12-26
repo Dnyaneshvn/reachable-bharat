@@ -2,8 +2,10 @@
 
 **Making the offline market reachable, in the languages India actually speaks.**
 
-Reachable is a voice agent that phones local shops on your behalf. You say what you need, for example
-*"openable mosquito net, double bed, near Phaltan"*, by voice, text or a photo of the product. It calls
+**Live:** https://reachable-bharat.vercel.app · recorded searches run now; live calls go up later today.
+
+Reachable is a voice agent that phones local shops on your behalf. You type what you need, for example
+*"openable mosquito net, double bed, near Phaltan"*. It calls
 shops one by one in Marathi, Hindi or English (often all three in one sentence), finds out who has the item
 and at what price, and asks shops that don't have it who else might. When the local search runs dry, it
 stops and asks you before it widens the search to the next town.
@@ -26,9 +28,9 @@ online).
 | Bulbul v4 | The agent's voice, with a delivery style that changes each turn |
 | Sarvam 105B | Runs the call (`sarvam-105b-conversations`) and writes the search plan and summary (`sarvam-105b`) |
 | Sarvam Prism | Turns each call into a verdict: has it / doesn't / never reached, with a probability |
-| Mayura | Summary and shop quotes in the buyer's language |
-| Document AI | Reads a photo of a product label or old bill to get the exact item |
-| Dictate | The buyer describes what they need by voice |
+
+Planned, not in the code yet: Mayura (summary in the buyer's language), Document AI (read a product label or old
+bill), Dictate (describe the item by voice).
 
 ## Status
 

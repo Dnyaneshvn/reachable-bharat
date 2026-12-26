@@ -23,3 +23,5 @@ Report in `notes/HANDOFF.md` with the latency breakdown before and after.
 6. **Retention must match the docs.** Old `/try` transcripts are deleted only when another call starts, so they can
    outlive the 24 hours `docs/API.md` promises. Delete on a timer (and at API start-up), or change the promise to what
    the code does. The `/try` privacy line will then state the real retention.
+7. **Blank item on /try:** the agent then uses the Marathi default item even in an English or Hindi call. Use the
+   default item in the call's language (en/hi/mr names in one place).

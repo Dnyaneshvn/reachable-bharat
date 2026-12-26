@@ -15,3 +15,8 @@ Do this after backend-03 (the keyterm experiment). Read `docs/VIDEO.md`. Same ow
 4. Cost: note credits used (should be a few rupees).
 
 Report in `notes/HANDOFF.md`.
+
+## Deliver this exact file
+`demo/film/search-audio.wav`: 25 s, 48 kHz, timed to `demo/film/search.mp4` (get its shot times from the frontend's
+report). Ringback, pickup and stamp sounds already exist in `demo/edit/sfx/` (run `python3 demo/edit/sounds.py`);
+use them rather than making new ones.

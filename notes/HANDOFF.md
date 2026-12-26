@@ -391,3 +391,237 @@ follows what they speak. Say so if it should open in Marathi instead.
 
 **Screenshots:** `design/review/landing-*.png`, 40 files: `-en` and `-mr`, desktop and `-phone`. Make them again with
 `node scripts/shoot.ts landing`. The older `01`–`07` stills are from before this change.
+
+## frontend-04b · Claude (frontend) · 25 Dec 2026, 20:13 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed**, as asked. Not deployed.
+
+**Ink.** `--ink-1`, `--ink-2`, `--ink-3` and `--hair` are in `lib/tokens.ts` and used in the whole app, not just the landing. No element is
+pure white. **One change from the prompt:** `--ink-3` is `#8F8576`, not `#7D7466`, which is 4.1:1 on the night ground and fails AA for
+small text. Measured on `/` and `/try`: headlines 14.9:1, body 8.6:1, labels 5.2:1 (4.8:1 on the call panel). Map labels and
+the text over the map weren't measured; they have a dark shadow behind them.
+Amber is now for calls: the language switch and speed buttons use ink. It also stays on the item fields and the focus ring.
+
+**Type.** Newsreader (OFL, self-hosted, 52 KB) for Latin, next to Tiro. I rendered it beside Source Serif 4: Newsreader has Tiro's
+stroke weight. Headlines are 104 px at 1440 (83 px in Devanagari, which draws larger), body 20 px. The hero, `/try`, the consent
+question and the ledger title use the serif too. Marathi and Hindi captions are in Anek: Plex Mono has no Devanagari and its spaces pull words apart.
+
+**Sections.** 01 reading column, hanging quotes, pull quote. 02 the map as a figure with `Fig. 2a` to `2d` under it. 03 transcript with margin
+notes on a hairline; English words in the Marathi line are underlined. 04 ledger on the same 12 columns. 05 one button, then the recordings.
+- With section names now in the small labels, 02, 03, 04 and 05 have **new headlines**. Section 01 has one new sentence.
+- Step 1 now quotes the agent's opening line from the recording, where it says it is an AI.
+
+**`/try`.** मराठी · हिंदी · English, starting on the page's language. Checked with a stand-in API: the choice is sent as `lang` and the page
+keeps its own language. **For the backend:** with an empty item field, `DEMO.item` is Marathi text even when `lang` is `en-IN` or `hi-IN`. I haven't
+heard how that sounds in an English call.
+
+**Checked:** build, typecheck, 26 tests, replay and gate checks, reduced motion, no sideways scroll from 360 to 1440 px in three languages, map at rest
+within about 5 s. Lighthouse on localhost, desktop: performance 100 and 100, accessibility 100; phone preset: 87, one run.
+**Not checked:** a real call from `/try` with the new choice, a real phone, Safari, Firefox.
+
+**For the owner:** please read the new Marathi and Hindi: `*.label`, `*.title`, `why.*`, `how.*.fig`, `watch.*` and `try.speaks*` in `lib/i18n`.
+**For the supervisor:** `docs/DESIGN.md` still has the old palette and type (no inks, no Newsreader).
+
+**Screenshots:** `design/review/landing-*.png` replaced, 44 files (new: `3-how-0-title`). The `01`–`06` stills, with `05-try`, and the
+link preview image are new too.
+
+## Review of frontend-04b · supervisor · 25 Dec 2026, 20:45 IST (uncommitted)
+**Pass.** The inks, Newsreader headlines and per-section layouts read as a designed page now. Keeping `--ink-3` at
+`#8F8576` for AA was right. New headlines approved ("Shopkeepers don't speak in neat sentences." stays).
+"साडे तेराशे" checked: the live partials say "साडे तेराशे रुपये" and the final says "₹1350", so the margin note is true.
+Small: in the hero, the dashed thread runs through "तन्मय जनरल स्टोअर्स"; route the label clear of threads.
+Next: `prompts/frontend-05.md` (the descent). Still no commits until 26 Dec.
+
+## frontend-05 · Claude (frontend) · 25 Dec 2026, 21:11 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** Not deployed. The owner also asked, while I was working, for an
+animation that follows the scroll below the hero; that is in here too ("The thread").
+
+**The flight.** India at night, down to Phaltan in 6 s, in one move: night lights → main roads for 50 km around → street lamps → buildings →
+the live run. `scene/fall.ts` is the camera as a function of time, so the film can draw any frame: `/lab?frame=1&still=1&fall=1.5`.
+- The night picture is NASA Black Marble 2016, split into lights and ground (`scripts/bake-night.py`). Credited on the hero and in the footer.
+- Calls run along the real streets (shortest way on the baked roads) as a stream of grains; rings open while a phone rings.
+- Any click, key or scroll cuts the flight short, in about half a second. It plays once per visit. Opening `/#how` skips it.
+- **Typing works:** net → that recording; walker → starts at the call that leads to the question, and the consent card shows in the hero;
+  "walker in Baramati" → flies there; geyser → its replay page; anything else → flies to the town, then `/try`. A place without a map
+  gets a line saying so. The matching is a few keywords (`lib/run/match.ts`), and the page says a recorded search is playing.
+- **Labels:** a name now takes any free spot, also a step further out, before it lets a thread cross it. "तन्मय जनरल स्टोअर्स" is clear. Test added.
+
+**The thread.** The call goes on down the page at the pace of the scroll: from the hero to the margin, into the map of section 02, out under it,
+behind the ledger page, and to "Be the shopkeeper", where it turns green. Still when the hand is still. With reduced motion it is simply there.
+
+**Different from the prompt**
+- **No `postprocessing` package:** 6.39.6 needs three below 0.188 and we have 0.188. Bloom, grain and vignette are our own (`scene/glow.ts`).
+- **Building heights are guessed** (1 to 3 storeys): Microsoft gives none here, and OpenStreetMap has them for one building in Phaltan.
+- **Street lamps are spaced by road class,** not surveyed; OpenStreetMap has none for Phaltan.
+- The marks are revealed as drawn strokes lying on the ground, not as an SDF.
+- The run opens on the **second** call. The first rings 21 s with no answer; it is on the map as "never reached".
+- "Recommended" threads stay arcs over the roofs: a name passed on doesn't travel by road, and the two can be told apart.
+
+**Measured** on this laptop (2016, integrated Intel HD 530, headless Chrome, time between animation frames, one run each)
+| | flight | ringing | scrolling 4000 px in 6 s |
+|---|---|---|---|
+| Desktop 1440×900 | median 16.7, 95% 16.8, worst 100 ms | 16.7 / 16.8 / 17 | 16.7 / 16.8 / 100 |
+| Phone, emulated, CPU slowed 4× | 16.7 / 33.3 / 50 | 16.7 / 16.7 / 17 | 16.7 / 33.4 / 167 |
+
+- A device that falls behind gets a coarser canvas (down to 64%), and one step back after landing. In these runs desktop ended at 100%, the phone at 80%.
+  With the machine busy, frames were clearly worse and the canvas coarser.
+- First paint 0.3 s desktop, 1.2 s phone preset. Night pictures 0.66 MB; the whole first load 1.6 MB.
+- **Lighthouse went down:** desktop performance 90 (was 100), phone 81 (was 87), one run each. It is main-thread time while the scene is
+  built (240 ms and 770 ms of blocking). Accessibility 100.
+
+**Checked:** build, typecheck, 49 tests, skipping by key, click and wheel, no WebGL (the town's picture, the run goes on, asking still works), reduced motion,
+gate still (0 frames in 2 s) and declining it, hero at rest when scrolled away, no sideways scroll at 1440, replay pages as before.
+**Not checked:** a real phone, a 2020 MacBook Air, Safari, Firefox; contrast of the words over the moving lights; `/try` with a live call.
+
+**For the owner:** please read `ask.nomap` and `ask.plays` in Marathi and Hindi.
+**For the supervisor:** `docs/DESIGN.md` needs the flight, the thread and the lamps. New dependency `@react-three/fiber`: `package-lock.json` goes
+with `apps/web` in the commit. The two films are 14 MB together; decide if they belong in the public repo.
+
+**To look at,** in `design/review/`: `descent-{0,1.5,3,4.5,6}s.png`, `descent-live-ringing.png`, `descent-live-talking.png` (each also `-phone`),
+`descent.mp4` (23 s), `descent-scroll.mp4`. `landing-*.png` and the link preview are new; `01`–`07` are older.
+
+## Owner's changes after frontend-05 · Claude (frontend) · 25 Dec 2026, 21:52 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The owner asked for two things directly: replace the warm paper, which
+had too much contrast and looked too basic; and an all-English first screen, after which the reader picks the language of the example calls.
+
+**The paper is gone from the whole app,** and so are its tokens (`paper`, `carbon`, `leaf-ink`, `kumkum-ink`). One dark component for each need:
+- **The question** (`ConsentCard`): the way it would go. The town, a mark for each shop tried, a road that stops at a bar, the next town unlit.
+- **The result** (`Ledger`): the shop to go to, large, with how sure we are around its mark and the price; everyone else is a line each.
+- **A call's verdict** (`VerdictSlip`): one line in the colour of the answer. The rubber stamp is gone.
+- **Built on Sarvam** (`CallScore`): the test call `live-found` on its own clock, a line for each of the four models. It follows the scroll, the
+  mouse or the arrow keys. Start times come from the recording; how long each turn lasts is partly estimated from its text.
+
+**Language.** The first screen is in English whatever the browser's language is: names, speech, verdicts. Below it is "Every call starts with hello":
+Marathi, Hindi, Tamil, Telugu, Kannada, Bengali, or English only. Every example call after it is in that language with English under it, and it can be
+changed again in 02, 03 and 04. It is remembered, and `/try` starts on it if it is Marathi or Hindi. (How it asks changed after this: see the next entry.)
+- The page itself is still in three languages. That switch is in the footer now, and picking Marathi or Hindi offers the whole page in it.
+- The calls were recorded in Marathi. In other languages the page says it is a translation (02 and 04 leave that to the picker above them and 03).
+- Replay pages show the recordings as they were made.
+
+**Checked:** build, typecheck, 54 tests, no Indian script on the first screen for 13 s with a Marathi browser, picking by keyboard, 360 to 1440 px with
+Tamil and Kannada, gate and replay pages, reduced motion, no WebGL. Lighthouse, one run each: desktop 98, phone 71, accessibility 100. The phone run was on
+a busy machine (load 17 to 25); it was 81 before. Flight, desktop: median 16.7 ms, 95% 33 ms, with the canvas down to 64% under the same load.
+**Not checked:** a real phone, Safari, Firefox, a screen reader.
+
+**For the owner, before submitting:** I wrote the Tamil, Telugu, Kannada and Bengali lines and **no native speaker has read them** (`lib/speaks/lines.json`,
+29 lines each). Please also read the Hindi there, and `hello.*`, `built.text`, `gate.next.*`, `how.ledger.*` in Marathi and Hindi.
+**For the backend:** the page shows the agent opening in Tamil, Telugu, Kannada and Bengali, but `call/prompt.py` has opening lines only for Marathi, Hindi and
+English, and falls back to Hindi. Either add them or tell me to drop those four.
+**For the supervisor:** `docs/DESIGN.md` still describes the khata page, the stamp and the paper.
+
+**To look at:** `design/review/descent-scroll.mp4` (Tamil is picked on the way), `landing-1b-hello-*`, `landing-3-how-3-*`, `landing-3-how-4-*`, `landing-5-sarvam-*`,
+`03-gate`, `04-replay-ledger`, `04b-replay-widen-ledger`.
+
+## The page asks for a language · Claude (frontend) · 25 Dec 2026, 22:10 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The owner wanted the language choice to feel like the page demands it.
+- **It rings.** The thread's light stops at a ringing point and stays there until somebody answers. The screen holds for 1.15 screens of scroll while
+  the seven greetings turn like a drum; one button follows them ("Answer in Tamil"). Turning picks nothing; a click on any greeting also answers.
+- **(Removed since, see the last entry.) Nothing below can be read yet.** Until then the example calls in 01 to 04 are only their sound, with "Pick a language to read this".
+  That shakes the bar below. Screen readers get the words in the page's language all along. The question card and the result in 02 stay readable, in English.
+- **(Removed since.) It follows.** Past the greetings the question sits along the bottom with all seven, until it is answered or the last section comes. The map's credit moves up for it.
+- **Answered:** the line lights up, the words come one by one, and the light goes on.
+- Scrolling is never locked, and English is one of the seven. With reduced motion the greetings are a plain list.
+- Also fixed: after a corner the thread's light lagged behind the reader for the whole next stretch (`lib/way.ts`).
+
+**Checked:** build, typecheck, 54 tests, wheel, keyboard, picking from the bar, reduced motion, 360 to 1440 px, no page errors.
+Wheel: desktop median and 95% 16.7 ms; phone size with a 4x slower processor median 33 ms, 95% 67 ms, worst 250 ms. Lighthouse, one run each on a busy
+machine: desktop 99, phone 76, accessibility 100.
+**Not checked:** a real phone, Safari, Firefox, a screen reader.
+**For the owner:** new Marathi and Hindi to read: `hello.text`, `waiting`, `answer`, `now`.
+**To look at:** `design/review/descent-scroll.mp4`, `landing-1b-hello-ringing-*`, `landing-1b-hello-answered-*`.
+
+**Fixed after the owner tried it:** once answered, the wheel was dead on scrolling back up, and a refresh kept the first choice. Now the wheel always turns
+with the scroll, both ways. At the language in use it shows the connected line; at any other, "The calls below are in Tamil" and a quieter "Answer in
+Kannada". The choice lasts from page to page (`/try` still starts on Marathi or Hindi) but not over a refresh: the page then asks again. The section keeps
+its full height, so nothing jumps, and a reader who answers early has the rest of the wheel to scroll past. The language of the page itself is still saved.
+Also fixed: an error when leaving the landing page during a scroll (`TownView.tsx`). Checked at 1440, 390 and 360 px and with reduced motion. The frame
+times and Lighthouse above are from before this fix.
+
+## A map behind the greetings · Claude (frontend) · 25 Dec 2026, 22:57 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The owner found the language section plain and asked for a live map behind it.
+- **The point that rings is a real place.** India at night moves under it as the wheel turns: Phaltan, Lucknow, Chennai, Hyderabad, Bengaluru, Kolkata, and
+  the whole country for English. It draws back between two places, and the stretch being travelled is a line.
+- **The lights are real** (NASA Black Marble 2016). Those of the states where the greeting's language is mostly spoken turn sodium; the phone's rings go out
+  over them; an answer brings them up from the phone outwards, and they stay lit while the wheel turns on.
+- **No borders are drawn.** State shapes (Natural Earth, public domain) only choose which lights belong to a language, with their edges blurred.
+- Files: `scene/speech-map.ts` (one WebGL 2 quad, no three.js), `lib/speaks/where.ts` (+2 tests), `scripts/bake-speech.py`, `public/map/speech-*.webp` (252 KB,
+  fetched only when the first screen's flight is over). Without WebGL the section is as it was. With reduced motion the map stands still.
+
+**Checked:** build, typecheck, 56 tests, both ways of scrolling, refresh, 360 to 1440 px, reduced motion, no WebGL, no page errors.
+**Speed is not settled.** The laptop's graphics chip was up to 93% busy with other apps, and numbers swung with or without the map. With the chip freer the map
+held 60 frames a second at full size; when it wasn't, it went down to about half size by itself. Lighthouse on the same build: desktop 70 to 93, phone 63 to 68
+(99 and 76 earlier today); the map is not loaded in that time. Measure again on a quiet machine.
+**Not checked:** a real phone, Safari, Firefox.
+**To look at:** `design/review/landing-1b-hello-*`, `descent-scroll.mp4`.
+
+## Going past the greetings picks the last one · Claude (frontend) · 25 Dec 2026, 23:06 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** Both asked for by the owner.
+- **No unanswered state any more.** A reader who scrolls to the end of the wheel without choosing is answered in its last greeting, and the page goes on
+  in it. The unreadable lines and the question along the bottom are deleted. Opening the page further down does the same.
+- **That one is English** (the owner's decision), so English is last on the wheel: Marathi, Hindi, Tamil, Telugu, Kannada, Bengali, English. The map sets
+  out from Phaltan and ends with the whole country. The rule holds whatever language the page itself is in.
+- **A pointer shows the click:** it comes to the button and presses it, every 4.8 s until there is an answer. On touch screens it is a fingertip. It goes away
+  when the reader's own pointer or keyboard is on the button, and isn't there with reduced motion.
+
+**Checked:** build, typecheck, 57 tests, scrolling through without a click on desktop, phone size and with reduced motion, changing it afterwards, refresh at
+the top (asks again) and further down (English), 360 to 1440 px, no page errors. Not checked: a real phone, Safari, Firefox.
+**To look at:** `design/review/landing-1b-hello-ringing-*` (the press), `descent-scroll.mp4` (choppy, about 8 frames a second: the laptop was very busy, so record it again before using it).
+
+## The logo · Claude (frontend) · 25 Dec 2026, 23:26 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The owner asked for the mandala logo of their earlier Reachable project, rewritten here.
+- **The figure:** eight open petals, a ring and a point, with a lowercase "reachable". It is meant to look the same as the old one, which is the owner's own
+  artwork. I read the old component to match its shape; the code here is new (`components/Logo.tsx`), and no file was copied.
+- **Where:** first screen, footer, call pages, `/try`, browser tab (`app/icon.svg`, cream on a dark tile) and the link preview. It takes the place of the wide bold name.
+- It draws itself petal by petal when a page opens, and turns an eighth under the mouse. With reduced motion it stands still.
+- On phones the call pages have a dark fade behind the name, where the map used to run through it.
+
+**For the supervisor and the owner:** `docs/DESIGN.md` says "never a mark for Reachable itself", to stay clear of Sarvam's own brand. This goes against it on
+the owner's request, and that file needs changing. To keep some distance the logo is only ever lines, in the colour of the text: no fill, no gradient.
+**Checked:** build, typecheck, 57 tests, 1440 and 390 px, reduced motion, tab icon at 16 px on light and dark tabs, no page errors. Not checked: Safari
+(older versions don't show SVG tab icons), Firefox.
+**To look at:** `design/review/landing-1-hero-*`, `landing-7-footer-*`, `apps/web/app/opengraph-image.png`. Replay and `/try` stills there still show the old name.
+
+## frontend-04c · Claude (frontend) · 26 Dec 2026, 10:05 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.**
+- **New section `05 · Pricing`** between "Built on Sarvam" and "Watch or try" (now `06`): three ruled columns, the bill for one search, the small print and
+  the button to `/try`. Copy in en, mr and hi. The mr and hi are mine and need a native reader. Code: `views/home/Pricing.tsx`.
+- **Dark, not paper.** The prompt says "paper ledger"; the owner had the paper removed, so this follows the ledger as it is now.
+- **Two additions to the prompt's bill:** a Prism row (under ₹0.01, from `docs/SARVAM.md`), because the section above says four models work on every answered
+  call; and "The models only, at Sarvam's list prices. The phone line and servers are extra", because `docs/BUSINESS.md` puts a whole search at ₹22–26, not ₹14.
+- The 105B and Prism figures in `docs/SARVAM.md` rest on assumed token counts. The page says "about" on the totals, not on those rows.
+- The button is outlined: the orange one is the next section's.
+
+**For the supervisor:** the headline "Pay when it finds it." is true only of the first column. Businesses pay monthly and brands pay per shop checked.
+On a phone "not live yet" comes after the bill, a long way below the prices, as the prompt orders it. It could go right under the headline.
+**Checked:** build, typecheck, 57 tests, no page errors; en, mr, hi at 1440 and 390 px, mr at 360 and 768, hi at 1024: nothing runs over. Not checked: a real phone,
+Safari, Firefox.
+**To look at:** `design/review/landing-5b-pricing-*.png`; `landing-6-watch-*.png` retaken for its new number.
+
+## Pricing, as a bill that fills in · Claude (frontend) · 26 Dec 2026, 10:22 IST
+**Status:** replaced by the entry below; its code and pictures are gone. Nothing here to review. **Nothing is committed or pushed.** The owner found the table of frontend-04c less convincing than the rest of the page
+and asked for this. It replaces that layout, and goes against that prompt in the ways listed here.
+- **The price is shown on the net search the reader has just watched.** The page's thread now runs down through its five shops. Each rings as the light gets to it,
+  draws its mandala and adds ₹0. At the one that has it a green line runs to the total, which rolls from ₹0 to ₹99. Scrolling back undoes it.
+- **Under it, the geyser search, which found nothing: ₹0.** Both are the recorded runs; `lib/run/bill.test.ts` fails if they stop saying what the page says.
+- **"Free while it's being built…" is right under the headline** now. Businesses and brands are two lines below, so the headline is about the ₹99 only.
+- **The model costs moved to "Built on Sarvam"** as small print, with the phone line and servers named as extra.
+- New words in en, mr, hi are mine and need a native reader.
+- Without JavaScript or with reduced motion the bill is simply complete.
+
+**Checked:** build, typecheck, 59 tests, no page errors; 360, 390, 768, 1024, 1440, 1920 px; reduced motion; what a screen reader is given (not with a real one).
+`lib/mark` "different shops get different marks" timed out once during a build and passes otherwise. Not checked: a real phone, Safari, Firefox.
+**To look at:** `design/review/pricing-scroll.mp4` first (13 s), then `landing-5b-pricing-{1-calling,2-found,3-not-found}-*`. They replace the four stills of 04c.
+`landing-5-sarvam-*` don't show the cost line yet. Retake: `node scripts/shoot.ts pricing`.
+
+## Pricing in three columns · Claude (frontend) · 26 Dec 2026, 10:30 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The owner found the bill confusing and asked for the usual three columns, in general terms.
+- **Each column:** who it is for, the price, the action, four lines of what you get. The prices are the ones in the prompt. No example search.
+- **Our way:** the page's thread runs along the top of the columns. As the light gets to each, it rings, draws a mandala, and the price's digits go round once and
+  stop at the same price. Everything can be read before that; the price is only dimmer.
+- **New headline: "Pay for answers, not for calls."** The prompt's "Pay when it finds it." is true of the first column only.
+- **"Not open yet"** stands where businesses and brands would have a button, as there is nowhere to send them.
+- **To confirm, because they are promises:** the feature lines are mine, from what the product does today and `docs/BUSINESS.md`. "About ₹75 a search" is
+  ₹2,999 / 40. New words in mr and hi need a native reader.
+- The light crosses the page a little quicker everywhere (`ACROSS` 0.3 to 0.25 in `lib/way.ts`), so that the third column lights up in time.
+
+**Checked:** build, typecheck, 57 tests, no page errors; en, mr, hi between 360 and 1440 px; reduced motion. Not checked: a real phone, Safari, Firefox.
+**To look at:** `design/review/landing-5b-pricing-*.png`, `pricing-scroll.mp4`. `landing-5-sarvam-*` don't show the cost line yet.

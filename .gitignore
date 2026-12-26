@@ -29,3 +29,5 @@ demo/raw/
 demo/film/*.mp4
 demo/film/*.wav
 demo/film/frames/
+demo/out/
+demo/edit/sfx/
