@@ -1,0 +1,5 @@
+footage/
+out/
+node_modules/
+.cache/
+sound/

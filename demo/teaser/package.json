@@ -1,0 +1,21 @@
+{
+  "name": "reachable-teaser",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@remotion/bundler": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "sharp": "0.35.6",
+    "typescript": "7.1.2"
+  },
+  "scripts": {
+    "check": "tsc",
+    "proof": "node prepare.mjs && node bearing.mjs && node render.mjs --proof && node render.mjs --proof --square && node render.mjs --proof --tall",
+    "draft": "tsc && node prepare.mjs && node bearing.mjs && node render.mjs && node mix-english.mjs && node finish.mjs"
+  }
+}

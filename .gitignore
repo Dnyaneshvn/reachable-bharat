@@ -31,3 +31,6 @@ demo/film/*.wav
 demo/film/frames/
 demo/out/
 demo/edit/sfx/
+
+# review videos stay local
+design/review/*.mp4

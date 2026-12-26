@@ -40,12 +40,16 @@ Day 2 (26 Dec 2026).
 - **A real call, end to end:** the voice agent (LiveKit Agents + Sarvam) phones you in the browser on `/try`, says
   it's an AI first, asks for the item, reads the price back, records a referral with the number masked, and Sarvam
   Prism gives the verdict with a probability. Tested on LiveKit Cloud with the real models.
-- **The web app:** landing page, recorded searches replayed on the real map of Phaltan, and the ledger, in English,
-  Marathi and Hindi. Live at https://reachable-bharat.vercel.app (live calls go up once the agent is deployed).
+- **A search across shops,** against a demo town of 13 simulated shopkeepers (real Saaras, 105B, Bulbul and
+  Prism on both ends): it plans, calls one shop at a time, follows referrals, asks before going farther, and
+  stops when one has it. Live run today: 4 shops, found in 2 min 22 s, about ₹3.50.
+- **The web app,** live at https://reachable-bharat.vercel.app: the landing descends from India at night into
+  Phaltan; the workspace at `/app` (ask → plan → calls → asks before going farther → result → your searches)
+  plays three real demo-town searches. English, Marathi, Hindi.
 - **Tests:** the event contract (TypeScript and Python), the agent, and the web app, all offline.
 
-**Next:** the agent deployed so `/try` calls from the live site; a search across several shops with referrals and
-the ask-before-going-farther step; a demo with simulated shops. Plan: [docs/PLAN.md](docs/PLAN.md).
+**Next:** the agent deployed (setup ready in [docs/DEPLOY.md](docs/DEPLOY.md)) so `/try` and `/app` run live
+from the site. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What was built when
 
