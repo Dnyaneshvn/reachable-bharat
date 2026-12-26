@@ -1,106 +1,196 @@
-# Reachable
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/wordmark-dark.svg">
+  <img alt="reachable" src="docs/readme/wordmark-light.svg" width="100%">
+</picture>
+</p>
 
-**Making the offline market reachable, in the languages India actually speaks.**
+**Reachable phones local shops for you, in their language.**
 
 [![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app)
 [![Demo](https://img.shields.io/badge/Demo-a%20real%20search%2C%20with%20voices-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
-[![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)
+[![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)<br>
 [![Sarvam](https://img.shields.io/badge/Sarvam-9%20products-111827?style=flat-square)](#built-on-sarvam)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE.md)
 
-**Demo:** [a real search from Narhe, Pune](https://reachable-bharat.vercel.app/replay/pune-budget), played back
-with its voices: two questions, a referral, one shop over budget, the agent asks before going to Katraj, found
-at ₹2,650. Recorded searches run now; live searches start once the agent is deployed.
+[![A buyer asks for a drill in Narhe. After a referral and an over-budget price, the buyer agrees to try Katraj. Dongarmatha Hardware confirms ₹2,650.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/replay/pune-budget)
 
-Reachable phones local shops for you.
+[Live app](https://reachable-bharat.vercel.app) · [Hear the full search](https://reachable-bharat.vercel.app/replay/pune-budget) · [Watch the teaser](https://x.com/dnyaneshstwt/status/2136751683137065333)
 
-Tell it what you need. It calls shops one by one in the shopkeeper's language, asks who has it and for how
-much, follows their referrals, keeps to your budget, and asks you before searching farther.
+## What it does
 
-Most small shops in India have no website and no stock online. A phone call is the only way to know.
-Reachable makes those calls, in 8 Indian languages tested in real calls: Marathi, Hindi, English, Tamil,
-Telugu, Kannada, Bengali and Gujarati.
+Tell Reachable what you need and where. It asks only for missing details.<br>
+It calls one shop at a time. When a shop says no, it asks who else might have it.<br>
+You hear the calls, see the prices and decide whether to look farther.
 
-## Why now, and who pays
+**Try it** in the [web app](https://reachable-bharat.vercel.app/app) or open [`/replay/pune-budget`](https://reachable-bharat.vercel.app/replay/pune-budget) for the Marathi calls with English captions.
+The public site plays saved searches. You can [run the agent locally](#run-it-locally) against simulated shops.
 
-Shopkeepers in India switch languages mid-sentence. A voice agent can now hold that kind of multilingual
-call, and at a low cost: the live search from Narhe took 3 calls and ₹5.56 of Sarvam usage, both sides of the
-call included.
+## A drill in Narhe, Pune
 
-Who pays (planned; nothing is billed yet, see [docs/BUSINESS.md](docs/BUSINESS.md)):
-- **People buying for themselves:** ₹99 per item found. The first search is free.
-- **Businesses that source every day,** such as clinics, contractors and repair shops: ₹2,999 a month for 40
-  searches.
-- **Brands and distributors:** ₹12 per shop checked for stock.
+The buyer wants a **750 W drill for up to ₹3,000**. Bhakkam Hardware has none, but names a shop
+that wasn’t on the list. The referral leads to a drill, but the price is too high.
 
-The open question is the find rate: how often real shops have what was asked for. That is what we measure
-next.
+> Ranvata Hardware has it, but for ₹4,200, which is over your limit. Katraj is about 5.4 km away by road, 2 more calls. Should I call them?
+
+The buyer says yes. The next shop, **Dongarmatha Hardware**, confirms **₹2,650** and says it has 3 in stock.
+[Follow the calls in the event log](fixtures/runs/pune-budget.jsonl).
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/flow-dark.svg">
+  <img alt="Ask by text, Dictate or Document AI. 105B asks questions. Prism and 105B plan. Saaras, 105B and Bulbul run the call. Mayura translates and Prism checks. Prism and Mayura help report the result." src="docs/readme/flow-light.svg" width="100%">
+</picture>
+</p>
+
+\* The recorded search used typed input and 105B. We tested the Token Factory backup separately.
 
 ## Built on Sarvam
 
-| Sarvam product | What it does in Reachable |
-|---|---|
-| Saaras v4 | Hears the shopkeeper: realtime, code-mixed, language detected per call |
-| Bulbul v4 | The agent's voice, with a delivery style that changes each turn |
-| Sarvam 105B | Runs the call (`sarvam-105b-conversations`) and writes the search plan and summary (`sarvam-105b`) |
-| Sarvam Prism | Turns each call into a verdict: has it / doesn't / never reached, with a probability; also checks every English line for missing facts |
-| Mayura | English under every call line; summaries in Tamil, Telugu, Kannada, Bengali and Gujarati |
-| Dictate | Speak the request instead of typing it (up to 15 s; the audio isn't stored) |
-| Document AI | A photo of a product label becomes the search (Sarvam keeps the photo for 8 days) |
+| Product | Job | Status |
+| --- | --- | --- |
+| Saaras v4 | Streams what the shopkeeper says, even when languages mix. | In every search |
+| Bulbul v4 Flash | Speaks for the agent and gives each demo shop a voice. | In every search |
+| Sarvam 105B | Asks questions, plans the search, runs the conversation and writes the summary. | In every search |
+| Sarvam Prism | Ranks shops, checks translations and weighs the evidence for each verdict. | In every search |
+| Mayura | Detects the source language, translates turns into English and localises summaries. | In every search |
+| Dictate | Turns a spoken request into text the buyer can edit. | Built, being wired in |
+| Document AI | Reads a label or shopping list from a photo. | Built, being wired in |
+| Token Factory | Provides a backup for 105B and a model for simulated shopkeepers. | Built, being wired in |
+| Content Studio | Dubs the demo film. A shop owner’s voice needs a sample and consent. | Built, being wired in |
 
-Dictate and Document AI run live once the agent is deployed; the saved searches in `/app` already show Mayura's
-English lines.
+Dictate and Document AI have been tested locally. They’re waiting for the public API.
+[See what’s next](#next).
 
-Built and tested, being wired into calls: Token Factory (a backup model when 105B fails mid-call, and the
-simulated shopkeepers), Content Studio (dubbing the demo film; a shop answering in its owner's own voice).
-Planned: Voice Agents (a real phone call), Cowork (repeat searches on a schedule).
+## Voice and languages
 
-## Status
+> हो, आमच्याकडे 750W-ची 13mm drill machine आहे. किंमत ₹2650 आहे. 3 pieces आहेत.<br>
+> Yes, we have a 750W 13mm drill machine. The price is ₹2650. There are 3 pieces.
 
-Day 2 (26 Dec 2026).
+[Hear the call with Dongarmatha Hardware](https://reachable-bharat.vercel.app/voices/pune-budget/call-3.m4a) (Marathi, 29 s). The shopkeeper switches between Marathi and English mid-sentence. Reachable chooses the voice language for each sentence. A price alone never
+makes it switch.
 
-**Works now**
-- **A real call, end to end:** the voice agent (LiveKit Agents + Sarvam) phones you in the browser on `/try`, says
-  it's an AI first, asks for the item, reads the price back, records a referral with the number masked, and Sarvam
-  Prism gives the verdict with a probability. Tested on LiveKit Cloud with the real models.
-- **A search across shops,** against demo towns of simulated shopkeepers (real Saaras, 105B, Bulbul and
-  Prism on both ends): it asks only what's missing (size, budget), plans, calls one shop at a time, follows
-  referrals, keeps to the budget, and asks before going farther. Live run today from Narhe, Pune: a 750 W drill
-  under ₹3,000; a referral, one shop over budget, the agent asked before going to Katraj, found at ₹2,650. 3 calls,
-  2 min 4 s, ₹5.56.
-- **8 languages tested in real calls:** Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali, Gujarati.
-- **The web app,** live at https://reachable-bharat.vercel.app: the landing descends from India at night into
-  the town; the workspace at `/app` (ask by typing, voice or photo → questions → plan → calls → asks before going
-  farther → result) plays the saved searches with their real voices, and English under every line. English,
-  Marathi, Hindi.
-- **Tests:** the event contract (TypeScript and Python), the agent, and the web app, all offline.
+Every shop has a different voice from [Sarvam’s Bulbul v4 Flash](docs/SARVAM.md) (`bulbul:v4-flash`). In Kannada, Bulbul sometimes
+read ₹1,350 as ₹1,300. Reachable now writes prices out in words in every language and asks the shop
+to confirm what it heard.
 
-**Next:** the agent deployed (setup ready in [docs/DEPLOY.md](docs/DEPLOY.md)) so `/try` and `/app` run live
-from the site. Plan: [docs/PLAN.md](docs/PLAN.md).
+[Calls in 8 languages](docs/LANGUAGES.md) used LiveKit and real Sarvam models with scripted Bulbul voices.
+They covered **Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali and Gujarati**.
+We haven’t tested noisy shops or phone lines. Native speakers still need to check the wording.
+
+## Architecture
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.svg">
+  <img alt="The browser loads Next.js and saved replays on Vercel. Awaiting deployment are FastAPI on Vercel, Supabase for runs and events, and the LiveKit agent on Fly.io in Mumbai. The agent calls Sarvam APIs." src="docs/readme/architecture-light.svg" width="100%">
+</picture>
+</p>
+
+Vercel serves the site and replays. The public `/api/health` route still returns an HTML error page. [The deployment guide](docs/DEPLOY.md) covers the remaining services.
+
+Each step produces a [run event](docs/CONTRACT.md). A referral adds a lead. A proposal pauses
+the search until the buyer answers. The same code rebuilds the screen from a saved file or a live
+LiveKit room. The browser never holds a Sarvam key.
+
+## One call, step by step
+
+1. **Hear.** Saaras streams the shopkeeper’s speech. If a sentence trails off at “but”, the agent holds its reply.
+2. **Decide.** `sarvam-105b-conversations` asks a follow-up or records stock, a price or a referral.
+3. **Speak.** Bulbul sends the reply back into the call. Mayura translates in the background.
+4. **Check.** After hang-up, Prism checks the transcript separately for a yes and a no. If neither is clear, stock stays `unknown`.
+
+In [backup tests](apps/agent/reachable/tokenfactory.py), Token Factory took over when 105B failed before
+its first word or stayed silent for **2 s**. Once a reply starts, the agent sticks with it.
+These tests used model streams outside a live call.
+
+**Reply time** was [1.52 s](docs/SARVAM.md#a-shopkeeper-who-stops-to-think-2026-12-26) from the last word
+to the first sound, the median of 8 finished lines in the Marathi pause test.
+
+**Cost per demo call** averaged [₹1.29](docs/SARVAM.md#in-a-search-of-the-demo-town-measured-2026-12-26)
+across 17 calls. Mean duration was 32 s. That includes ₹0.68 for the agent and ₹0.61 for the shop at list prices,
+before English captions. There was no phone charge.
+
+## Measured
+
+These tests ran on 26 Dec 2026. The samples are small. [See the test notes](docs/SARVAM.md).
+
+| Check | Result | How we checked |
+| --- | --- | --- |
+| Interrupting a pause | 9/11 → **2/10** | A scripted Marathi shopkeeper paused mid-sentence. We counted early replies in 4 calls before and 4 after. |
+| Price readback | **24/24** | Bulbul spoke 3 prices in 8 languages. Saaras transcribed them. |
+| Language detection | **32/32** | Local rules identified 29 shop replies. Sarvam’s `/text-lid` handled the rest in a [separate test](notes/HANDOFF.md#2-language-detection). |
+| Backup | **34/34** | We forced 17 errors and 17 stalls. The [backup](notes/HANDOFF.md#1-token-factory) made the right tool calls. |
+| Missing facts caught in English | 17/32 → **28/32** | Prism checked 179 lines. We tuned it on the same set. It also rejected 9 of 147 good lines. |
+| [Pune search](fixtures/runs/README.md#in-pune-from-narhe) | **₹5.56** | 3 calls in 124 s. [Sarvam usage at list prices](docs/SARVAM.md#a-wrong-no-and-a-budget-the-shops-were-told-2026-12-26) came to ₹3.56 for the agent and ₹2.00 for the shops. |
+
+The [business model](docs/BUSINESS.md) is a draft. Nobody is billed. How often real shops have the
+item within budget is still an open question.
+
+## Honest by design
+
+- **The shops are simulated.** Each has its own stock list. The [Pune recording](fixtures/runs/README.md) keeps the original calls and timing. The English and summary were regenerated from the same events.
+- **The first sentence identifies the agent as AI** calling for a customer. Real shops require consent before any call.
+- **No answer, busy or wrong number** leaves stock unknown. A quote over budget stays visible. Only the buyer can widen the search.
+- **Reachable never saves visitor audio.** [Live runs](docs/API.md#what-is-kept) expire after 24 hours. That covers the request, transcript with phone numbers masked, verdicts, cost and simulated call audio. The [browser](apps/web/lib/app/searches.ts) keeps recent searches until cleared or replaced.
+- **Send only the label.** Reachable strips location and camera data and discards the photo after reading it. Sarvam keeps it for 8 days.
+
+## Next
+
+| Product | Job | Status |
+| --- | --- | --- |
+| [Voice Agents](docs/SARVAM.md#a-real-phone-voice-agents-checked-2026-12-26-nothing-built-no-call-made) | Call consenting shops by phone. We checked the account, outbound API and webhook options. | Next · waiting for KYC and a number |
+| [Cowork](docs/COWORK.md) | Repeat a search on a schedule. We checked schedules and API access. A buyer still needs to approve any change of scope. | Next · waiting for the public API |
+
+## Run it locally
+
+**Replay without keys.** Use Node.js 24. Start the web app from the repo root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the Pune replay](http://localhost:3000/replay/pune-budget).
+
+**Run a live search in the demo town.** You’ll also need Python 3.12, `uv`, a Sarvam key and a LiveKit
+Cloud project. Live calls use credits. Stop the web server above and prepare the backend.
+
+```sh
+cp -n .env.example .env
+uv sync --project apps/agent
+```
+
+Set `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in the root
+`.env` file (see [the example](.env.example)). Leave Supabase blank for local files. Keep keys out of Git and the browser.
+
+Run each line in a separate terminal from the repo root.
+
+```sh
+uv run --project apps/agent reachable-api
+uv run --project apps/agent reachable-agent dev
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+Open [the workspace](http://localhost:3000/app) or [play the shopkeeper](http://localhost:3000/try).
+
+## Layout
+
+| Path | What’s there |
+| --- | --- |
+| [apps/web](apps/web) | Next.js app, live map and replays |
+| [apps/agent](apps/agent) | FastAPI, LiveKit worker, search loop and demo shops |
+| [packages/run](packages/run) | Shared events and the reducer that builds the screen |
+| [fixtures/runs](fixtures/runs) | Recorded searches and test cases |
+| [scripts](scripts) | Measurements, checks and recording tools |
+| [docs](docs) · [notes](notes) | Product decisions, API notes and test results |
+| [demo](demo) · [design](design) | Films, storyboards and design reviews |
 
 ## What was built when
 
 This repo was started on 25 Dec 2026. All code here was written during the hackathon. The idea and the
 lessons come from an earlier personal prototype of mine; that prototype's code is not in this repo.
 [notes/LESSONS.md](notes/LESSONS.md) lists what was learned from it.
-
-## Layout
-
-```
-apps/agent      Python voice agent (LiveKit Agents + Sarvam)
-apps/web        Next.js app: start a search, watch calls live, replay past runs
-packages/run    Shared run-event contract (TypeScript), the single source of truth for the UI
-docs/           Product, architecture, Sarvam API notes, hackathon rules, plan
-notes/          Decision log, lessons, daily notes
-fixtures/runs   Recorded runs (.jsonl) for replay and tests
-scripts/        Dev and check scripts
-demo/           Demo video script, screenshots, before/after audio
-```
-
-## Setup
-
-Coming on Day 2. You will need Python 3.12, Node 24, a Sarvam API key and a LiveKit Cloud project.
-Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 
 ## Hackathon
 
