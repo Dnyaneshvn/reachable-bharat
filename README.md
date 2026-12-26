@@ -23,10 +23,18 @@ Telugu, Kannada, Bengali and Gujarati.
 
 ## Why now, and who pays
 
-Voice AI in Indian languages only recently got good enough to hold a mixed Marathi–Hindi–English phone
-call. That makes the offline market searchable for the first time. Buyers pay per search they would
-otherwise spend an afternoon on; later, shops can pay to be found (they get leads they would never see
-online).
+Shopkeepers in India switch languages mid-sentence. A voice agent can now hold that kind of multilingual
+call, and at a low cost: the live search from Narhe took 3 calls and ₹5.56 of Sarvam usage, both sides of the
+call included.
+
+Who pays (planned; nothing is billed yet, see [docs/BUSINESS.md](docs/BUSINESS.md)):
+- **People buying for themselves:** ₹99 per item found. The first search is free.
+- **Businesses that source every day,** such as clinics, contractors and repair shops: ₹2,999 a month for 40
+  searches.
+- **Brands and distributors:** ₹12 per shop checked for stock.
+
+The open question is the find rate: how often real shops have what was asked for. That is what we measure
+next.
 
 ## Built on Sarvam
 
