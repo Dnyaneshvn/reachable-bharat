@@ -6,20 +6,20 @@
 [![Demo](https://img.shields.io/badge/Demo-a%20real%20search%2C%20with%20voices-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
 [![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)
 [![Sarvam](https://img.shields.io/badge/Sarvam-9%20products-111827?style=flat-square)](#built-on-sarvam)
-[![License](https://img.shields.io/badge/License-MIT-2f74c0?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE)
 
 **Demo:** [a real search from Narhe, Pune](https://reachable-bharat.vercel.app/replay/pune-budget), played back
 with its voices: two questions, a referral, one shop over budget, the agent asks before going to Katraj, found
 at ₹2,650. Recorded searches run now; live searches start once the agent is deployed.
 
-Reachable is a voice agent that phones local shops on your behalf. You type what you need, for example
-*"openable mosquito net, double bed, near Phaltan"*. It calls
-shops one by one in Marathi, Hindi or English (often all three in one sentence), finds out who has the item
-and at what price, and asks shops that don't have it who else might. When the local search runs dry, it
-stops and asks you before it widens the search to the next town.
+Reachable phones local shops for you.
 
-Most small shops in tier-2 and tier-3 India have no website, no listing and no stock online. A phone call
-is the only way to find out what they have. Reachable makes that call for you.
+Tell it what you need. It calls shops one by one in the shopkeeper's language, asks who has it and for how
+much, follows their referrals, keeps to your budget, and asks you before searching farther.
+
+Most small shops in India have no website and no stock online. A phone call is the only way to know.
+Reachable makes those calls, in 8 Indian languages tested in real calls: Marathi, Hindi, English, Tamil,
+Telugu, Kannada, Bengali and Gujarati.
 
 ## Why now, and who pays
 
@@ -99,7 +99,7 @@ Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
 track **Stop Procrastinating**.
 
-## Rights
+## License
 
-© 2026 Dnyanesh Nimbalkar. All rights reserved. The code is public so it can be read and judged; it is
-not licensed for reuse.
+© 2026 Dnyanesh Nimbalkar. [PolyForm Noncommercial 1.0.0](LICENSE): free to read, run and change for non-commercial use.
+For commercial use, contact the author: dnyaneshvn01@gmail.com
