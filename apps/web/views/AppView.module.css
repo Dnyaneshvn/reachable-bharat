@@ -20,9 +20,8 @@
 .app[data-stage="result"] .bar { padding-left: var(--right); background: var(--ink-800); }
 /* Nothing to cover what scrolls under it here, so it scrolls too. */
 .app[data-sky] .bar { position: relative; background: none; }
-.bar > button { min-height: 44px; color: var(--ink-2); }
-.bar .sound { margin-left: auto; color: var(--ink-1); }
-.bar > button:hover { color: var(--ink-1); text-decoration: underline; text-underline-offset: 4px; }
+.bar > button:not([data-sound]) { min-height: 44px; color: var(--ink-2); }
+.bar > button:not([data-sound]):hover { color: var(--ink-1); text-decoration: underline; text-underline-offset: 4px; }
 
 .player { position: sticky; bottom: 0; z-index: 2; flex: none; display: flex; align-items: center; gap: var(--space-3); margin-top: auto; padding: 0 var(--right) 0 var(--text); background: var(--ink-900); border-top: 1px solid var(--hair); font-size: var(--text-small); }
 .player p { margin-right: auto; color: var(--ink-3); }

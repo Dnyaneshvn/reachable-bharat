@@ -1,7 +1,7 @@
 "use client";
 
 import { activeCall, type RunState } from "@reachable/run";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RunClock } from "./clock.ts";
 import type { Levels } from "./levels.ts";
 import { Deck, loadTake, type Take } from "./sound.ts";
@@ -19,19 +19,23 @@ export interface Voice {
   /** What the file measures. Flat until it is here. Undefined with the sound off. */
   levels: Levels | undefined;
   failed: boolean;
+  /** Fetch it again. */
+  retry(): void;
 }
 
 const FLAT: Levels = { at: () => 0 };
 
-/** Plays the call that is on, in step with the run's clock. */
-export function useVoice({ voices, on, state, clock, playing }: { voices: Voices | null; on: boolean; state: RunState; clock: RunClock; playing: boolean }): Voice {
+/** Plays the call that is on, in step with the run's clock. `soon`: it may be asked for any moment, so have it here. */
+export function useVoice({ voices, on, soon, state, clock, playing }: { voices: Voices | null; on: boolean; soon: boolean; state: RunState; clock: RunClock; playing: boolean }): Voice {
   const latest = activeCall(state) ?? state.calls.at(-1);
-  const call = (on && latest && voices?.calls.get(latest.call_id)) || null;
+  const call = ((on || soon) && latest && voices?.calls.get(latest.call_id)) || null;
   // Known from the first ring, so the file is usually here before anybody speaks.
   const urls = call && call.urls.length > 0 ? call.urls : null;
   const [got, setGot] = useState<{ urls: string[]; take: Take | null } | null>(null);
   const here = got && got.urls === urls ? got : null;
   const take = here?.take ?? null;
+  const [tries, setTries] = useState(0);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
 
   useEffect(() => {
     if (!urls) return;
@@ -44,10 +48,11 @@ export function useVoice({ voices, on, state, clock, playing }: { voices: Voices
       },
     );
     return () => { gone = true; };
-  }, [urls]);
+    // What failed to load while it wasn't needed is tried again once it is.
+  }, [urls, on, tries]);
 
   useEffect(() => {
-    if (!call || !take || !playing) return;
+    if (!on || !call || !take || !playing) return;
     const deck = new Deck(take);
     const look = () => {
       const now = clock.free();
@@ -70,10 +75,10 @@ export function useVoice({ voices, on, state, clock, playing }: { voices: Voices
       clearInterval(timer);
       deck.stop();
     };
-  }, [call, take, playing, clock]);
+  }, [on, call, take, playing, clock]);
 
   const levels = useMemo((): Levels | undefined => {
-    if (!call) return undefined;
+    if (!on || !call) return undefined;
     if (!take) return FLAT;
     return {
       at(t, who) {
@@ -81,7 +86,7 @@ export function useVoice({ voices, on, state, clock, playing }: { voices: Voices
         return span?.speaker === who ? take.loud(t - call.from) : 0;
       },
     };
-  }, [call, take]);
+  }, [on, call, take]);
 
-  return { held: Boolean(urls && !here && latest?.status === "connected" && !latest.ended), levels, failed: Boolean(here && !here.take) };
+  return { held: Boolean(on && urls && !here && latest?.status === "connected" && !latest.ended), levels, failed: Boolean(on && here && !here.take), retry };
 }

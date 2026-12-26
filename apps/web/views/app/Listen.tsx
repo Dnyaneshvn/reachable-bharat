@@ -3,6 +3,7 @@
 import type { RunEvent } from "@reachable/run";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/Button.tsx";
+import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { ShownAs } from "@/components/ShownAs.tsx";
 import { Transcript } from "@/components/Transcript.tsx";
 import { VoiceNote } from "@/components/VoiceNote.tsx";
@@ -57,9 +58,11 @@ export function Playback({ events, callId, voices, shown, t }: Call) {
     const from = Math.max(0, only.findIndex((e) => e.type === "call.turn" && mine(e)));
     return { only, moment: { from, best: from } };
   }, [events, callId]);
-  const { can } = useSound();
-  const sound = can && Boolean(voices?.calls.get(callId)?.urls.length);
-  const { state, clock, playing, setPlaying, restart, levels, soundless } = useReplay(only, { moment, speed: 1, still: false, voices: voices ?? null, sound });
+  const speaker = useSound();
+  const has = speaker.can && Boolean(voices?.calls.get(callId)?.urls.length);
+  // Opening it asked for sound, muted or not. All that can be in the way is the browser.
+  const sound = has && speaker.open;
+  const { state, clock, playing, setPlaying, restart, levels, soundless, retry } = useReplay(only, { moment, speed: 1, still: false, voices: voices ?? null, sound, soon: has });
   useEffect(() => {
     if (!playing) return;
     const stop = () => setPlaying(false);
@@ -77,7 +80,8 @@ export function Playback({ events, callId, voices, shown, t }: Call) {
       <div className={css.act}>
         {call.ended ? <Button look="plain" onClick={restart}>{t("app.listen.again")}</Button>
           : <Button look="plain" onClick={() => setPlaying(!playing)}>{t(playing ? "lab.pause" : "lab.play")}</Button>}
-        {sound ? <VoiceNote call={voices?.calls.get(callId)} failed={soundless} t={t} /> : <p>{t("app.listen.note")}</p>}
+        {has && (!sound || soundless) && <SoundSwitch {...{ clock, levels, t }} sound={{ ...speaker, on: sound }} failed={soundless} onRetry={retry} onListen={() => { if (!playing) setPlaying(true); }} />}
+        {has ? <VoiceNote call={voices?.calls.get(callId)} failed={soundless} t={t} /> : <p>{t("app.listen.note")}</p>}
       </div>
     </div>
   );

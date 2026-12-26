@@ -1447,3 +1447,30 @@ Original / English / Both: starts as Original in live searches and Both in recor
 **Small flaw in the film:** in the short sped-up gap between the agent's first question and the shop's answer, the label already says "Rest of the call, sped up."
 **Not done:** nobody has listened to it. "Raanvata" and "Nare" are still in one caption: that is the run's line, see the request above.
 **Native reader:** the new words are in `design/words-to-check-mr-hi.md`.
+
+## The demo can be heard · Claude (frontend) · 26 Dec 2026
+**Status:** built and tested in Chrome; Safari on the Mac partly; **no iPhone or Android phone was tested**. Not committed.
+
+**What it does now, on the landing, in `/app` and on `/replay`**
+- Sound is on unless the visitor muted it. Mute is kept in local storage (`reachable.sound`).
+- Until the browser allows sound, the demo shows "Listen to the call". The first click, tap or key anywhere starts the voices. The sentence being said starts over, nothing before it.
+- If a press wasn't enough, or a call's sound doesn't load, the control says "Tap for sound" and tries again.
+- The control is one drawn button (`components/SoundSwitch.tsx`). Its bars move with the measured voice.
+
+**The landing never had voices.** Its demo now plays the recorded Marathi ones. While they are heard, the lines are the Marathi ones with English under them, in every page language. Unheard, it is shown in the reader's language as before.
+
+**Also decided**
+- With sound on, the landing's demo stops at its end ("From the start") and doesn't loop.
+- It is quiet when scrolled away, in a background tab, and while the visitor uses the microphone.
+- "Listen" on a result plays even when the demo is muted: it was asked for.
+- **iPhone silent mode:** the page asks iOS to treat the voices like a video (`navigator.audioSession.type = "playback"`), so they should be heard in silent mode, and other apps' music may stop. A page can't see the switch; otherwise the call would go by unheard under "Mute". The microphone sets it back to "auto" first.
+
+**Tested**
+| Where | What happened |
+|---|---|
+| Chrome, 1440 and 390 (touch), en, mr, hi | Blocked at first, control shows, first press starts the voices from the start of the sentence. Mute is kept over a reload. Still blocked, files missing, microphone, background tab, `/replay`, "Listen": all right. Where the browser allows sound, it starts by itself. |
+| Safari 17.6 on the Mac | Landing: heard without a press. `/replay`: once blocked, and the control showed for as long as it was; once heard. Muted earlier: silent, control shows. **No press was tested**, I can't click in Safari from here. |
+| iPhone, Android | Not tested: there is none here, and 390 px in Chrome isn't a phone. |
+
+98 tests, typecheck and build pass. On phones the landing's map sits a little higher, to make room. `scripts/film.ts` and `shoot.ts` now start the sound with a click on the page; they were not run.
+**To look at:** `design/review/sound/`. **Native reader:** two new lines each, in `design/words-to-check-mr-hi.md`.

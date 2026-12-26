@@ -1,5 +1,6 @@
 import type { RunEvent } from "@reachable/run";
 import type { Room } from "livekit-client";
+import { iphoneSession } from "../run/sound.ts";
 
 const TOPIC = "run-events";
 
@@ -47,6 +48,7 @@ export async function speakInto(room: Room, mic: MediaStreamTrack) {
 
 export async function askForMic(): Promise<MediaStreamTrack | null> {
   if (!navigator.mediaDevices?.getUserMedia) return null;
+  iphoneSession("auto");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   return stream.getAudioTracks()[0] ?? null;
 }

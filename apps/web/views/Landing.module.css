@@ -34,6 +34,8 @@
 /* Nothing is being called while the camera is still coming down. */
 .ticker { transition: opacity var(--time-slow) linear; }
 .ticker[data-wait] { opacity: 0; visibility: hidden; }
+.sound { display: flex; align-items: center; gap: var(--space-4); min-height: 44px; }
+.sound > p { min-width: 0; }
 .found { display: grid; align-items: end; }
 .stopped { display: grid; align-items: end; font-size: var(--text-line); line-height: var(--leading-line); }
 .own { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; }
@@ -44,7 +46,7 @@
 
 @media (max-width: 759px) {
   .landing { padding: var(--space-4) var(--space-4) var(--space-7); grid-template: auto 1fr auto / minmax(0, 1fr); row-gap: var(--space-4); }
-  .shade { background: linear-gradient(to top, var(--ink-900) 40%, color-mix(in srgb, var(--ink-900) 75%, transparent) 50%, transparent 60%); }
+  .shade { background: linear-gradient(to top, var(--ink-900) 46%, color-mix(in srgb, var(--ink-900) 78%, transparent) 57%, transparent 66%); }
   .credit { left: var(--space-4); right: auto; bottom: var(--space-1); max-width: 15rem; font-size: 0.625rem; }
   /* The question needs the room, and nothing else can happen until it is answered. */
   .landing[data-phase="gate"] .ask { display: none; }

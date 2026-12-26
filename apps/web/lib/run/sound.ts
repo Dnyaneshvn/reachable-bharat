@@ -1,5 +1,5 @@
-/** Plays the recorded voices, and remembers for this visit whether they were asked for. */
-import { useEffect, useSyncExternalStore } from "react";
+/** Plays the recorded voices. They are on unless the visitor muted them, and that is remembered in this browser. */
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { loudness } from "./levels.ts";
 
 const KEY = "reachable.sound";
@@ -7,51 +7,119 @@ const STEP_MS = 20;
 const FADE_S = 0.012;
 /** After this long the words go on without it. */
 const PATIENCE_MS = 5000;
+/** A browser that lets a press start the sound does it well within this. */
+const STUCK_MS = 700;
+/** Which of these a browser takes as a press differs: with a finger it is letting go, with a mouse pressing down. */
+const PRESSES = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
 
 let context: AudioContext | null = null;
 let wanted: boolean | null = null;
+/** Something was pressed and there is still no sound. */
+let stuck = false;
+let checking: ReturnType<typeof setTimeout> | undefined;
 const watchers = new Set<() => void>();
 const tell = () => { for (const f of watchers) f(); };
 
-/** Browsers only let a page make a sound from inside a click, so call this in one. */
-export function openSound(): AudioContext {
+/** Made before any press too: only its state says whether this browser lets the page be heard. */
+function theContext(): AudioContext {
   if (!context) {
     context = new AudioContext();
-    context.addEventListener("statechange", tell);
+    context.addEventListener("statechange", () => {
+      if (context?.state === "running") stuck = false;
+      tell();
+    });
   }
-  if (context.state !== "running") void context.resume().catch(() => {});
   return context;
 }
 
-const asked = () => {
+/** Browsers only let a page make a sound from inside a press, so call this in one. */
+export function openSound(): AudioContext {
+  const ctx = theContext();
+  // iOS has a state of its own, "interrupted", after a phone call or a locked screen.
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});
+  return ctx;
+}
+
+/** Opens it in a press, and finds out whether that was enough. */
+function press() {
+  openSound();
+  clearTimeout(checking);
+  checking = setTimeout(() => {
+    const still = context?.state !== "running";
+    if (still === stuck) return;
+    stuck = still;
+    tell();
+  }, STUCK_MS);
+}
+
+/**
+ * On an iPhone, sound made this way follows the silent switch, and a page can't see that switch: the call would go by
+ * unheard while the page says it is on. As "playback" it is heard, like a video. The microphone needs it back on "auto".
+ */
+export function iphoneSession(type: "playback" | "auto") {
+  const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+  if (!audioSession || audioSession.type === type) return;
+  try { audioSession.type = type; } catch { /* Then the switch decides. */ }
+}
+
+const isWanted = () => {
   if (wanted === null) {
-    try { wanted = sessionStorage.getItem(KEY) === "on"; } catch { wanted = false; }
+    try { wanted = localStorage.getItem(KEY) !== "off"; } catch { wanted = true; }
   }
   return wanted;
 };
 
 function setWanted(on: boolean) {
   wanted = on;
-  try { sessionStorage.setItem(KEY, on ? "on" : "off"); } catch { /* Private windows may refuse; it still holds for this page. */ }
-  if (on) openSound();
+  try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* Private windows may refuse; it still holds for this page. */ }
   tell();
 }
 
 const subscribe = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; };
-/** On only if it can really be heard: a page that was reloaded stays silent until its first click. */
-const isOn = () => asked() && context?.state === "running";
+const runs = () => context?.state === "running";
 const never = () => () => {};
 
-export function useSound(): { can: boolean; on: boolean; toggle(): void } {
+export interface Sound {
+  can: boolean;
+  /** Not muted by the visitor. */
+  wanted: boolean;
+  /** Wanted, and the browser lets it be heard. */
+  on: boolean;
+  /** It lets a page be heard, whatever the visitor chose here. */
+  open: boolean;
+  /** Something was pressed, and the browser still doesn't. */
+  stuck: boolean;
+  listen(): void;
+  mute(): void;
+}
+
+/** With `voiced`, the first press anywhere on the page starts the sound. */
+export function useSound(voiced = false): Sound {
   const can = useSyncExternalStore(never, () => "AudioContext" in window, () => false);
-  const on = useSyncExternalStore(subscribe, isOn, () => false);
+  const wants = useSyncExternalStore(subscribe, isWanted, () => true);
+  const open = useSyncExternalStore(subscribe, runs, () => false);
+  const isStuck = useSyncExternalStore(subscribe, () => stuck, () => false);
   useEffect(() => {
-    if (!can || !asked() || isOn()) return;
-    const wake = () => { if (asked()) openSound(); };
-    addEventListener("click", wake, { once: true });
-    return () => removeEventListener("click", wake);
-  }, [can]);
-  return { can, on, toggle: () => setWanted(!on) };
+    if (!can || !voiced || !wants) return;
+    // Where the visitor has allowed it for this site, this is enough.
+    openSound();
+    const pressed = (e: Event) => {
+      if (runs() || (e.target instanceof Element && e.target.closest("[data-sound]"))) return;
+      press();
+    };
+    const back = () => { if (document.visibilityState === "visible" && !runs()) openSound(); };
+    for (const kind of PRESSES) addEventListener(kind, pressed, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      for (const kind of PRESSES) removeEventListener(kind, pressed, { capture: true });
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [can, voiced, wants]);
+  return useMemo(() => ({
+    can, wanted: wants, on: wants && open, open, stuck: isStuck,
+    listen() { setWanted(true); press(); },
+    mute() { setWanted(false); },
+  }), [can, wants, open, isStuck]);
 }
 
 /** One call's sound, with how loud it is every 20 ms. */
@@ -84,7 +152,7 @@ async function decoded([url, ...others]: readonly string[], signal: AbortSignal)
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   const data = await response.arrayBuffer();
   try {
-    return await openSound().decodeAudioData(data);
+    return await theContext().decodeAudioData(data);
   } catch (error) {
     // Older Safari can't read Opus in WebM.
     if (others.length === 0) throw error;
@@ -119,6 +187,7 @@ export class Deck {
   /** Play from `ms`, `wait` ms from now. */
   play(ms: number, wait = 0) {
     this.stop();
+    iphoneSession("playback");
     const when = this.#ctx.currentTime + wait / 1000;
     const node = this.#ctx.createBufferSource();
     const gain = this.#ctx.createGain();

@@ -33,8 +33,11 @@ export function say(line: { text: string; gloss: string }, to: Speaks): Said {
 
 const code = (to: Speaks) => `${to}-IN` as Lang;
 
-/** The same run, held in another language: what was said, the shops' boards, and the question to the buyer. */
-export function inLanguage(events: readonly RunEvent[], to: Speaks): RunEvent[] {
+/**
+ * The same run, held in another language: what was said, the shops' boards, and the question to the buyer.
+ * `heard`: its voices are on, so what was said stays in the language they say it in.
+ */
+export function inLanguage(events: readonly RunEvent[], to: Speaks, heard = false): RunEvent[] {
   if (to === "mr") return [...events];
   const board = (shop: Shop): Shop => {
     const { name_local, ...rest } = shop;
@@ -44,7 +47,7 @@ export function inLanguage(events: readonly RunEvent[], to: Speaks): RunEvent[] 
   return events.map((e): RunEvent => {
     if (e.type === "run.started") return { ...e, buyer_lang: code(to) };
     if (e.type === "lead.added") return { ...e, shop: board(e.shop) };
-    if (e.type === "call.turn" && e.gloss_en) {
+    if (e.type === "call.turn" && e.gloss_en && !heard) {
       const { gloss_en, ...rest } = e;
       // English needs no line under it. A line nobody translated stays as it was recorded.
       if (to === "en") return { ...rest, text: gloss_en, lang: code(to) };

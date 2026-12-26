@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
+import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { MapCredit, TownView, type Sky } from "@/components/TownView.tsx";
 import { NO_LIMITS } from "@/lib/app/limits.ts";
 import { settle } from "@/lib/app/questions.ts";
@@ -20,7 +21,7 @@ import { isSynthetic } from "@/lib/run/flags.ts";
 import { answerOf } from "@/lib/run/outcome.ts";
 import { phase } from "@/lib/run/phase.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
-import { useSound } from "@/lib/run/sound.ts";
+import { openSound, useSound } from "@/lib/run/sound.ts";
 import { useReplay } from "@/lib/run/use-replay.ts";
 import { useLoud, useSpeaking } from "@/lib/run/use-speaking.ts";
 import { fetchRecording, type Voices } from "@/lib/run/voices.ts";
@@ -57,7 +58,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const [lost, setLost] = useState(false);
   const live = useSearch();
   const { towns, town, choose } = useTowns();
-  const sound = useSound();
+  const sound = useSound(Boolean(tape?.voices));
   const shown = useShown(tape?.recording ? "recorded" : "live");
   // A search that was refused goes back to the question, where the recorded ones are offered.
   const page = chosen === "run" && !tape && live.status === "idle" && live.problem ? "ask" : chosen;
@@ -68,7 +69,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
     const from = Math.max(0, events.findIndex((e) => e.type === "call.started"));
     return { from, best: from };
   }, [events]);
-  const replay = useReplay(events, { moment, speed, still: false, waits: !tape?.kept, each: true, voices: tape?.voices ?? null, sound: sound.on });
+  const replay = useReplay(events, { moment, speed, still: false, waits: !tape?.kept, each: true, voices: tape?.voices ?? null, sound: sound.on, soon: sound.wanted });
 
   const { setPlaying, seek } = replay;
   useEffect(() => {
@@ -78,7 +79,10 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
     seek(Date.parse(event.at));
   }, [tape, setPlaying, seek]);
 
+  const { can, wanted: aloud } = sound;
   const watch = useCallback(async (id: string, more: Omit<Tape, "events"> = {}) => {
+    // Now, while this is still the press that asked for it.
+    if (can && aloud) openSound();
     try {
       const voiced = recordings.some((r) => r.id === id && r.voiced);
       setTape({ ...(await fetchRecording(id, voiced)), recording: id, ...more });
@@ -89,7 +93,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
       setLost(true);
       setPage("ask");
     }
-  }, [recordings]);
+  }, [recordings, can, aloud]);
 
   // `?item=` fills the question in. `?watch=<recording>` opens one, and `&at=<seq>` holds it there.
   useEffect(() => {
@@ -257,7 +261,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
           {!tape && going && live.levels && (
             <button type="button" onClick={() => (live.muffled ? live.unmuffle() : live.mute(!live.muted))}>{t(live.muffled || live.muted ? "try.sound" : "app.mute")}</button>
           )}
-          {running && stage !== "result" && voices && sound.can && <button type="button" className={css.sound} onClick={sound.toggle}>{t(sound.on ? "voice.off" : "voice.on")}</button>}
+          {going && voices && <SoundSwitch {...{ sound, clock, levels, t }} failed={replay.soundless} onRetry={replay.retry} onListen={() => { if (!playing && stage === "live") setPlaying(true); }} />}
           {!going && page !== "searches" && <button type="button" onClick={() => { if (running) leave(); setPage("searches"); }}>{t("app.searches")}</button>}
         </nav>
         {page === "searches" ? <Searches onOpen={open} t={t} />

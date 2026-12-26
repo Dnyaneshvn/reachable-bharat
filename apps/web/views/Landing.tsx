@@ -2,26 +2,35 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Growing } from "@/components/Growing.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { ConsentCard } from "@/components/ConsentCard.tsx";
 import { Mic, TimeLine, useSpeak } from "@/components/Speak.tsx";
+import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { Ticker } from "@/components/Ticker.tsx";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
 import { VerdictSlip } from "@/components/Verdict.tsx";
+import { VoiceNote } from "@/components/VoiceNote.tsx";
 import { runLang, townName, translator, type UiLang } from "@/lib/i18n/index.ts";
 import { HAS_API, MAX_ITEM } from "@/lib/live/api.ts";
 import { phase } from "@/lib/run/phase.ts";
+import type { Sound } from "@/lib/run/sound.ts";
 import type { Replay } from "@/lib/run/use-replay.ts";
-import { useSpeaking } from "@/lib/run/use-speaking.ts";
+import { useLoud, useSpeaking } from "@/lib/run/use-speaking.ts";
+import type { Voices } from "@/lib/run/voices.ts";
 import { markSeed } from "@/scene/model.ts";
 import css from "./Landing.module.css";
 import { heroShot } from "./shots.ts";
 
 interface Props {
   replay: Replay;
+  voices?: Voices | null;
+  /** Goes with `voices`. */
+  sound?: Sound;
+  /** The visitor is talking to the page, or has stopped. */
+  onSpeaking?(speaking: boolean): void;
   still?: boolean;
   lang: UiLang;
   setLang(lang: UiLang): void;
@@ -41,15 +50,18 @@ interface Props {
 }
 
 /** The question, in front of a recorded search that is really running. */
-export function Landing({ replay, still = false, lang, setLang, asleep = false, fall = false, arrived = true, onArrive, onAsk, note, visit = false, wide = false }: Props) {
-  const { state, clock } = replay;
+export function Landing({ replay, voices = null, sound, onSpeaking, still = false, lang, setLang, asleep = false, fall = false, arrived = true, onArrive, onAsk, note, visit = false, wide = false }: Props) {
+  const { state, clock, levels, soundless } = replay;
   const t = useMemo(() => translator(lang), [lang]);
-  const speaking = useSpeaking(state, clock);
+  const speaking = useSpeaking(state, clock, voices);
+  const loud = useLoud(levels, clock, speaking);
   const router = useRouter();
   const [need, setNeed] = useState("");
   /** Spoken, and not cleared since. */
   const [spoken, setSpoken] = useState(false);
   const speak = useSpeak((text) => { setNeed(text.slice(0, MAX_ITEM)); setSpoken(true); }, t);
+  const { on: listening } = speak;
+  useEffect(() => onSpeaking?.(listening), [listening, onSpeaking]);
   const { brief } = state;
   // The recorded buyer's own request, so the example matches what is playing.
   const example = brief && (lang === "en" && brief.item_en
@@ -73,7 +85,7 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false, 
   const found = verdict?.has_item === "yes" && verdict.call_id === call?.call_id && verdict;
   return (
     <section data-hero data-phase={now} className={css.landing}>
-      <TownView state={state} speaking={speaking} frame={frame} held={now === "gate" || now === "stopped"} still={still} asleep={asleep} wide={wide} hero fall={fall} {...(onArrive && { onArrive })} t={t} />
+      <TownView state={state} speaking={speaking} loud={loud} frame={frame} held={now === "gate" || now === "stopped"} still={still} asleep={asleep} wide={wide} hero fall={fall} {...(onArrive && { onArrive })} t={t} />
       <div className={css.shade} aria-hidden="true" />
       <div className={css.lintel} data-wait={arrived ? undefined : ""} aria-hidden="true" />
       <header data-over-map className={css.top}>
@@ -104,7 +116,13 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false, 
         {now === "gate" ? <ConsentCard state={state} answer={replay.answer} recorded={replay.recorded} t={t} />
           : now === "stopped" ? <p className={css.stopped} role="status">{t("gate.declined", { to })}</p>
           : found && lead ? <div className={css.found}><VerdictSlip key={found.call_id} seed={markSeed(lead.run, lead.shop.id)} shop={lead.shop} verdict={found} lang={runLang(state)} t={t} /></div>
-          : <Ticker state={state} clock={clock} t={t} />}
+          : <Ticker state={state} clock={clock} voices={voices} sound={Boolean(sound?.on) && !soundless} t={t} />}
+        {voices && sound && now !== "gate" && now !== "stopped" && (
+          <div className={css.sound}>
+            <SoundSwitch {...{ sound, clock, levels, t }} failed={soundless} onRetry={replay.retry} onAgain={replay.done ? replay.restart : undefined} />
+            {sound.on && <VoiceNote call={voices.calls.get(call?.call_id ?? "") ?? [...voices.calls.values()][0]} failed={soundless} t={t} />}
+          </div>
+        )}
         <p className={css.recorded}>
           {t("recorded")} {state.started && <Link href={`/replay/${state.started.run}`}>{t("recorded.watch")}</Link>}
         </p>

@@ -15,7 +15,7 @@ const active = (m: SceneModel) => m.shops.find((s) => s.id === m.active);
 export function landingShot(m: SceneModel, phone: boolean): Shot {
   return {
     points: [m.origin, ...m.shops],
-    safe: phone ? [0.16, 0.16, 0.8, 0.42] : [0.44, 0.15, 0.93, 0.54],
+    safe: phone ? [0.16, 0.13, 0.8, 0.355] : [0.44, 0.15, 0.93, 0.54],
     minSpan: 700,
     lean: active(m),
   };

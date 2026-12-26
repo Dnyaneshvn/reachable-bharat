@@ -71,6 +71,13 @@ Written by Claude on 26 Dec 2026, not yet read by a native speaker. `{n}` become
 | `shown.none` | No English for this line. | या ओळीचं इंग्रजी नाही. | इस लाइन की अंग्रेज़ी नहीं है। |
 | `shown.credit` | Translated with Sarvam Mayura. | भाषांतर: Sarvam Mayura. | अनुवाद: Sarvam Mayura। |
 
+## The sound
+
+| Key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `voice.on` | Listen to the call | कॉल ऐका | कॉल सुनिए |
+| `voice.tap` | Tap for sound | आवाजासाठी टॅप करा | आवाज़ के लिए टैप कीजिए |
+
 ## Also, on the landing
 
 “Didn’t say” in the other languages: ta சொல்லவில்லை, te చెప్పలేదు, kn ಹೇಳಲಿಲ್ಲ, bn বলেননি. Nothing on the landing shows it today.

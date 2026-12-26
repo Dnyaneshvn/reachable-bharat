@@ -11,7 +11,9 @@ import { useSpeaks } from "@/lib/speaks/use-speaks.ts";
 import { match, type Town } from "@/lib/run/match.ts";
 import { beforeCall } from "@/lib/run/moments.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
+import { useSound } from "@/lib/run/sound.ts";
 import { useReplay } from "@/lib/run/use-replay.ts";
+import { voicesAt, withVoices, type Cues } from "@/lib/run/voices.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Hello } from "./home/Hello.tsx";
 import { HowItRuns } from "./home/HowItRuns.tsx";
@@ -19,13 +21,15 @@ import { Pricing } from "./home/Pricing.tsx";
 import { BuiltOn, Footer, HardParts, Watch, Why } from "./home/Sections.tsx";
 import { ShownIn } from "./home/ShownIn.tsx";
 import { Thread, type Tried } from "./home/Thread.tsx";
-import { useOnScreen } from "./home/use-story.ts";
+import { useFront, useOnScreen } from "./home/use-story.ts";
 import { Landing } from "./Landing.tsx";
 import css from "./LandingPage.module.css";
 
 interface Props {
   found: RunEvent[];
   widen: RunEvent[];
+  /** When each line of the two is heard. */
+  cues: { found: Cues | null; widen: Cues | null };
   lines: TestLines;
   recordings: RecordingInfo[];
 }
@@ -34,7 +38,7 @@ interface Props {
 interface Asked { what: "net" | "walker"; town: Town; turn: number }
 
 /** The product at work, and below it, for whoever scrolls: why, how, what is hard, and what it is made of. */
-export function LandingPage({ found, widen, lines, recordings }: Props) {
+export function LandingPage({ found, widen, cues, lines, recordings }: Props) {
   const [lang, setLang] = useLang();
   const t = useMemo(() => translator(lang), [lang]);
   const [picked, setSpeaks] = useSpeaks();
@@ -52,10 +56,17 @@ export function LandingPage({ found, widen, lines, recordings }: Props) {
 
   // Each opens with a call about to go out and the ones before it already on the map. The walker's third call is the one
   // that leads out of town, so the question comes soon after it; in Baramati, the first call there.
-  const { events, moment } = useMemo(() => (asked.what === "net"
-    ? { events: inLanguage(found, lang), moment: beforeCall(found, 1) }
-    : { events: inLanguage(widen, lang), moment: beforeCall(widen, asked.town === "baramati" ? 3 : 2) }), [found, widen, asked, lang]);
-  const replay = useReplay(events, { moment, speed: 1, still: false, waits: true, loop: true });
+  const { events, voices, moment } = useMemo(() => {
+    const [run, said, n] = asked.what === "net" ? [found, cues.found, 1] : [widen, cues.widen, asked.town === "baramati" ? 3 : 2];
+    return { ...withVoices(run, said, voicesAt(said?.run ?? "")), moment: beforeCall(run, n) };
+  }, [found, widen, cues, asked]);
+  const sound = useSound(voices !== null);
+  // Unheard it starts over by itself. A voice that never stops talking would be a nuisance.
+  const played = useReplay(events, { moment, speed: 1, still: false, waits: true, loop: !sound.on, voices, sound: sound.on, soon: sound.wanted });
+  // Only what is shown changes with the language, and with the sound: the run goes on where it is.
+  const heard = sound.on && !played.soundless;
+  const state = useMemo(() => reduceAll(inLanguage(played.state.events, lang, heard)), [played.state.events, lang, heard]);
+  const replay = { ...played, state };
 
   const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(leave.current), []);
@@ -90,7 +101,10 @@ export function LandingPage({ found, widen, lines, recordings }: Props) {
   // Out of sight, the first screen's run stops, and it goes on when the reader comes back.
   const hero = useRef<HTMLDivElement>(null);
   const seen = useOnScreen(hero, "0px", true);
-  const goes = seen && arrived;
+  const [speaking, setSpeaking] = useState(false);
+  const front = useFront();
+  // It is quiet while the visitor talks: the microphone would hear it too.
+  const goes = seen && arrived && front && !speaking;
   const was = useRef(false);
   const { setPlaying } = replay;
   useEffect(() => {
@@ -104,7 +118,7 @@ export function LandingPage({ found, widen, lines, recordings }: Props) {
   return (
     <>
       <main>
-        <div ref={hero} className={css.hero}><Landing {...{ replay, lang, setLang, arrived, onArrive, onAsk }} note={said} fall visit={visit === "baramati"} wide={asked.what === "walker" || visit === "baramati"} asleep={!seen} /></div>
+        <div ref={hero} className={css.hero}><Landing {...{ replay, voices, sound, lang, setLang, arrived, onArrive, onAsk }} onSpeaking={setSpeaking} note={said} fall visit={visit === "baramati"} wide={asked.what === "walker" || visit === "baramati"} asleep={!seen} /></div>
         <Thread tried={tried} waiting={picked === null} onPlans={setLit}>
         <Hello landed={arrived} opening={lines.opening} {...{ picked, setSpeaks, setLang, t }} />
         <Why speaks={speaks} t={t} />

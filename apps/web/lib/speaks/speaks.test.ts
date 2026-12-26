@@ -66,6 +66,12 @@ test("Marathi is the recording itself, and English goes under every other langua
   expect(say(line, "ta").gloss).toBe(line.gloss);
 });
 
+test("with the voices on, what was said stays as it is heard, with its English", () => {
+  const turns = (all: typeof found) => all.filter((e) => e.type === "call.turn");
+  expect(turns(inLanguage(found, "en", true))).toEqual(turns(found));
+  expect(turns(inLanguage(found, "en"))).not.toEqual(turns(found));
+});
+
 test("the score of the test call runs forward, and ends in the verdict", async () => {
   const { score } = await testLines();
   score.turns.forEach((x, i) => {

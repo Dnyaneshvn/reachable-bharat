@@ -335,7 +335,8 @@ async function listen(browser: Browser, size: keyof typeof SIZES, lang: string, 
     await page.mouse.move(2, 400);
     await page.screenshot({ path: `${out}/listen-${name}-${lang}${size === "phone" ? "-phone" : ""}.png` });
   };
-  const on = (page: Page) => page.getByRole("button", { name: WORD[0], exact: true }).first().click();
+  // Any press starts the voices.
+  const on = (page: Page) => page.mouse.click(2, 400);
   const heard = (page: Page, who: string) => page.waitForSelector(`li[data-heard="now"][data-speaker="${who}"]`, { timeout: 30_000 });
   await Promise.all([
     (async () => {

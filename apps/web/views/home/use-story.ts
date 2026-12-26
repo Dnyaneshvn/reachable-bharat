@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { eventsAt, type Step } from "@/lib/run/story.ts";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -49,6 +49,10 @@ export function useOnScreen(ref: RefObject<HTMLElement | null>, margin = "0px", 
   }, [ref, margin]);
   return on;
 }
+
+const onTurn = (f: () => void) => { document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); };
+/** This tab is the one being looked at. */
+export const useFront = () => useSyncExternalStore(onTurn, () => document.visibilityState === "visible", () => true);
 
 /** Marks an element `data-wait` until it is scrolled to. Without JavaScript, or if it is already in view, it is simply there. */
 export function useArrival<T extends HTMLElement>(): RefObject<T | null> {

@@ -9,9 +9,10 @@ import { isPending, Said } from "./Said.tsx";
 import { ShopName } from "./ShopName.tsx";
 import { ToneChip } from "./Transcript.tsx";
 import { answerOf } from "@/lib/run/outcome.ts";
+import type { Voices } from "@/lib/run/voices.ts";
 
 /** The latest call in three lines: who, what was just said, and what it means in English. */
-export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: Translate }) {
+export function Ticker({ state, clock, voices, sound = false, t }: { state: RunState; clock: Clock; voices?: Voices | null; sound?: boolean; t: Translate }) {
   const call = state.calls.at(-1);
   const lead = state.leads.find((l) => l.lead_id === call?.lead_id);
   if (!call || !lead) return null;
@@ -34,7 +35,7 @@ export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: 
         <div className={css.said} key={turn.turn_id}>
           {tone && <ToneChip tone={tone} t={t} />}
           <p lang={turn.lang} data-speaker={turn.speaker}>
-            <Said turn={turn} speech={speeches(state.events, call).at(-1)} clock={clock} t={t} />
+            <Said turn={turn} speech={speeches(state.events, call, voices).at(-1)} clock={clock} heard={sound ? voices?.words.get(turn.turn_id) : undefined} t={t} />
           </p>
           <p lang="en" className={css.gloss}>{(!isPending(turn) && turn.gloss_en) || "\u00a0"}</p>
         </div>

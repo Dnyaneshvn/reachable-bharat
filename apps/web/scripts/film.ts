@@ -322,7 +322,8 @@ async function capture(dir: string): Promise<{ placed: { name: string; at: numbe
   await page.goto(`${BASE}/app?lang=en&watch=${STAND_IN}`);
   await ready();
   await page.addStyleTag({ content: `${own ? "" : STYLE} section [data-focus]:focus-visible { outline: none }` });
-  await page.locator("nav button", { hasText: "Listen" }).click();
+  // Any press starts the voices.
+  await page.mouse.click(2, 400);
   await page.mouse.move(2, 400);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(dir, "plan.jpg"), quality: 95 });

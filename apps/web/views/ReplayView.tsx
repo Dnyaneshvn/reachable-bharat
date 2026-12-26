@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LinkButton } from "@/components/Button.tsx";
 import { Scrubber } from "@/components/Scrubber.tsx";
+import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { townOf } from "@/lib/map/towns.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
@@ -26,13 +27,14 @@ export function ReplayView({ recorded: raw, cues, others }: { recorded: RunEvent
   const t = useMemo(() => translator(lang), [lang]);
   const [speed, setSpeed] = useState(2);
   const { events, voices } = useMemo(() => withVoices(raw, cues, voicesAt(cues?.run ?? "")), [raw, cues]);
-  const { can, on, toggle } = useSound();
+  const sound = useSound(voices !== null);
+  const { on } = sound;
   // It opens on the brief, which every run states before it does anything.
   const moment = useMemo(() => {
     const from = events.findIndex((e) => e.type === "brief.set") + 1;
     return { from, best: from };
   }, [events]);
-  const replay = useReplay(events, { moment, speed, still: false, voices, sound: on });
+  const replay = useReplay(events, { moment, speed, still: false, voices, sound: on, soon: sound.wanted });
   const { state, clock, playing, setPlaying, seek, answer, recorded } = replay;
   const waiting = phase(state) === "gate";
 
@@ -88,7 +90,7 @@ export function ReplayView({ recorded: raw, cues, others }: { recorded: RunEvent
             <svg viewBox="0 0 24 24" aria-hidden="true">{playing ? <path d="M7 5h3v14H7zM14 5h3v14h-3z" /> : <path d="M7 4l13 8-13 8z" />}</svg>
           </button>
           <Scrubber events={events} replay={replay} t={t} />
-          {voices && can && <button type="button" className={css.sound} onClick={toggle}>{t(on ? "voice.off" : "voice.on")}</button>}
+          {voices && <SoundSwitch {...{ sound, clock, t }} levels={replay.levels} failed={replay.soundless} onRetry={replay.retry} onListen={() => { if (!playing && !waiting && !state.ended) setPlaying(true); }} />}
           <div role="group" aria-label={t("lab.speed")} className={css.speeds}>
             {SPEEDS.map((s) => <button key={s} type="button" aria-pressed={s === speed} onClick={() => setSpeed(s)}>{s}×</button>)}
           </div>
