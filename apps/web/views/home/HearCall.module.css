@@ -1,0 +1,6 @@
+.hear { grid-column: 4 / 11; margin-top: var(--space-6); font-size: var(--text-small); color: var(--ink-2); }
+.ask { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 44px; font: 400 var(--text-read) / 1.3 var(--font-display); color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--ink-3); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.ask:hover { text-decoration-color: currentColor; }
+.ask svg { width: 40px; height: 24px; fill: none; stroke: var(--sodium); stroke-width: 2; }
+.call { margin-top: var(--space-4); max-width: 44rem; }
+@media (max-width: 759px) { .hear { grid-column: 1 / -1; } }

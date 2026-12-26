@@ -11,6 +11,7 @@ import { inLanguage, type Speaks } from "@/lib/speaks/index.ts";
 import { storySteps, type StepName } from "@/lib/run/story.ts";
 import { storyShot } from "../shots.ts";
 import css from "./HowItRuns.module.css";
+import { HearCall } from "./HearCall.tsx";
 import { Heard } from "./Heard.tsx";
 import { Label } from "./Label.tsx";
 import type from "./type.module.css";
@@ -72,6 +73,7 @@ export function HowItRuns({ found, widen, speaks, shownIn, t }: { found: RunEven
         <h2 className={type.mega}>{t("how.title")}</h2>
         <p>{t("how.note")}</p>
         {shownIn}
+        <HearCall t={t} />
       </header>
       <div data-way="search" className={css.search}>
         <figure ref={box} className={css.map}>

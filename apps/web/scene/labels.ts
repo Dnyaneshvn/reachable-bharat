@@ -13,7 +13,7 @@ export interface Layout extends Size {
   origin: Point;
   shops: (Point & { id: string; state: ShopState; approx?: boolean })[];
   threads: { id: string; kind: "call" | "referral"; points: Point[]; drawn: boolean }[];
-  places: (Point & { id: string; town: boolean })[];
+  places: (Point & { id: string; town: boolean; area?: boolean | undefined; asked?: boolean })[];
 }
 
 interface Label {
@@ -75,8 +75,9 @@ function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {
       spots: around(s, radii(s, l.mark), size),
     }));
   }
-  for (const t of l.threads) {
-    if (t.kind !== "referral" || !t.drawn || t.points.length === 0) continue;
+  // One word on the map, at the newest: four of them hide what they explain. The list says it for each shop.
+  const t = l.threads.findLast((t) => t.kind === "referral" && t.drawn && t.points.length > 0);
+  if (t) {
     // First, because it can only slide along its line while names can go round their mark. On that line, as near the middle as the marks at either end allow.
     const last = t.points.length - 1;
     const order = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75];
@@ -89,9 +90,11 @@ function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {
   });
   for (const p of l.places) {
     add(p.id, () => ({
-      rank: p.town ? 2 : 5,
-      keep: p.town,
-      spots: p.town ? [0, -60, 60, -90, 90].map((dy) => ({ x: p.x, y: p.y + dy })) : [p],
+      // The one the buyer is asked about goes before the shops around it.
+      rank: p.town ? 2 : p.asked ? 1 : 5,
+      keep: p.town || Boolean(p.asked),
+      // Part of a city: its name can move a little, but not so far that two of them change places. A village is a point.
+      spots: (p.town ? [0, -60, 60, -90, 90] : p.area ? [0, -14, 14, -26, 26] : [0]).map((dy) => ({ x: p.x, y: p.y + dy })),
     }));
   }
   return out.sort((a, b) => a.rank - b.rank);

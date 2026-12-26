@@ -1,0 +1,55 @@
+{
+ "run": "pune-near",
+ "source": "recorded",
+ "calls": {
+  "call-1": {
+   "file": "call-1.webm",
+   "file_m4a": "call-1.m4a",
+   "duration_ms": 22494,
+   "turns": [
+    {
+     "turn_id": "call-1-t1",
+     "speaker": "agent",
+     "start_ms": 240,
+     "end_ms": 5060,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t2",
+     "speaker": "agent",
+     "start_ms": 5600,
+     "end_ms": 8000,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t3",
+     "speaker": "shop",
+     "start_ms": 10300,
+     "end_ms": 13420,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t4",
+     "speaker": "agent",
+     "start_ms": 14760,
+     "end_ms": 16400,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t5",
+     "speaker": "shop",
+     "start_ms": 18780,
+     "end_ms": 20280,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t6",
+     "speaker": "agent",
+     "start_ms": 21280,
+     "end_ms": 22320,
+     "voiced": true
+    }
+   ]
+  }
+ }
+}

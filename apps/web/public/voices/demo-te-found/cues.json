@@ -1,0 +1,104 @@
+{
+ "run": "demo-te-found",
+ "source": "recorded",
+ "calls": {
+  "call-1": {
+   "file": "call-1.webm",
+   "file_m4a": "call-1.m4a",
+   "duration_ms": 32991,
+   "turns": [
+    {
+     "turn_id": "call-1-t1",
+     "speaker": "agent",
+     "start_ms": 380,
+     "end_ms": 5800,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t2",
+     "speaker": "agent",
+     "start_ms": 6240,
+     "end_ms": 8640,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t3",
+     "speaker": "shop",
+     "start_ms": 11320,
+     "end_ms": 21220,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t4",
+     "speaker": "agent",
+     "start_ms": 23020,
+     "end_ms": 25600,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t5",
+     "speaker": "shop",
+     "start_ms": 28180,
+     "end_ms": 30640,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t6",
+     "speaker": "agent",
+     "start_ms": 31800,
+     "end_ms": 32880,
+     "voiced": true
+    }
+   ]
+  },
+  "call-2": {
+   "file": "call-2.webm",
+   "file_m4a": "call-2.m4a",
+   "duration_ms": 33413,
+   "turns": [
+    {
+     "turn_id": "call-2-t1",
+     "speaker": "agent",
+     "start_ms": 280,
+     "end_ms": 5780,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t2",
+     "speaker": "agent",
+     "start_ms": 6160,
+     "end_ms": 8540,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t3",
+     "speaker": "shop",
+     "start_ms": 11380,
+     "end_ms": 19860,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t4",
+     "speaker": "agent",
+     "start_ms": 21400,
+     "end_ms": 24240,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t5",
+     "speaker": "shop",
+     "start_ms": 27140,
+     "end_ms": 30820,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t6",
+     "speaker": "agent",
+     "start_ms": 31920,
+     "end_ms": 33280,
+     "voiced": true
+    }
+   ]
+  }
+ }
+}

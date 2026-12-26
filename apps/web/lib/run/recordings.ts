@@ -5,8 +5,10 @@ import { parseJsonl, reduceAll, type HasItem, type RunEvent, type RunState, type
 import { markSeed } from "@/scene/model.ts";
 import { isSynthetic } from "./flags.ts";
 import { outcome, type Outcome } from "./outcome.ts";
+import type { Cues } from "./voices.ts";
 
 const DIR = join(process.cwd(), "../../fixtures/runs");
+const VOICES = join(process.cwd(), "public/voices");
 
 export interface RecordingInfo {
   id: string;
@@ -18,6 +20,8 @@ export interface RecordingInfo {
   search: { found: Shop; price: number | null } | { declined: string } | null;
   /** From the plan to the answer, so the workspace can play it. */
   whole: boolean;
+  /** It can be heard: `public/voices/<id>` has its calls. */
+  voiced: boolean;
   /** The shop to show beside it. */
   mark: { seed: string; look: HasItem } | null;
 }
@@ -28,6 +32,16 @@ export async function recordingIds(): Promise<string[]> {
 
 export async function recording(id: string): Promise<RunEvent[]> {
   return parseJsonl(await readFile(join(DIR, `${id}.jsonl`), "utf8"));
+}
+
+/** When each turn is heard. Null for a run without voices. */
+export async function cues(id: string): Promise<Cues | null> {
+  try {
+    return JSON.parse(await readFile(join(VOICES, id, "cues.json"), "utf8")) as Cues;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 export async function recordingList(): Promise<RecordingInfo[]> {
@@ -45,6 +59,7 @@ export async function recordingList(): Promise<RecordingInfo[]> {
       id, item: brief.item, item_en: brief.item_en, test,
       search: test ? null : searchOutcome(state),
       whole: state.summary !== null,
+      voiced: (await cues(id)) !== null,
       mark: lead && look ? { seed: markSeed(lead.run, lead.shop.id), look } : null,
     }];
   }));

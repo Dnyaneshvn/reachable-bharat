@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { Growing } from "@/components/Growing.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { ConsentCard } from "@/components/ConsentCard.tsx";
+import { Mic, TimeLine, useSpeak } from "@/components/Speak.tsx";
 import { Ticker } from "@/components/Ticker.tsx";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
 import { VerdictSlip } from "@/components/Verdict.tsx";
 import { runLang, townName, translator, type UiLang } from "@/lib/i18n/index.ts";
-import { MAX_ITEM } from "@/lib/live/api.ts";
+import { HAS_API, MAX_ITEM } from "@/lib/live/api.ts";
 import { phase } from "@/lib/run/phase.ts";
 import type { Replay } from "@/lib/run/use-replay.ts";
 import { useSpeaking } from "@/lib/run/use-speaking.ts";
@@ -45,6 +47,9 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false, 
   const speaking = useSpeaking(state, clock);
   const router = useRouter();
   const [need, setNeed] = useState("");
+  /** Spoken, and not cleared since. */
+  const [spoken, setSpoken] = useState(false);
+  const speak = useSpeak((text) => { setNeed(text.slice(0, MAX_ITEM)); setSpoken(true); }, t);
   const { brief } = state;
   // The recorded buyer's own request, so the example matches what is playing.
   const example = brief && (lang === "en" && brief.item_en
@@ -54,6 +59,7 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false, 
   // New searches connect later. Until then the request goes where a visitor can hear it asked.
   const ask = (e: FormEvent) => {
     e.preventDefault();
+    if (speak.busy) return;
     const item = need.trim();
     if (item && onAsk) return onAsk(item);
     router.push(item ? `/try?${new URLSearchParams({ item })}` : "/try");
@@ -78,17 +84,21 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false, 
       <form data-over-map className={css.ask} onSubmit={ask}>
         <p className={css.line}>{t("ask.line")}</p>
         <h1><label htmlFor="need">{t("ask.question")}</label></h1>
-        <div className={css.field}>
-          <input
-            id="need" type="text" autoComplete="off" enterKeyHint="go" maxLength={MAX_ITEM}
-            placeholder={example ?? undefined} value={need} onChange={(e) => setNeed(e.target.value)}
+        <div className={css.field} data-listening={speak.phase === "listening" || undefined}>
+          <Growing
+            id="need" autoComplete="off" enterKeyHint="go" maxLength={MAX_ITEM}
+            placeholder={speak.busy ? "" : example ?? undefined} value={need} readOnly={speak.busy}
+            onValue={(text) => { setNeed(text); if (speak.note) speak.cancel(); if (!text) setSpoken(false); }}
           />
-          <button type="submit" aria-label={t("ask.submit")}>
+          {HAS_API && <Mic speak={speak} t={t} />}
+          <button type="submit" disabled={speak.busy} aria-label={t("ask.submit")}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H20M13 5l7 7-7 7" /></svg>
           </button>
+          <TimeLine speak={speak} />
         </div>
-        {note ? <p className={css.note} role="status">{note}</p>
-          : <p className={css.own}><Link href={need.trim() ? `/app?${new URLSearchParams({ item: need.trim() })}` : "/app"}>{t("ask.own")}</Link></p>}
+        {speak.note && <p className={css.note} role="status">{speak.note}</p>}
+        {speak.busy ? null : note && !speak.note ? <p className={css.note} role="status">{note}</p>
+          : <p className={css.own} data-under={speak.note ? "" : undefined}><Link href={need.trim() ? `/app?${new URLSearchParams({ item: need.trim(), ...(spoken && { source: "voice" }) })}` : "/app"}>{t("ask.own")}</Link></p>}
       </form>
       <section data-over-map className={css.ticker} data-wait={arrived ? undefined : ""}>
         {now === "gate" ? <ConsentCard state={state} answer={replay.answer} recorded={replay.recorded} t={t} />

@@ -1,0 +1,55 @@
+{
+ "run": "demo-questions",
+ "source": "recorded",
+ "calls": {
+  "call-1": {
+   "file": "call-1.webm",
+   "file_m4a": "call-1.m4a",
+   "duration_ms": 33849,
+   "turns": [
+    {
+     "turn_id": "call-1-t1",
+     "speaker": "agent",
+     "start_ms": 680,
+     "end_ms": 5280,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t2",
+     "speaker": "agent",
+     "start_ms": 5700,
+     "end_ms": 8140,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t3",
+     "speaker": "shop",
+     "start_ms": 10780,
+     "end_ms": 17740,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t4",
+     "speaker": "agent",
+     "start_ms": 19500,
+     "end_ms": 23220,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t5",
+     "speaker": "shop",
+     "start_ms": 26520,
+     "end_ms": 28960,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t6",
+     "speaker": "agent",
+     "start_ms": 32320,
+     "end_ms": 33460,
+     "voiced": true
+    }
+   ]
+  }
+ }
+}

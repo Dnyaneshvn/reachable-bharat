@@ -33,12 +33,24 @@ export function translator(lang: UiLang): Translate {
   });
 }
 
-/** Town names arrive in Latin script. Only the towns on the baked map are translated. */
+/** Town names arrive in Latin script. Only the ones on the baked maps are translated. */
 const TOWNS: Record<string, Record<UiLang, string>> = {
   Phaltan: { mr: "फलटण", hi: "फलटण", en: "Phaltan" },
   Baramati: { mr: "बारामती", hi: "बारामती", en: "Baramati" },
+  Pune: { mr: "पुणे", hi: "पुणे", en: "Pune" },
+  Narhe: { mr: "नऱ्हे", hi: "नर्हे", en: "Narhe" },
+  Dhayari: { mr: "धायरी", hi: "धायरी", en: "Dhayari" },
+  "Sinhgad Road": { mr: "सिंहगड रस्ता", hi: "सिंहगढ़ रोड", en: "Sinhgad Road" },
+  Katraj: { mr: "कात्रज", hi: "कात्रज", en: "Katraj" },
+  Bibwewadi: { mr: "बिबवेवाडी", hi: "बिबवेवाड़ी", en: "Bibwewadi" },
+  "Market Yard": { mr: "मार्केट यार्ड", hi: "मार्केट यार्ड", en: "Market Yard" },
 };
 export const townName = (name: string, lang: UiLang) => TOWNS[name]?.[lang] ?? name;
+
+const STATES: Record<string, Record<UiLang, string>> = { Maharashtra: { mr: "महाराष्ट्र", hi: "महाराष्ट्र", en: "Maharashtra" } };
+/** "Phaltan, Maharashtra", the way an address has it. In a city the part of it where a search starts: "Narhe, Pune". */
+export const address = (town: { name: string; from: string; state: string }, lang: UiLang) =>
+  town.from === town.name ? `${townName(town.name, lang)}, ${STATES[town.state]?.[lang] ?? town.state}` : `${townName(town.from, lang)}, ${townName(town.name, lang)}`;
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -49,7 +61,7 @@ export const runLang = (state: { started: { buyer_lang: string } | null }): Spea
 };
 
 /** A verdict as the shop would say it. */
-export const verdictIn = (answer: HasItem, lang: Speaks) => (isUiLang(lang) ? messages[lang] : null)?.[`verdict.${answer}`] ?? inSpeech(messages.en[`verdict.${answer}`], lang) ?? messages.en[`verdict.${answer}`];
+export const verdictIn = (answer: HasItem | "unsaid", lang: Speaks) => (isUiLang(lang) ? messages[lang] : null)?.[`verdict.${answer}`] ?? inSpeech(messages.en[`verdict.${answer}`], lang) ?? messages.en[`verdict.${answer}`];
 
 /** A shop's name inside a sentence of the interface. On its own, use `ShopName`: it keeps the shop's script. */
 export const shopName = (shop: { name: string; name_local?: string }, lang: UiLang) =>

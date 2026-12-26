@@ -5,6 +5,17 @@
 .turn time { font: 400 var(--text-micro) / 1.9rem var(--font-mono); color: var(--ink-3); }
 .said { color: var(--ink-1); font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
 .turn[data-speaker="agent"] .said { color: var(--ink-2); }
+/* With the sound on, the turn being heard has the light and a stroke beside it; what was said steps back. */
+.turn .said, .turn .gloss { transition: color var(--time-base) linear; }
+.turn[data-heard="off"] .said { color: var(--ink-3); }
+.turn[data-heard="off"] .gloss { color: var(--ink-3); }
+.turn[data-heard="now"] .said { color: var(--ink-1); }
+.turn > div { position: relative; }
+.turn > div::before { content: ""; position: absolute; left: -12px; top: 0.45rem; bottom: 0.45rem; width: 1.5px; background: currentColor; opacity: 0; scale: 1 0; transform-origin: top; transition: scale var(--time-base) linear, opacity var(--time-base) linear; }
+.turn[data-heard="now"] > div::before { opacity: 1; scale: 1 1; }
+.turn[data-speaker="shop"] > div::before { background: var(--sodium); }
+.unheard { margin-top: 1px; font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-3); }
+.gloss[data-room] { visibility: hidden; }
 .gloss { font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-2); margin-top: 1px; }
 
 .tone {

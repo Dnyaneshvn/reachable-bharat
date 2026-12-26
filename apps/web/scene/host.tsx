@@ -14,7 +14,7 @@ export { Roads } from "./route.ts";
 
 export interface Hosted {
   town: Town;
-  resize(w: number, h: number): void;
+  resize(w: number, h: number, inset?: { right: number; bottom: number }, on?: boolean): void;
   close(): void;
 }
 
@@ -52,10 +52,10 @@ export async function host(canvas: HTMLCanvasElement, w: number, h: number, opti
   root.render(<Stage town={town} />);
   return {
     town,
-    resize(width, height) {
+    resize(width, height, inset, on) {
       if (width === 0 || height === 0) return;
       store.getState().setSize(width, height);
-      town.resize(width, height);
+      town.resize(width, height, inset, on);
     },
     close() {
       town.dispose();

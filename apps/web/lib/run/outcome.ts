@@ -1,5 +1,28 @@
-import type { RunState } from "@reachable/run";
+import type { HasItem, LeadView, RunState, VerdictSet } from "@reachable/run";
 import { rupees, shopName, type Translate } from "@/lib/i18n/index.ts";
+
+/** It has the item, for more than the buyer wants to pay: worth telling, but not what they are looking for. */
+export const overLimit = (state: RunState, lead: Pick<LeadView, "lead_id">): boolean => {
+  const [verdict, most] = [state.verdicts[lead.lead_id], state.brief?.budget_inr];
+  return verdict?.has_item === "yes" && verdict.price_inr !== undefined && most !== undefined && verdict.price_inr > most;
+};
+
+export type AnswerWord = HasItem | "over" | "unsaid";
+/** The word for what a shop said (`verdict.*`). A shop that picked up and never said is not one we never reached. */
+export function answerOf(state: RunState, lead: Pick<LeadView, "lead_id">): AnswerWord {
+  if (overLimit(state, lead)) return "over";
+  const said = state.verdicts[lead.lead_id]?.has_item ?? "unknown";
+  return said === "unknown" && state.calls.some((c) => c.lead_id === lead.lead_id && c.ended?.reached) ? "unsaid" : said;
+}
+/** They have it, and no price was confirmed. The page says so: a blank would look like an oversight. */
+export const unpriced = (verdict: Pick<VerdictSet, "has_item" | "price_inr"> | null | undefined) => verdict?.has_item === "yes" && verdict.price_inr === undefined;
+
+/** The shops to go to, best first as the summary has them. One over the limit is only among them if there is nothing else. */
+export function toGoTo(state: RunState, called: readonly LeadView[]): LeadView[] {
+  const picked = (state.summary?.picks ?? []).flatMap((p) => called.filter((l) => l.lead_id === p.lead_id));
+  const within = picked.filter((l) => !overLimit(state, l));
+  return within.length > 0 ? within : picked;
+}
 
 /** How a single call went, in as much detail as a title needs. */
 export type Outcome =

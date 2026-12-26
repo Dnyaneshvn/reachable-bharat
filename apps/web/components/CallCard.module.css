@@ -17,6 +17,7 @@
 .sure[data-verdict="yes"] strong { color: var(--leaf); }
 .talk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--space-5); }
 .talk > * { flex: 1; min-height: 0; }
+.voices { padding-bottom: var(--space-3); }
 .slip { margin-top: calc(-1 * var(--space-4)); --slip-pad: var(--space-4) 0 var(--space-5); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-5); }
 .actions > * { flex: 1 1 12rem; }

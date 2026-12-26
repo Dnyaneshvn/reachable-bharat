@@ -8,6 +8,7 @@ import css from "./Ticker.module.css";
 import { isPending, Said } from "./Said.tsx";
 import { ShopName } from "./ShopName.tsx";
 import { ToneChip } from "./Transcript.tsx";
+import { answerOf } from "@/lib/run/outcome.ts";
 
 /** The latest call in three lines: who, what was just said, and what it means in English. */
 export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: Translate }) {
@@ -19,7 +20,7 @@ export function Ticker({ state, clock, t }: { state: RunState; clock: Clock; t: 
   const turn = call.turns.at(-1);
   const tone = turn && call.tones[turn.turn_id];
   const connected = call.status === "connected";
-  const status = judged ? t(`verdict.${judged.has_item}`) : call.ended && connected ? t("status.ended") : call.status ? t(`status.${call.status}`) : t("status.dialing");
+  const status = judged ? t(`verdict.${answerOf(state, lead)}`) : call.ended && connected ? t("status.ended") : call.status ? t(`status.${call.status}`) : t("status.dialing");
   return (
     <section className={css.ticker} data-verdict={judged?.has_item} aria-live="off">
       <div className={css.mark}>

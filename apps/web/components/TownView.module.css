@@ -7,6 +7,11 @@
 /* The camera goes up as the page does, and what it saw fades into the page. The picture under it must not show through. */
 .town[data-ready] .poster { visibility: hidden; transition: visibility 0s var(--time-slow); }
 
+/* India, until the globe is there, or instead of it. It fades into the picture of the town. */
+.poster[data-sky] { transition: opacity var(--time-slow) linear; }
+.poster[data-off] { opacity: 0; }
+.veil { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
+
 .labels { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .town[data-ready]:not([data-falling]) .labels { opacity: calc(1 - 1.6 * var(--gone, 0)); transition: opacity var(--time-slow) linear; }
 .labels li { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: var(--text-small); line-height: 1.2; }
@@ -27,6 +32,10 @@
 .place[data-town] > span { font-size: var(--text-title); font-weight: 520; font-stretch: 100%; color: var(--ink-1); }
 
 .labels .you > span { color: var(--marigold); font-weight: 560; }
+/* From orbit it names the point, on the side of the sea. */
+.town[data-up] .labels .you > span { transform: none !important; translate: calc(-100% - 20px) -50%; visibility: inherit !important; padding: 2px 7px; background: color-mix(in srgb, var(--ink-900) 72%, transparent); color: var(--ink-1); }
+.place[data-area] > span { font-size: var(--text-small); letter-spacing: 0.02em; color: var(--ink-2); }
+.town[data-up] :is(.you i, .place) { display: none; }
 .you i { background: var(--marigold); border: 0; }
 
 /* How the search grows: the one label on the map with a surface of its own. */

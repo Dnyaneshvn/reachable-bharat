@@ -6,6 +6,7 @@ import type { Translate } from "@/lib/i18n/index.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import { levelsFromSpeech, type Levels } from "@/lib/run/levels.ts";
 import { speeches } from "@/lib/run/speech.ts";
+import type { Voices } from "@/lib/run/voices.ts";
 import { color } from "@/lib/tokens.ts";
 import css from "./Waveforms.module.css";
 
@@ -15,9 +16,9 @@ const GAP = 2;
 const WINDOW_MS = 40_000;
 
 /** The whole call as two strips on one time axis: the agent above, the shopkeeper below. */
-export function Waveforms({ events, call, clock, playing, levels, t }: { events: readonly RunEvent[]; call: CallState; clock: Clock; playing: boolean; levels?: Levels | undefined; t: Translate }) {
+export function Waveforms({ events, call, clock, playing, levels, voices, t }: { events: readonly RunEvent[]; call: CallState; clock: Clock; playing: boolean; levels?: Levels | undefined; voices?: Voices | null | undefined; t: Translate }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const spoken = useMemo(() => speeches(events, call), [events, call]);
+  const spoken = useMemo(() => speeches(events, call, voices), [events, call, voices]);
 
   useEffect(() => {
     const el = canvas.current;

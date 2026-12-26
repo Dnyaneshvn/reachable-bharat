@@ -1,11 +1,11 @@
 "use client";
 
-import { activeCall, initialState, openProposal, reduce, type RunEvent, type RunState } from "@reachable/run";
+import { activeCall, initialState, openProposal, openQuestion, reduce, type RunEvent, type RunState } from "@reachable/run";
 import type { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveClock } from "@/lib/run/clock.ts";
 import { LevelTape } from "@/lib/run/levels.ts";
-import { answerProposal, ApiProblem, beginCalls, planSearch, runEvents, stopSearch, takeCall, type LiveRoom, type SearchRequest } from "./api.ts";
+import { answerProposal, ApiProblem, beginCalls, planSearch, replyTo, runEvents, skipQuestions, stopSearch, takeCall, type LiveRoom, type SearchRequest } from "./api.ts";
 import { Meter } from "./meter.ts";
 import { askForMic, micProblem, openRoom, speakInto } from "./room.ts";
 
@@ -33,9 +33,13 @@ class Session {
   mic: MediaStreamTrack | null = null;
   meter: Meter | null = null;
   audio: HTMLMediaElement[] = [];
+  /** An answer is on its way to the backend, so the next move is its. */
+  replied = false;
   readonly tape = new LevelTape();
   /** The shops the visitor answers for. */
   readonly takes = new Set<string>();
+
+  look: (() => void) | null = null;
 
   hush() {
     this.mic?.stop();
@@ -71,6 +75,8 @@ export function useSearch() {
   const [begun, setBegun] = useState(false);
   /** An answer to the open question is on its way. */
   const [answering, setAnswering] = useState(false);
+  /** What was just tapped, until it comes back as an event. `null`: "search anyway". */
+  const [reply, setReply] = useState<{ id: string; text: string | null } | null>(null);
   /** The shops the visitor answers for. */
   const [taken, setTaken] = useState<readonly string[]>([]);
   const [speaking, setSpeaking] = useState(false);
@@ -102,6 +108,7 @@ export function useSearch() {
     setHitch(null);
     setBegun(false);
     setAnswering(false);
+    setReply(null);
     setTaken([]);
     setSpeaking(false);
     setMuffled(false);
@@ -128,6 +135,10 @@ export function useSearch() {
       }
       if (s.state === before) return;
       setState(s.state);
+      if (s.state.questions !== before.questions) {
+        s.replied = openQuestion(s.state) === null;
+        setReply(null);
+      }
       if (!openProposal(s.state)) setAnswering(false);
       // The visitor's own call is over: stop listening at once.
       const was = activeCall(before);
@@ -138,6 +149,8 @@ export function useSearch() {
       if (s.state.ended) finish(null);
     };
     const catchUp = async () => take(await runEvents(s.runId, s.state.events.at(-1)?.seq), true);
+
+    s.look = () => void catchUp().catch(() => {});
 
     enter.current = async (live) => {
       const room = await openRoom({
@@ -179,10 +192,12 @@ export function useSearch() {
     }
 
     void (async () => {
-      const asked = Date.now();
-      let heard = asked;
+      let since = Date.now();
+      let heard = since;
       while (s.open) {
-        if (!s.state.brief && Date.now() - asked > NO_WORKER_MS) return refuse(s, { kind: "offline" });
+        // While a question is open it is the buyer who takes their time.
+        if (openQuestion(s.state) && !s.replied) since = Date.now();
+        if (!s.state.brief && Date.now() - since > NO_WORKER_MS) return refuse(s, { kind: "offline" });
         // Before the plan is there it is fetched even with a room: a busy worker can write it down and fail to send it.
         if (s.room && s.state.brief) heard = Date.now();
         else {
@@ -225,6 +240,25 @@ export function useSearch() {
       setAnswering(false);
       setHitch("answer");
     });
+  }, []);
+
+  /** Answers the open question. With null, no more of them. */
+  const say = useCallback((id: string, answer: { option_id: string; text: string } | { text: string } | null) => {
+    const s = session.current;
+    if (!s?.open) return;
+    setReply({ id, text: answer?.text ?? null });
+    setHitch(null);
+    s.replied = true;
+    (answer === null ? skipQuestions(s.runId) : replyTo(s.runId, id, "option_id" in answer ? { option_id: answer.option_id } : { text: answer.text })).then(
+      // Without a room, don't wait for the next look at the events.
+      () => s.look?.(),
+      () => {
+        if (session.current !== s) return;
+        s.replied = false;
+        setReply(null);
+        setHitch("answer");
+      },
+    );
   }, []);
 
   /** Asks for the microphone first, so that the permission doesn't use up the ringing. Nothing is sent before `pickUp`. */
@@ -286,7 +320,7 @@ export function useSearch() {
     setProblem(null);
   }, []);
 
-  return { status, problem, hitch, state, clock, levels, begun, answering, taken, speaking, muffled, muted, plan, begin, answer, take, pickUp, hangUp, mute, unmuffle, leave };
+  return { status, problem, hitch, state, clock, levels, begun, answering, reply, taken, speaking, muffled, muted, plan, begin, answer, say, take, pickUp, hangUp, mute, unmuffle, leave };
 }
 
 export type LiveSearch = ReturnType<typeof useSearch>;

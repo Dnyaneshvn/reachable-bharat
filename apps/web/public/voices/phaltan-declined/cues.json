@@ -1,0 +1,132 @@
+{
+ "run": "phaltan-declined",
+ "source": "bulbul",
+ "calls": {
+  "call-1": {
+   "file": "call-1.webm",
+   "file_m4a": "call-1.m4a",
+   "duration_ms": 22887,
+   "turns": [
+    {
+     "turn_id": "call-1-t1",
+     "speaker": "agent",
+     "start_ms": 581,
+     "end_ms": 8402,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t2",
+     "speaker": "shop",
+     "start_ms": 9011,
+     "end_ms": 12842,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t3",
+     "speaker": "agent",
+     "start_ms": 14066,
+     "end_ms": 15919,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t4",
+     "speaker": "shop",
+     "start_ms": 17798,
+     "end_ms": 19502,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t5",
+     "speaker": "agent",
+     "start_ms": 20850,
+     "end_ms": 22487,
+     "voiced": true
+    }
+   ]
+  },
+  "call-3": {
+   "file": "call-3.webm",
+   "file_m4a": "call-3.m4a",
+   "duration_ms": 36137,
+   "turns": [
+    {
+     "turn_id": "call-3-t1",
+     "speaker": "agent",
+     "start_ms": 601,
+     "end_ms": 7435,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t2",
+     "speaker": "shop",
+     "start_ms": 7751,
+     "end_ms": 10117,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t3",
+     "speaker": "agent",
+     "start_ms": 11721,
+     "end_ms": 17057,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t4",
+     "speaker": "shop",
+     "start_ms": 18260,
+     "end_ms": 21882,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t5",
+     "speaker": "agent",
+     "start_ms": 23351,
+     "end_ms": 25713,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t6",
+     "speaker": "shop",
+     "start_ms": 26456,
+     "end_ms": 30452,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-3-t7",
+     "speaker": "agent",
+     "start_ms": 32432,
+     "end_ms": 35737,
+     "voiced": true
+    }
+   ]
+  },
+  "call-4": {
+   "file": "call-4.webm",
+   "file_m4a": "call-4.m4a",
+   "duration_ms": 16198,
+   "turns": [
+    {
+     "turn_id": "call-4-t1",
+     "speaker": "agent",
+     "start_ms": 681,
+     "end_ms": 7005,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-4-t2",
+     "speaker": "shop",
+     "start_ms": 8492,
+     "end_ms": 11748,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-4-t3",
+     "speaker": "agent",
+     "start_ms": 13018,
+     "end_ms": 15798,
+     "voiced": true
+    }
+   ]
+  }
+ }
+}

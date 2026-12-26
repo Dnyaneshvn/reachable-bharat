@@ -1,4 +1,6 @@
 /** The baked map files (scripts/bake-map.ts). */
+import type { TownId } from "./towns.ts";
+
 export interface TownData {
   unit: number;
   /** [road class, x0, y0, dx1, dy1, …] */
@@ -12,6 +14,8 @@ export interface PlaceName {
   x: number;
   y: number;
   town: boolean;
+  /** Part of a town: named in the streets too, and not only from high up. */
+  area?: boolean;
   en: string;
   mr?: string;
   hi?: string;
@@ -30,9 +34,10 @@ async function json<T>(name: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const loadTown = (name: "phaltan" | "baramati") => json<TownData>(name);
-/** The main roads for 50 km around, for the way down from orbit. */
-export const loadWeb = () => json<{ unit: number; roads: number[][] }>("web");
+export const loadTown = (name: TownId) => json<TownData>(name);
+/** The main roads for 50 km around, for the way down from orbit. Phaltan's reach as far as Baramati. */
+export const webOf = (name: TownId) => (name === "pune" ? "pune-web" : "web");
+export const loadWeb = (name: TownId) => json<{ unit: number; roads: number[][] }>(webOf(name));
 export const loadRegion = () => json<RegionData>("region");
 
 /** Undoes the delta encoding. Returns x, y pairs in metres. */

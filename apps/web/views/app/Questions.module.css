@@ -1,0 +1,51 @@
+.page { margin-block: auto; padding-block: var(--space-5); }
+.top { position: relative; padding: 0 var(--right) var(--space-4) var(--text); }
+.you { position: absolute; left: calc(var(--rail) - 4.5px); top: 0.75rem; width: 9px; height: 9px; background: var(--marigold); }
+.top h1 { font: 400 1.875rem / 1.28 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.sentence { margin-top: var(--space-2); font: 400 1.0625rem / 1.6 var(--font-display); color: var(--ink-3); }
+.sentence > span { white-space: nowrap; }
+.sentence > span + span::before { content: " "; white-space: normal; }
+.sentence i { margin-inline: 0.45em 0.15em; font-style: normal; }
+.sentence b { font-weight: 400; color: var(--ink-2); }
+/* An answer lights up where it settles, and stays marked as one. */
+.sentence b[data-new] { color: var(--ink-1); box-shadow: inset 0 -1.5px color-mix(in srgb, var(--sodium) 55%, transparent); animation: settle 1.4s linear; }
+@keyframes settle { from, 40% { color: var(--sodium); box-shadow: inset 0 -1.5px var(--sodium); } }
+
+.list > li { position: relative; padding: var(--space-3) var(--right) var(--space-3) var(--text); }
+.list > li::after { content: ""; position: absolute; inset: 0 var(--right) auto var(--text); height: 1px; background: var(--hair); }
+.n { position: absolute; left: var(--number); top: 0.95rem; font: 400 var(--text-micro) / 1.6 var(--font-mono); color: var(--ink-3); }
+.list > li[data-open] .n { top: 1.5rem; color: var(--sodium); }
+.done { font-size: var(--text-small); line-height: 1.5; color: var(--ink-3); }
+.done b { font-weight: 520; color: var(--ink-1); }
+.wait { color: var(--ink-3); font-size: var(--text-small); }
+.wait p { animation: late 0.4s 0.5s linear both; }
+
+.open { padding-top: var(--space-2); animation: late var(--time-base) linear; }
+@keyframes late { from { opacity: 0; } }
+.open h2 { font: 400 1.5rem / 1.35 var(--font-display); color: var(--ink-1); text-wrap: balance; outline: none; }
+.open ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin-top: var(--space-2); }
+.open li { position: relative; }
+/* The same dot that parts the sentence they will end up in. */
+.open li + li::before { content: "·"; position: absolute; left: calc(var(--space-5) / -2); top: 50%; translate: -50% -50%; color: var(--ink-3); }
+.open li button { min-height: 48px; font-size: 1.0625rem; color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--sodium); text-decoration-thickness: 1.5px; text-underline-offset: 7px; }
+.open li button:hover { color: var(--sodium); }
+.open li button:disabled { color: var(--ink-3); text-decoration-color: transparent; cursor: default; }
+.open li button[data-sent] { color: var(--sodium); text-decoration-color: var(--sodium); }
+.own { display: flex; align-items: baseline; gap: var(--space-4); max-width: 22rem; margin-top: var(--space-1); }
+.own input { flex: 1; min-width: 0; height: 44px; border-bottom: 1px solid var(--ink-400); font-size: 1rem; outline: none; caret-color: var(--sodium); }
+.own input:focus { border-color: var(--sodium); box-shadow: 0 1px var(--sodium); }
+.own input::placeholder { color: var(--ink-3); opacity: 1; }
+.own button { min-height: 44px; color: var(--ink-1); }
+.skip { padding: var(--space-2) var(--right) 0 var(--text); }
+.skip button { min-height: 44px; font-size: var(--text-small); color: var(--ink-2); text-decoration: underline dotted; text-decoration-color: var(--ink-3); text-underline-offset: 5px; }
+.skip button:hover { color: var(--ink-1); }
+.skip button:disabled { text-decoration: none; color: var(--ink-3); cursor: default; }
+
+@media (max-width: 759px) {
+  .page { margin-bottom: 0; padding-block: var(--space-3) var(--space-2); }
+  .top { padding-bottom: var(--space-3); }
+  .top h1 { font-size: 1.5rem; }
+  .you { top: 0.55rem; }
+  .open h2 { font-size: 1.3125rem; }
+}
+@media (prefers-reduced-motion: reduce) { .sentence b[data-new], .open, .wait p { animation: none; } }

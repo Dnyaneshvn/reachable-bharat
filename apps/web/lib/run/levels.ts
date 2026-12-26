@@ -41,3 +41,7 @@ export class LevelTape implements Levels {
     return i >= 0 && t - this.#times[i]! < 200 ? this.#levels[who][i]! : 0;
   }
 }
+
+/** RMS to a bar height, 0 to 1. Speech spans -50 to -10 dBFS; room noise below that draws nothing. */
+export const loudness = (rms: number) =>
+  rms <= 0 ? 0 : Math.min(1, Math.max(0, (20 * Math.log10(rms) + 50) / 40));

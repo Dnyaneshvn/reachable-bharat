@@ -1,4 +1,5 @@
 import type { CallState, CallTurn, RunEvent, Speaker } from "@reachable/run";
+import type { Voices } from "./voices.ts";
 
 /** One turn being spoken, in ms since the epoch on the run's own clock. */
 export interface Speech {
@@ -47,8 +48,9 @@ const spokenMs = (text: string) => rhythm(text).weight * MS_PER_BEAT;
 /**
  * When each turn was spoken. An agent turn's `at` is when it starts; a shop turn's final `at` is when it
  * ends (backend-01 handoff). The other end is estimated from the text and never overlaps the next turn.
+ * Where the run has voices, they say it exactly.
  */
-export function speeches(events: readonly RunEvent[], call: CallState): Speech[] {
+export function speeches(events: readonly RunEvent[], call: CallState, voices?: Voices | null): Speech[] {
   const heard = new Map<string, number>();
   for (const e of events) {
     if (e.type !== "call.turn" || e.call_id !== call.call_id || heard.has(e.turn_id)) continue;
@@ -65,7 +67,12 @@ export function speeches(events: readonly RunEvent[], call: CallState): Speech[]
     if (before && before.to > span.from - 120) before.to = Math.max(before.from + 200, span.from - 120);
     out.push({ turn_id: turn.turn_id, speaker: turn.speaker, text: turn.text, from: span.from, to: Math.min(span.to, ended) });
   }
-  return out;
+  return voices ? out.map((s) => ({ ...s, ...ends(voices, s.turn_id) })) : out;
+}
+
+function ends(voices: Voices, turn: string) {
+  const span = voices.turns.get(turn);
+  return span?.voiced ? { from: span.from, to: span.to } : undefined;
 }
 
 /** Loudness from 0 to 1 at time `t`. Zero outside the turn. */

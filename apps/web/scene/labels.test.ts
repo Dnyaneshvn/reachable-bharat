@@ -74,3 +74,17 @@ test("a name steps further out when threads take every spot beside its mark", ()
   const at = arrange({ ...layout, shops: [shop], threads: streets }, sizes, new Map()).get("tanmay")!;
   for (const y of [408, 450, 492]) expect(Math.abs(at.y - y)).toBeGreaterThan(name.h / 2);
 });
+
+test("the parts of a city keep their order, and the one being asked about is always named", () => {
+  const areas = [{ id: "north", x: 700, y: 300, town: false, area: true, asked: true }, { id: "south", x: 705, y: 350, town: false, area: true }];
+  const at = arrange({ ...layout, places: areas }, new Map([...sizes, ["north", name], ["south", name]]), new Map());
+  expect(at.get("north")).toBeTruthy();
+  const [north, south] = [at.get("north"), at.get("south")];
+  if (south) expect(north!.y).toBeLessThan(south.y);
+});
+
+test("only the newest thread between shops carries the word", () => {
+  const arc = (id: string, y: number) => ({ id, kind: "referral" as const, points: line({ x: 300, y }, { x: 900, y }), drawn: true });
+  const at = arrange({ ...layout, shops: [], threads: [arc("r-1", 200), arc("r-2", 500)] }, new Map([["r-1", name], ["r-2", name]]), new Map());
+  expect([at.get("r-1") ?? null, at.get("r-2") ?? null]).toEqual([null, expect.anything()]);
+});

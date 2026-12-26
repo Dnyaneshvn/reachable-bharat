@@ -7,6 +7,7 @@ import { Button } from "./Button.tsx";
 import css from "./ConsentCard.module.css";
 import { Mark } from "./Mark.tsx";
 import { ShopName } from "./ShopName.tsx";
+import { answerOf } from "@/lib/run/outcome.ts";
 
 interface Props {
   state: RunState;
@@ -47,7 +48,7 @@ export function ConsentCard({ state, answer, recorded = null, instead, t }: Prop
             <li key={l.lead_id} data-verdict={l.verdict!.has_item}>
               <Mark small seed={markSeed(l.run, l.shop.id)} look={l.verdict!.has_item} />
               <p><ShopName shop={l.shop} lang={t.lang} /></p>
-              <p>{t(`verdict.${l.verdict!.has_item}`)}</p>
+              <p>{t(`verdict.${answerOf(state, l)}`)}</p>
             </li>
           ))}
         </ul>

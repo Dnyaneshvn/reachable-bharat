@@ -20,12 +20,11 @@
 .ask { align-self: end; }
 .line { color: var(--ink-2); margin-bottom: var(--space-3); }
 .ask h1 { font: 400 var(--text-display) / var(--leading-display) var(--font-display); text-wrap: balance; letter-spacing: -0.005em; }
-.field { display: flex; align-items: center; margin-top: var(--space-5); border-bottom: 2px solid var(--sodium); }
+.field { min-height: 62px; font-size: var(--text-line); position: relative; display: flex; align-items: center; margin-top: var(--space-5); border-bottom: 2px solid var(--sodium); }
 .field:focus-within { box-shadow: 0 2px var(--sodium); }
-.field input { flex: 1; min-width: 0; height: 60px; font-size: var(--text-line); outline: none; caret-color: var(--sodium); }
-.field input::placeholder { color: var(--ink-3); opacity: 1; }
-.field button { width: 56px; height: 56px; display: grid; place-items: center; color: var(--sodium); }
-.field button:hover { color: var(--marigold); }
+.field[data-listening] { border-color: var(--ink-400); box-shadow: none; }
+.field button[type="submit"] { width: 56px; height: 56px; display: grid; place-items: center; color: var(--sodium); }
+.field button[type="submit"]:hover { color: var(--marigold); }
 .field button:focus-visible { outline-offset: -4px; }
 .field svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 
@@ -38,6 +37,7 @@
 .found { display: grid; align-items: end; }
 .stopped { display: grid; align-items: end; font-size: var(--text-line); line-height: var(--leading-line); }
 .own { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; }
+.own[data-under] { margin-top: 0; }
 .own a { display: inline-block; padding-block: 6px; color: var(--ink-2); text-underline-offset: 3px; }
 .own a:hover { color: var(--ink-1); text-decoration-thickness: 2px; }
 .note { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
@@ -55,7 +55,6 @@
   .ticker > :first-child:not(.recorded) { min-height: 9.5rem; }
   .ask { grid-row: 3; }
   .line { display: none; }
-  .field { margin-top: var(--space-2); }
-  .field input { height: 52px; }
-  .field button { width: 48px; height: 48px; margin-right: -10px; }
+  .field { min-height: 54px; margin-top: var(--space-2); }
+  .field button[type="submit"] { width: 48px; height: 48px; margin-right: -10px; }
 }

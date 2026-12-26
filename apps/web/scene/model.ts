@@ -1,5 +1,6 @@
 /** What the town shows, folded from the run. Pure: the same state always gives the same picture. */
 import { shopState, type CallStatus, type RunState, type ShopState, type Speaker } from "@reachable/run";
+import { overLimit } from "@/lib/run/outcome.ts";
 import { project } from "@/lib/map/project.ts";
 import { isApprox } from "@/lib/run/flags.ts";
 
@@ -29,6 +30,8 @@ export interface ThreadView {
 
 export interface SceneModel {
   origin: { x: number; z: number };
+  /** Where the search asks to go, while it asks. */
+  target: { x: number; z: number } | null;
   shops: ShopView[];
   threads: ThreadView[];
   active: string | null;
@@ -50,7 +53,8 @@ export function sceneModel(state: RunState, speaking: Speaker | null): SceneMode
     seed: markSeed(run, lead.shop.id),
     name: lead.shop.name,
     ...flat(lead.shop.place),
-    state: shopState(state, lead.lead_id),
+    // Green is the way to go, so a shop over the buyer's limit steps back like one without it. The list says why.
+    state: overLimit(state, lead) && shopState(state, lead.lead_id) === "yes" ? "no" : shopState(state, lead.lead_id),
     approx: isApprox(lead.shop.place),
   }));
   const at = new Map(shops.map((s) => [s.id, s]));
@@ -66,6 +70,8 @@ export function sceneModel(state: RunState, speaking: Speaker | null): SceneMode
     const shop = at.get(leadId);
     if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status, approx: shop.approx });
   }
+  const asked = state.proposals.at(-1);
+  const to = asked?.accepted === null ? asked.to_area : undefined;
   const active = shops.find((s) => s.state === "dialing" || s.state === "connected")?.id ?? null;
-  return { origin: flat(state.started?.origin ?? { lat: 17.9908, lng: 74.4299 }), shops, threads, active, speaking };
+  return { origin: flat(state.started?.origin ?? { lat: 17.9908, lng: 74.4299 }), target: to ? flat(to) : null, shops, threads, active, speaking };
 }

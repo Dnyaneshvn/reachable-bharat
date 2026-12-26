@@ -1,0 +1,22 @@
+{
+  "run": "demo-found",
+  "towns": [
+    {"id": "pune", "name": "Pune", "name_local": "पुणे", "state": "Maharashtra", "languages": ["mr-IN", "hi-IN", "gu-IN"], "center": {"name": "Narhe", "lat": 18.4447, "lng": 73.8217}},
+    {"id": "phaltan", "name": "Phaltan", "name_local": "फलटण", "state": "Maharashtra", "languages": ["mr-IN", "te-IN", "hi-IN", "gu-IN", "ta-IN", "kn-IN", "bn-IN"], "center": {"name": "Phaltan", "lat": 17.9908, "lng": 74.4299}},
+    {"id": "baramati", "name": "Baramati", "name_local": "बारामती", "state": "Maharashtra", "languages": ["mr-IN", "hi-IN"], "center": {"name": "Baramati", "lat": 18.1479, "lng": 74.5734}}
+  ],
+  "questions": {
+    "mr-IN": [
+      {"question_id": "q-size", "about": "size", "text": "किती लिटरचा कुकर हवा आहे?", "text_en": "What size of cooker?", "options": [{"id": "size-1", "label": "3 लिटर"}, {"id": "size-2", "label": "5 लिटर"}, {"id": "any", "label": "कोणताही चालेल"}]},
+      {"question_id": "q-price", "about": "budget", "text": "जास्तीत जास्त किती रुपये द्याल?", "text_en": "What's the most you want to pay?", "options": [{"id": "up-to-1000", "label": "₹1,000 पर्यंत"}, {"id": "up-to-2000", "label": "₹2,000 पर्यंत"}, {"id": "any", "label": "कितीही"}]}
+    ],
+    "hi-IN": [
+      {"question_id": "q-size", "about": "size", "text": "कितने लीटर का कुकर चाहिए?", "text_en": "What size of cooker?", "options": [{"id": "size-1", "label": "3 लीटर"}, {"id": "size-2", "label": "5 लीटर"}, {"id": "any", "label": "कोई भी चलेगा"}]},
+      {"question_id": "q-price", "about": "budget", "text": "ज़्यादा से ज़्यादा कितने रुपये देंगे?", "text_en": "What's the most you want to pay?", "options": [{"id": "up-to-1000", "label": "₹1,000 तक"}, {"id": "up-to-2000", "label": "₹2,000 तक"}, {"id": "any", "label": "कितना भी"}]}
+    ],
+    "en-IN": [
+      {"question_id": "q-size", "about": "size", "text": "What size of cooker?", "text_en": "What size of cooker?", "options": [{"id": "size-1", "label": "3 litre"}, {"id": "size-2", "label": "5 litre"}, {"id": "any", "label": "Any is fine"}]},
+      {"question_id": "q-price", "about": "budget", "text": "What's the most you want to pay?", "text_en": "What's the most you want to pay?", "options": [{"id": "up-to-1000", "label": "Up to ₹1,000"}, {"id": "up-to-2000", "label": "Up to ₹2,000"}, {"id": "any", "label": "Any price"}]}
+    ]
+  }
+}

@@ -3,6 +3,11 @@ import type { SceneModel } from "@/scene/model.ts";
 import type { Shot } from "@/scene/town.ts";
 
 const FAR = 8000;
+type Spot = SceneModel["origin"];
+/** In another town than the buyer's. */
+const isFar = (m: SceneModel, s: Spot) => Math.hypot(s.x - m.origin.x, s.z - m.origin.z) > FAR;
+/** The place a question is about, if that is across the same city: then both ends fit in one picture. */
+const across = (m: SceneModel) => (m.target && !isFar(m, m.target) ? [m.target] : []);
 
 const active = (m: SceneModel) => m.shops.find((s) => s.id === m.active);
 
@@ -16,7 +21,7 @@ export function landingShot(m: SceneModel, phone: boolean): Shot {
   };
 }
 
-/** Baramati's market, for when no shop there is on the map yet. */
+/** Baramati's market, where the landing goes before any shop there is on the map. */
 const BARAMATI = { x: 15_193, z: -17_384 };
 
 /** `asks`: this run stops for a question, and its card needs the right side of the screen. The map holds still then, so the
@@ -25,7 +30,7 @@ const BARAMATI = { x: 15_193, z: -17_384 };
  * The landing's camera goes where the calls are: to the next town with them, or because the visitor named it. */
 export function heroShot(visit: boolean, asks: boolean) {
   return (m: SceneModel, phone: boolean): Shot => {
-    const away = m.shops.filter((s) => Math.hypot(s.x, s.z) > FAR);
+    const away = m.shops.filter((s) => isFar(m, s));
     const there = visit || away.some((s) => s.state !== "unreached");
     const near = landingShot({ ...m, shops: m.shops.filter((s) => !away.includes(s)) }, phone);
     if (!there) return asks && !phone ? { ...near, safe: [0.3, 0.14, 0.56, 0.48] } : near;
@@ -51,9 +56,9 @@ function besideCard(m: SceneModel, phone: boolean): Shot {
 
 /** The buyer agreed: out over the road between the towns. Nothing covers the map. */
 function leavingShot(m: SceneModel, phone: boolean): Shot {
-  const away = m.shops.filter((s) => Math.hypot(s.x, s.z) > FAR);
+  const away = m.shops.filter((s) => isFar(m, s));
   const safe = phone ? ([0.16, 0.14, 0.84, 0.6] as const) : ([0.15, 0.15, 0.75, 0.75] as const);
-  return { points: [m.origin, ...away], safe, minSpan: away.length > 0 ? 5000 : 900 };
+  return { points: [m.origin, ...away, ...across(m)], safe, minSpan: away.length > 0 ? 5000 : 900 };
 }
 
 /** The shop that has it and the town around it, if any; else the whole search. A phone has room for the shop only. */
@@ -67,7 +72,7 @@ function ledgerShot(m: SceneModel, phone: boolean): Shot {
 
 /** The landing's story: the map has its own half of the page, or the top of a phone. */
 export function storyShot(m: SceneModel): Shot {
-  const away = m.shops.some((s) => Math.hypot(s.x, s.z) > FAR);
+  const away = m.shops.some((s) => isFar(m, s));
   return { points: [m.origin, ...m.shops], // Baramati's own name stands above its shops.
     safe: away ? [0.17, 0.32, 0.83, 0.82] : [0.17, 0.2, 0.78, 0.8], minSpan: away ? 5000 : 800, lean: active(m) };
 }
@@ -75,7 +80,7 @@ export function storyShot(m: SceneModel): Shot {
 export const SHOTS: Record<Phase, (m: SceneModel, phone: boolean) => Shot> = {
   brief: (m, phone) => ({ ...besideCard(m, phone), ...(phone && { safe: [0.2, 0.09, 0.8, 0.15] as const }) }),
   call: callShot,
-  gate: besideCard,
+  gate: (m, phone) => ({ ...besideCard(m, phone), points: [m.origin, ...m.shops, ...across(m)] }),
   leaving: leavingShot,
   ledger: ledgerShot,
   stopped: leavingShot,
@@ -86,8 +91,9 @@ export function workShot(now: Phase, asking: boolean) {
   return (m: SceneModel, phone: boolean): Shot => {
     const safe = phone ? ([0.2, 0.24, 0.8, 0.86] as const) : ([0.16, 0.2, 0.84, 0.82] as const);
     if (asking) return { points: [m.origin], safe, minSpan: phone ? 900 : 1500 };
-    const away = m.shops.filter((s) => Math.hypot(s.x, s.z) > FAR);
-    if (now === "leaving") return { points: [m.origin, ...(away.length > 0 ? away : [BARAMATI])], safe, minSpan: 5000 };
+    const away = m.shops.filter((s) => isFar(m, s));
+    if (across(m).length > 0 && (now === "gate" || now === "leaving" || now === "stopped")) return { points: [m.origin, ...m.shops, ...across(m)], safe: phone ? [0.2, 0.34, 0.8, 0.86] : safe, minSpan: 760 };
+    if (now === "leaving") return { points: [m.origin, ...(away.length > 0 ? away : [m.target ?? BARAMATI])], safe, minSpan: 5000 };
     const yes = m.shops.filter((s) => s.state === "yes");
     const far = now === "ledger" ? away.some((s) => yes.includes(s)) : away.some((s) => s.state !== "unreached");
     // Across the town it is in, never both: at that distance no shop could be told from another.

@@ -14,6 +14,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
 import { project } from "../lib/map/project.ts";
+import { PUNE_AREAS } from "../lib/map/towns.ts";
 
 type Box = { s: number; w: number; n: number; e: number };
 type Pt = [number, number];
@@ -30,13 +31,20 @@ const OUT = new URL("../public/map/", import.meta.url);
 const AGENT = "map-bake-script/1.0";
 const FOOTPRINTS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv";
 
-const TOWNS = [
-  { file: "phaltan", box: { s: 17.955, w: 74.395, n: 18.02, e: 74.475 }, centre: [74.4335, 17.991], reach: 2400, quadkey: "123301203" },
-  { file: "baramati", box: { s: 18.125, w: 74.545, n: 18.175, e: 74.605 }, centre: [74.5725, 18.1505], reach: 1700, quadkey: "123301212" },
-] as const;
+/** `parts`: where there are buildings, `reach` metres round each. `lanes`: the same for the small streets, if not everywhere. */
+interface Baked { file: string; box: Box; parts: { at: readonly [number, number]; reach: number }[]; quadkeys: string[]; lanes?: number }
+const TOWNS: Baked[] = [
+  { file: "phaltan", box: { s: 17.955, w: 74.395, n: 18.02, e: 74.475 }, parts: [{ at: [74.4335, 17.991], reach: 2400 }], quadkeys: ["123301203"] },
+  { file: "baramati", box: { s: 18.125, w: 74.545, n: 18.175, e: 74.605 }, parts: [{ at: [74.5725, 18.1505], reach: 1700 }], quadkeys: ["123301212"] },
+  // From Narhe to Market Yard. Every building and lane of that much city would be several megabytes.
+  { file: "pune", box: { s: 18.435, w: 73.795, n: 18.5, e: 73.89 }, parts: PUNE_AREAS.map(({ lng, lat }) => ({ at: [lng, lat] as const, reach: 780 })), quadkeys: ["123301202", "123301203"], lanes: 1300 },
+];
 const REGION: Box = { s: 17.9, w: 74.28, n: 18.26, e: 74.72 };
 /** The main roads for 50 km around, seen only on the way down from orbit (`scene/globe.ts`). */
 const WEB: Box = { s: 17.5, w: 73.9, n: 18.48, e: 74.96 };
+
+/** The same round Pune. */
+const PUNE_WEB: Box = { s: 18.1, w: 73.4, n: 18.85, e: 74.25 };
 
 /** 0 is the widest. The renderer picks width and brightness from this. */
 const ROAD_CLASS: Record<string, number> = {
@@ -151,20 +159,27 @@ function ringArea(p: Pt[]): number {
   return sum / 2;
 }
 
-/** Counter-clockwise rings, nearest to the centre first, so a slow phone can draw only the first few thousand. */
-async function buildings(town: (typeof TOWNS)[number], unit: number): Promise<number[][]> {
-  const [cx, cy] = project(town.centre[0], town.centre[1]);
+/** How far a point is from the nearest of the parts, and whether that is within its reach. */
+function nearest(town: Baked, [x, y]: Pt, reach?: number) {
+  const all = town.parts.map((p) => {
+    const [cx, cy] = project(p.at[0], p.at[1]);
+    return { d: Math.hypot(x - cx, y - cy), reach: reach ?? p.reach };
+  });
+  return { d: Math.min(...all.map((p) => p.d)), in: all.some((p) => p.d <= p.reach) };
+}
+
+/** Counter-clockwise rings, nearest to a centre first, so a slow phone can draw only the first few thousand. */
+async function buildings(town: Baked, unit: number): Promise<number[][]> {
   const { box } = town;
   const found: { d: number; row: number[] }[] = [];
-  const lines = createInterface({ input: createReadStream(await footprints(town.quadkey)).pipe(createGunzip()) });
-  for await (const text of lines) {
+  for (const quadkey of town.quadkeys) for await (const text of createInterface({ input: createReadStream(await footprints(quadkey)).pipe(createGunzip()) })) {
     const at = text.indexOf("[[[") + 3;
     const [lng, lat] = text.slice(at, text.indexOf("]", at)).split(",").map(Number) as Pt;
     if (lng < box.w || lng > box.e || lat < box.s || lat > box.n) continue;
     const ring = (JSON.parse(text) as { geometry: { coordinates: Pt[][] } }).geometry.coordinates[0]!;
     const pts = ring.map(([x, y]) => project(x, y));
-    const d = Math.hypot(pts[0]![0] - cx, pts[0]![1] - cy);
-    if (d > town.reach) continue;
+    const { d, in: near } = nearest(town, pts[0]!);
+    if (!near) continue;
     // Split at the far corner first: a closed ring has no baseline to simplify against.
     const mid = Math.floor(pts.length / 2);
     const slim = [...simplify(pts.slice(0, mid + 1), 1).slice(0, -1), ...simplify(pts.slice(mid), 1).slice(0, -1)];
@@ -188,7 +203,8 @@ await mkdir(OUT, { recursive: true });
 
 for (const town of TOWNS) {
   const osm = await overpass(`${town.file}.json`, `(way["highway"]${bbox(town.box)};way["waterway"]${bbox(town.box)};);out geom;`);
-  const data = { unit: 0.5, roads: roads(osm, 0.5, 1.5), water: water(osm, 0.5, 3), buildings: await buildings(town, 0.5) };
+  const some = town.lanes === undefined ? osm : osm.filter((el) => !isRoad(el) || ROAD_CLASS[el.tags!.highway!]! < 3 || (ROAD_CLASS[el.tags!.highway!]! < 4 && line(el).some((p) => nearest(town, p, town.lanes).in)));
+  const data = { unit: 0.5, roads: roads(some, 0.5, 1.5), water: water(osm, 0.5, 3), buildings: await buildings(town, 0.5) };
   console.log(`${town.file}: ${data.roads.length} roads, ${data.buildings.length} buildings`);
   await save(town.file, data);
 }
@@ -211,3 +227,5 @@ await save("region", {
 
 const web = await overpass("web.json", `way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]${bbox(WEB)};out geom;`);
 await save("web", { unit: 20, roads: roads(web, 20, 70) });
+const puneWeb = await overpass("pune-web.json", `way["highway"~"^(motorway|trunk|primary|secondary)$"]${bbox(PUNE_WEB)};out geom;`);
+await save("pune-web", { unit: 20, roads: roads(puneWeb, 20, 70) });

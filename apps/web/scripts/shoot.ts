@@ -5,9 +5,15 @@
  *   node scripts/shoot.ts review    design/review/*.png, for the design gate
  *   node scripts/shoot.ts landing   design/review/landing-*.png: every section, desktop and phone, English and Marathi
  *   node scripts/shoot.ts pricing   only the price, design/review/landing-5b-*.png and pricing-scroll.mp4 (needs ffmpeg)
- *   node scripts/shoot.ts work      public/map/work*.webp: the same for /app
+ *   node scripts/shoot.ts work      public/map/work-night*.webp: the same for /app
  *   node scripts/shoot.ts app       design/review/app-*.png: every state of /app. Build with any NEXT_PUBLIC_API_URL: the calls
  *                                   to it are answered here
+ *   node scripts/shoot.ts listen    design/review/listen-*.png: a recording heard, in /app, its result, /replay and on the landing
+ *                                   (the film with sound is `scripts/film.ts`)
+ *   node scripts/shoot.ts flow      design/review/flow-*.png and app-flow.mp4: from the globe to the first call. Needs `scripts/stand-in.ts`
+ *                                   and a site built for it (ffmpeg too)
+ *   node scripts/shoot.ts pune      design/review/pune-*.png: the recorded search across Pune. One of them: `pune phone-mr`
+ *   node scripts/shoot.ts pune-film design/review/app-pune.mp4: the same, the calls at 4× (ffmpeg too)
  *   node scripts/shoot.ts search    design/review/app-search-recorded.mp4: one recorded search from the question to the answer (needs ffmpeg)
  *   node scripts/shoot.ts og        app/opengraph-image.png, the picture in link previews
  *   node scripts/shoot.ts descent   design/review/descent-*: the flight down, still by still, and filmed (needs ffmpeg)
@@ -321,6 +327,157 @@ async function app(browser: Browser, size: keyof typeof SIZES, lang: string, out
   await context.close();
 }
 
+/** A recorded search with its voices on. */
+async function listen(browser: Browser, size: keyof typeof SIZES, lang: string, out: string) {
+  const WORD = { en: ["Listen", "Hear a call"], mr: ["ऐका", "एक कॉल ऐका"] }[lang]!;
+  const context = await browser.newContext(SIZES[size]);
+  const shot = async (page: Page, name: string) => {
+    await page.mouse.move(2, 400);
+    await page.screenshot({ path: `${out}/listen-${name}-${lang}${size === "phone" ? "-phone" : ""}.png` });
+  };
+  const on = (page: Page) => page.getByRole("button", { name: WORD[0], exact: true }).first().click();
+  const heard = (page: Page, who: string) => page.waitForSelector(`li[data-heard="now"][data-speaker="${who}"]`, { timeout: 30_000 });
+  await Promise.all([
+    (async () => {
+      const page = await visit(await context.newPage(), size, `/app?watch=demo-referral&lang=${lang}`, 1500);
+      await shot(page, "1-plan");
+      await on(page);
+      await page.locator("section [data-focus]").click();
+      await heard(page, "agent");
+      await page.waitForTimeout(1800);
+      await shot(page, "2-agent");
+      await heard(page, "shop");
+      await page.waitForTimeout(3600);
+      await shot(page, "3-shop");
+    })(),
+    (async () => {
+      const page = await visit(await context.newPage(), size, `/app?watch=demo-referral&at=69&lang=${lang}`, 1500);
+      await page.locator("article section [aria-expanded=false]", { hasText: WORD[0]! }).last().click();
+      await heard(page, "shop");
+      await page.waitForTimeout(3000);
+      await page.locator("article canvas").first().scrollIntoViewIfNeeded();
+      await shot(page, "4-result");
+    })(),
+    (async () => {
+      const page = await visit(await context.newPage(), size, `/?lang=${lang}`, 500);
+      const hear = page.getByRole("button", { name: WORD[1] });
+      await hear.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      await shot(page, "5-landing");
+      await hear.click();
+      await heard(page, "shop");
+      await page.waitForTimeout(3000);
+      await page.evaluate(() => scrollBy({ top: document.querySelector("#how canvas")!.getBoundingClientRect().top - innerHeight * 0.3, behavior: "instant" }));
+      await page.waitForTimeout(500);
+      await shot(page, "6-landing-heard");
+    })(),
+  ]);
+  await context.close();
+}
+
+const FLOW = { en: { item: "pressure cooker", start: "Start" }, mr: { item: "प्रेशर कुकर", start: "सुरू करा" } } as const;
+
+/** The stand-in asks its questions in Phaltan. */
+async function inPhaltan(page: Page) {
+  await page.locator("nav [aria-expanded]").click();
+  await page.locator("#towns li button", { hasText: /Phaltan|फलटण/ }).click();
+  await page.mouse.move(2, 400);
+  await page.waitForTimeout(1500);
+}
+
+/** Every state between the empty page and the first call. */
+async function flow(browser: Browser, size: keyof typeof SIZES, lang: keyof typeof FLOW, out: string) {
+  const page = await open(browser, size, `/app?lang=${lang}`, 1500);
+  const shot = async (name: string) => page.screenshot({ path: `${out}/flow-${name}-${lang}${size === "phone" ? "-phone" : ""}.png` });
+  const away = () => page.mouse.move(2, 400);
+  await inPhaltan(page);
+  await shot("1-empty");
+  await page.locator("nav [aria-expanded]").click();
+  await page.waitForTimeout(400);
+  await shot("2-town");
+  await page.keyboard.press("Escape");
+  await page.locator("#need").fill(FLOW[lang].item);
+  await page.locator("form button[type=submit]").click();
+  for (const [i, id] of ["q-size", "q-price"].entries()) {
+    await page.waitForSelector(`#ask-${id}`);
+    await away();
+    // Past the moment in which the last answer lights up.
+    await page.waitForTimeout(1700);
+    await shot(`${3 + i}-question-${i + 1}`);
+    await page.locator("form ul button").nth(1).click();
+  }
+  const start = page.getByRole("button", { name: FLOW[lang].start, exact: true });
+  await start.waitFor();
+  await away();
+  await page.waitForTimeout(900);
+  await shot("5-plan");
+  await start.click();
+  if (size === "desktop") {
+    await page.waitForTimeout(1100);
+    await shot("6-descent");
+  }
+  await page.waitForSelector("main:not([data-whole])");
+  await page.waitForTimeout(2200);
+  await shot("7-first-call");
+  await page.context().close();
+}
+
+/** `pune-farther`, stopped at each of its states. */
+async function pune(browser: Browser, size: keyof typeof SIZES, lang: keyof typeof FLOW, out: string) {
+  const page = await open(browser, size, `/app?lang=${lang}`, 1500);
+  const shot = async (name: string) => page.screenshot({ path: `${out}/pune-${name}-${lang}${size === "phone" ? "-phone" : ""}.png` });
+  await page.locator("nav [aria-expanded]").click();
+  await page.waitForTimeout(400);
+  await shot("1-town");
+  await page.goto(`${BASE}/app?lang=${lang}&watch=pune-farther`);
+  await page.waitForSelector("[data-ready] canvas[data-frames]");
+  await page.waitForTimeout(1500);
+  await shot("2-plan");
+  await puneFarther(page, lang, "4×", shot);
+  await page.context().close();
+}
+
+async function puneFarther(page: Page, lang: keyof typeof FLOW, speed: string, shot: (name: string) => Promise<unknown> = async () => {}) {
+  await page.getByRole("button", { name: FLOW[lang].start, exact: true }).click();
+  await page.waitForSelector("main:not([data-whole])");
+  await page.waitForTimeout(2000);
+  await shot("3-narhe");
+  await page.getByRole("button", { name: speed, exact: true }).click();
+  await page.waitForSelector("[role=alertdialog]", { timeout: 120_000 });
+  // The camera takes a second and a half to get both ends in, and then everything is still.
+  await page.waitForTimeout(3500);
+  await shot("4-asks");
+  await page.locator("[role=alertdialog] button").first().click();
+  await page.waitForSelector("[role=alertdialog]", { state: "detached" });
+  await page.waitForTimeout(3500);
+  await shot("5-katraj");
+  await page.waitForSelector("main[data-stage=result]", { timeout: 90_000 });
+  await page.waitForTimeout(3000);
+  await shot("6-found");
+}
+
+async function flowFilm(browser: Browser, out: string) {
+  const page = await open(browser, "desktop", `/app?lang=${lang}`, 800);
+  const { item, start } = FLOW[lang as keyof typeof FLOW];
+  await inPhaltan(page);
+  await roll(page, `${out}/app-flow.mp4`, async () => {
+    await page.waitForTimeout(2500);
+    await page.locator("#need").pressSequentially(item, { delay: 70 });
+    await page.waitForTimeout(500);
+    await page.locator("form button[type=submit]").click();
+    for (const id of ["q-size", "q-price"]) {
+      await page.waitForSelector(`#ask-${id}`);
+      await page.waitForTimeout(1500);
+      await page.locator("form ul button").nth(1).click();
+    }
+    await page.getByRole("button", { name: start, exact: true }).waitFor();
+    await page.waitForTimeout(2200);
+    await page.getByRole("button", { name: start, exact: true }).click();
+    await page.waitForTimeout(10_000);
+  });
+  await page.context().close();
+}
+
 /** One whole recorded search, the way a visitor would run it: typed, planned, watched, asked and answered. */
 async function search(browser: Browser, out: string) {
   const page = await open(browser, "desktop", `/app?lang=${lang}`);
@@ -359,14 +516,33 @@ try {
       poster(browser, "desktop", name!, query!), poster(browser, "phone", `${name}-phone`, query!),
     ]));
   } else if (mode === "work") {
-    await Promise.all((["desktop", "phone"] as const).map(async (size) => {
-      const page = await open(browser, size, "/app");
-      await page.addStyleTag({ content: "main section > header, main section > p, main section ul, main section picture { display: none !important }" });
-      await webp(page, await page.locator("main > section").screenshot(), size === "phone" ? "work-phone" : "work");
-    }));
+    // India as `/app` opens on it. The town's own pictures, work.webp and work-phone.webp, were taken before there was a globe here.
+    for (const size of ["desktop", "phone"] as const) {
+      const page = await (await browser.newContext({ ...SIZES[size], reducedMotion: "reduce" })).newPage();
+      await visit(page, size, "/app", 1200);
+      await page.addStyleTag({ content: "main > div, main section > header, main section > p, main section > div:not(:first-child), main section ul, main section picture { display: none !important }" });
+      await webp(page, await page.locator("main > section").screenshot(), size === "phone" ? "work-night-phone" : "work-night");
+      await page.context().close();
+    }
   } else if (mode === "app") {
     await mkdir(out, { recursive: true });
     await Promise.all((["desktop", "phone"] as const).flatMap((size) => ["en", "mr"].map((l) => app(browser, size, l, out, process.argv[3]))));
+  } else if (mode === "listen") {
+    await mkdir(out, { recursive: true });
+    // Two pages of the four at a time: they have to keep up with a voice.
+    for (const size of ["desktop", "phone"] as const) await Promise.all(["en", "mr"].map((l) => listen(browser, size, l, out)));
+  } else if (mode === "pune") {
+    await mkdir(out, { recursive: true });
+    for (const size of ["desktop", "phone"] as const) for (const l of ["en", "mr"] as const) if (!process.argv[3] || `${size}-${l}` === process.argv[3]) await pune(browser, size, l, out);
+  } else if (mode === "pune-film") {
+    const page = await open(browser, "desktop", `/app?lang=${lang}&watch=pune-farther`, 1200);
+    await roll(page, `${out}/app-pune.mp4`, async () => { await page.waitForTimeout(2500); await puneFarther(page, lang as keyof typeof FLOW, "4×"); await page.waitForTimeout(2500); });
+    await page.context().close();
+  } else if (mode === "flow") {
+    await mkdir(out, { recursive: true });
+    // One at a time: the globe turns while the picture is taken.
+    for (const size of ["desktop", "phone"] as const) for (const l of ["en", "mr"] as const) await flow(browser, size, l, out);
+    await flowFilm(browser, out);
   } else if (mode === "search") {
     await search(browser, out);
   } else if (mode === "scroll") {

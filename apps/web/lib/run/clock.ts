@@ -4,17 +4,46 @@ export interface Clock {
   readonly speed: number;
 }
 
-/** A recording's clock: it can stop, run fast, and never gets ahead of the next event. */
+/** How fast the run goes at time `t`, and until when that holds. `until` is always after `t`. */
+export type Pace = (t: number) => { rate: number; until: number };
+
+/** A recording's clock: it can stop, run fast in some stretches, and never gets ahead of the next event. */
 export class RunClock implements Clock {
   #at = 0;
   #since = 0;
   #limit = Infinity;
-  #speed = 1;
+  #pace: Pace = () => ({ rate: 1, until: Infinity });
   #running = false;
 
   now(): number {
+    return Math.min(this.#limit, this.free());
+  }
+
+  /** The time without waiting for an event that is a few ms late. Sound follows this one. */
+  free(): number {
     if (!this.#running) return this.#at;
-    return Math.min(this.#limit, this.#at + (performance.now() - this.#since) * this.#speed);
+    let at = this.#at;
+    let left = performance.now() - this.#since;
+    for (;;) {
+      const { rate, until } = this.#pace(at);
+      const room = (until - at) / rate;
+      if (left < room) return at + left * rate;
+      left -= room;
+      at = until;
+    }
+  }
+
+  /** Real ms until the run gets to `to`. */
+  until(to: number): number {
+    let at = this.free();
+    let ms = 0;
+    while (at < to) {
+      const { rate, until } = this.#pace(at);
+      const end = Math.min(until, to);
+      ms += (end - at) / rate;
+      at = end;
+    }
+    return ms;
   }
 
   /** It is now `at`. `next` is when the following event is due: time can't run past it. */
@@ -24,15 +53,21 @@ export class RunClock implements Clock {
     this.#limit = Math.max(at, next);
   }
 
-  set(change: { speed?: number; running?: boolean }) {
-    this.#at = this.now();
+  /** An event was shown, and the following one is due at `next`. Doesn't touch the time, so lateness never adds up. */
+  expect(next: number) {
+    this.#limit = Math.max(this.#limit, next);
+  }
+
+  set(change: { pace?: Pace; running?: boolean }) {
+    // A stopped clock stands on what has been shown; a running one goes on where it is.
+    this.#at = change.running === false ? this.now() : this.free();
     this.#since = performance.now();
-    this.#speed = change.speed ?? this.#speed;
+    this.#pace = change.pace ?? this.#pace;
     this.#running = change.running ?? this.#running;
   }
 
   get speed() {
-    return this.#speed;
+    return this.#pace(this.now()).rate;
   }
 }
 

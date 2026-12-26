@@ -1,0 +1,118 @@
+{
+ "run": "pune-referral",
+ "source": "recorded",
+ "calls": {
+  "call-1": {
+   "file": "call-1.webm",
+   "file_m4a": "call-1.m4a",
+   "duration_ms": 34787,
+   "turns": [
+    {
+     "turn_id": "call-1-t1",
+     "speaker": "agent",
+     "start_ms": 240,
+     "end_ms": 5000,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t2",
+     "speaker": "agent",
+     "start_ms": 5360,
+     "end_ms": 8040,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t3",
+     "speaker": "shop",
+     "start_ms": 10600,
+     "end_ms": 15220,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t4",
+     "speaker": "agent",
+     "start_ms": 16580,
+     "end_ms": 19220,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t5",
+     "speaker": "shop",
+     "start_ms": 21420,
+     "end_ms": 25940,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t6",
+     "speaker": "agent",
+     "start_ms": 27300,
+     "end_ms": 29000,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t7",
+     "speaker": "shop",
+     "start_ms": 31240,
+     "end_ms": 32340,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-1-t8",
+     "speaker": "agent",
+     "start_ms": 33400,
+     "end_ms": 34540,
+     "voiced": true
+    }
+   ]
+  },
+  "call-2": {
+   "file": "call-2.webm",
+   "file_m4a": "call-2.m4a",
+   "duration_ms": 28230,
+   "turns": [
+    {
+     "turn_id": "call-2-t1",
+     "speaker": "agent",
+     "start_ms": 260,
+     "end_ms": 4900,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t2",
+     "speaker": "agent",
+     "start_ms": 5320,
+     "end_ms": 8060,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t3",
+     "speaker": "shop",
+     "start_ms": 10300,
+     "end_ms": 16540,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t4",
+     "speaker": "agent",
+     "start_ms": 18100,
+     "end_ms": 20660,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t5",
+     "speaker": "shop",
+     "start_ms": 23220,
+     "end_ms": 25720,
+     "voiced": true
+    },
+    {
+     "turn_id": "call-2-t6",
+     "speaker": "agent",
+     "start_ms": 26900,
+     "end_ms": 28000,
+     "voiced": true
+    }
+   ]
+  }
+ }
+}

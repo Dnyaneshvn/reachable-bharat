@@ -1,5 +1,5 @@
 /** The limits a buyer can put on a search, as they stand in the sentence under the question. Pure. */
-export const WHEN = ["any", "today", "week"] as const;
+export const WHEN = ["any", "today", "tomorrow", "week"] as const;
 export const KM = [1, 2, 5, 10] as const;
 
 export interface Limits {

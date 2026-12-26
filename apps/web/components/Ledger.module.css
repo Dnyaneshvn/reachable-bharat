@@ -24,7 +24,6 @@
 .summary > p { font: 400 1.1875rem / 1.55 var(--font-display); color: var(--ink-1); text-wrap: pretty; }
 .summary .gloss { margin-top: var(--space-2); font: 420 var(--text-small) / 1.5 var(--font); color: var(--ink-2); }
 .read { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); }
-.read p { font-size: var(--text-small); color: var(--ink-3); }
 
 /* Everyone else who was called. */
 .rows { width: 100%; margin-top: var(--space-6); border-collapse: collapse; }
@@ -34,8 +33,11 @@
 .rows tbody th { padding: var(--space-3) 0; font-weight: 420; text-align: start; }
 .rows td { font: 500 0.9375rem / 1.3 var(--font-mono); color: var(--ink-2); vertical-align: middle; }
 .rows .word { padding: 0 var(--space-3); font: 460 var(--text-small) / 1.3 var(--font); text-align: end; white-space: nowrap; }
+.unpriced { align-self: end; color: var(--ink-2); }
+.word small { display: block; font: 400 var(--text-small) / 1.35 var(--font); color: var(--ink-2); }
 .word span { display: block; font: 500 0.9375rem / 1.3 var(--font-mono); color: var(--ink-1); }
 .rows [data-verdict="yes"] .word { color: var(--leaf); }
+.rows [data-over] .word, .over { color: var(--sodium); }
 .rows [data-verdict="unknown"] .word { color: var(--ink-3); }
 .entry { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--space-4); }
 .entry svg { width: 40px; height: 40px; }
@@ -84,14 +86,14 @@ td.sure:hover [role="tooltip"] { visibility: visible; }
 @container ledger (max-width: 30rem) {
   .pick, .result[data-top] .pick { grid-template-columns: 84px minmax(0, 1fr); column-gap: var(--space-4); }
   .ring { grid-row: 1; }
-  .price { grid-column: 2; margin-top: var(--space-2); }
+  .price, .unpriced { grid-column: 2; margin-top: var(--space-2); }
   .pick dl { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
   .rows thead th:nth-child(n + 2) { display: none; }
   .rows tbody tr { position: relative; display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: var(--space-4); padding-block: var(--space-3); }
   .rows tbody th, .result[data-top] .rows tbody th { grid-column: 1 / -1; padding: 0 0 var(--space-1); }
   .rows tbody td:nth-child(n), .result[data-top] .rows tbody td:nth-child(n) { width: auto; padding: 0; text-align: start; white-space: nowrap; }
   .rows tbody .word:nth-child(n) { padding-left: 56px; }
-  .word span { display: inline; margin-left: var(--space-2); }
+  .word small, .word span { display: inline; margin-left: var(--space-2); }
   .rows td:nth-child(3):empty { display: none; }
   .label { margin-right: 6px; }
   .label button { display: inline; }

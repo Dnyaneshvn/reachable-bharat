@@ -46,3 +46,15 @@ test("a search is kept once, the newest first, and the oldest go", () => {
   expect(all).toHaveLength(MOST);
   expect(all.slice(0, 2).map((k) => k.id)).toEqual(["8", String(MOST + 2)]);
 });
+
+test("a shop that is being called is not also listed as never called, however its name was heard", () => {
+  expect(named(reduceAll(load("pune-referral")))).toEqual([]);
+  // The other shop somebody named really wasn't called.
+  expect(named(reduceAll(load("pune-farther"))).map((n) => n.name)).toEqual(["Vijaytara Electric"]);
+});
+
+test("a name written in another script, or without a place, is read for what it is", () => {
+  const run = load("pune-farther").map((e) => (e.type !== "referral.captured" ? e
+    : e.from_lead_id === "lead-1" ? { ...e, name: "डोंगरमाथा hardware सातारा रोड" } : { ...e, place_hint: "not specified" }));
+  expect(named(reduceAll(run))).toEqual([{ name: "Vijaytara Electric", hint: undefined, from: "lead-2" }]);
+});

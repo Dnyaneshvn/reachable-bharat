@@ -1,0 +1,11 @@
+.mark { flex: none; width: 44px; height: 56px; display: grid; place-items: center; color: var(--ink-2); touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.mark:hover { color: var(--ink-1); }
+.mark[data-on] { color: var(--sodium); }
+.mark:disabled { color: var(--ink-3); cursor: default; }
+.mark svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.voice { stroke-width: 4; transform-origin: 12px 13.5px; transform: scaleY(0); }
+.mark[data-on] .voice { transform: scaleY(calc(0.12 + var(--level, 0) * 0.88)); transition: transform 70ms linear; }
+/* Lies on the field's bottom line, which goes dark while this runs. It tells the time, so it also runs with reduced motion. */
+.time { position: absolute; inset: auto 0 -2px; height: 2px; background: var(--sodium); transform-origin: left; animation: time var(--listen) linear both !important; }
+@keyframes time { from { transform: scaleX(0); } }
+@media (max-width: 759px) { .mark { height: 48px; } }

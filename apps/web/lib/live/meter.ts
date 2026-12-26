@@ -1,4 +1,4 @@
-import type { LevelTape } from "@/lib/run/levels.ts";
+import { loudness, type LevelTape } from "@/lib/run/levels.ts";
 
 const EVERY_MS = 40;
 
@@ -39,7 +39,3 @@ export class Meter {
     void this.#ctx.close();
   }
 }
-
-/** RMS to a bar height, 0 to 1. Speech spans -50 to -10 dBFS; room noise below that draws nothing. */
-export const loudness = (rms: number) =>
-  rms <= 0 ? 0 : Math.min(1, Math.max(0, (20 * Math.log10(rms) + 50) / 40));

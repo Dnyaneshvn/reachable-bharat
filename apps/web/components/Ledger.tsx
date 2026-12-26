@@ -2,6 +2,7 @@
 
 import { ranked, type LeadView, type RunState } from "@reachable/run";
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
+import { answerOf, overLimit, toGoTo, unpriced, type AnswerWord } from "@/lib/run/outcome.ts";
 import { rupees, runLang, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import type { Speaks } from "@/lib/speaks/index.ts";
 import { markSeed } from "@/scene/model.ts";
@@ -20,9 +21,9 @@ export function Ledger({ state, t, top, under, children }: { state: RunState; t:
   const { summary, brief, started } = state;
   if (!summary) return null;
   const all = ranked(state);
-  const picks = new Set(summary.picks.map((p) => p.lead_id));
   const called = all.filter((l) => l.verdict);
-  const [found, rest] = [called.filter((l) => picks.has(l.lead_id)), called.filter((l) => !picks.has(l.lead_id))];
+  const found = toGoTo(state, called);
+  const rest = called.filter((l) => !found.includes(l));
   const skipped = all.filter((l) => !l.verdict);
   const date = new Date(started?.at ?? summary.at).toLocaleDateString(`${t.lang}-IN-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const [Title, Name] = top ? ["h4", "h5"] as const : ["h1", "h2"] as const;
@@ -34,11 +35,11 @@ export function Ledger({ state, t, top, under, children }: { state: RunState; t:
         <Title id="ledger-title">{t.lang === "en" ? brief?.item_en ?? brief?.item : brief?.item}</Title>
         <p>{townName(brief?.area.name ?? "", t.lang)}, {date}</p>
       </header>
-      {found.map((lead) => <Pick key={lead.lead_id} lead={lead} lang={lang} Name={Name} t={t}>{under?.(lead)}</Pick>)}
+      {found.map((lead) => <Pick key={lead.lead_id} lead={lead} over={overLimit(state, lead)} lang={lang} Name={Name} t={t}>{under?.(lead)}</Pick>)}
       {!top && <div className={css.summary}>
         <p lang={inBuyersWords ? summary.lang : "en"}>{inBuyersWords ? summary.text : summary.text_en}</p>
         {inBuyersWords && <p lang="en" className={css.gloss}>{summary.text_en}</p>}
-        <ReadAloud url={summary.audio_url} t={t} />
+        {summary.audio_url && <ReadAloud url={summary.audio_url} t={t} />}
       </div>}
       {rest.length > 0 && <table className={css.rows}>
         <thead>
@@ -50,7 +51,7 @@ export function Ledger({ state, t, top, under, children }: { state: RunState; t:
         </thead>
         <tbody>{rest.slice(0, top).map((lead) => {
           const more = under?.(lead);
-          return <Fragment key={lead.lead_id}><Row lead={lead} t={t} />{more && <tr className={css.under}><td colSpan={4}>{more}</td></tr>}</Fragment>;
+          return <Fragment key={lead.lead_id}><Row lead={lead} said={answerOf(state, lead)} t={t} />{more && <tr className={css.under}><td colSpan={4}>{more}</td></tr>}</Fragment>;
         })}</tbody>
       </table>}
       {!top && skipped.length > 0 && (
@@ -63,7 +64,7 @@ export function Ledger({ state, t, top, under, children }: { state: RunState; t:
 
 const km = (lead: LeadView) => (lead.road_km === undefined ? "" : `${lead.road_km} km`);
 
-function Pick({ lead, lang, Name, children, t }: { lead: LeadView; lang: Speaks; Name: "h2" | "h5"; children?: ReactNode; t: Translate }) {
+function Pick({ lead, over, lang, Name, children, t }: { lead: LeadView; over: boolean; lang: Speaks; Name: "h2" | "h5"; children?: ReactNode; t: Translate }) {
   const verdict = lead.verdict!;
   const { has_item, p_yes, price_inr, note } = verdict;
   return (
@@ -71,11 +72,13 @@ function Pick({ lead, lang, Name, children, t }: { lead: LeadView; lang: Speaks;
       <div className={css.ring}><VerdictRing seed={markSeed(lead.run, lead.shop.id)} live={false} verdict={verdict} /></div>
       <div className={css.who}>
         <p className={css.answer}><Answer answer={has_item} lang={lang} t={t} /></p>
+        {over && <p className={css.over}>{t("verdict.over")}</p>}
         <Name className={css.shop}><ShopName shop={lead.shop} lang={t.lang} /></Name>
         <p>{lead.shop.place.name}</p>
         {note && <p lang="en">{note}</p>}
       </div>
       {price_inr !== undefined && <p className={css.price}>{rupees(price_inr)}</p>}
+      {unpriced(verdict) && <p className={css.unpriced}>{t("verdict.unpriced")}</p>}
       <dl>
         {lead.road_km !== undefined && <div><dt>{t("ledger.distance")}</dt><dd>{km(lead)}</dd></div>}
         {p_yes !== null && <div className={css.sure}><dt><HowSure t={t} /></dt><dd>{Math.round(sure(has_item, p_yes) * 100)}%</dd></div>}
@@ -85,10 +88,10 @@ function Pick({ lead, lang, Name, children, t }: { lead: LeadView; lang: Speaks;
   );
 }
 
-function Row({ lead, t }: { lead: LeadView; t: Translate }) {
+function Row({ lead, said, t }: { lead: LeadView; said: AnswerWord; t: Translate }) {
   const { has_item, p_yes, price_inr, note } = lead.verdict!;
   return (
-    <tr data-verdict={has_item}>
+    <tr data-verdict={has_item} data-over={said === "over" || undefined}>
       <th scope="row">
         <div className={css.entry}>
           <Mark small seed={markSeed(lead.run, lead.shop.id)} look={has_item} />
@@ -99,7 +102,7 @@ function Row({ lead, t }: { lead: LeadView; t: Translate }) {
           </div>
         </div>
       </th>
-      <td className={css.word}>{t(`verdict.${has_item}`)}{price_inr !== undefined && <span>{rupees(price_inr)}</span>}</td>
+      <td className={css.word}>{t(`verdict.${said}`)}{price_inr !== undefined && <span>{rupees(price_inr)}</span>}{unpriced(lead.verdict) && <small>{t("verdict.unpriced")}</small>}</td>
       <td data-label={t("ledger.distance")}>{km(lead)}</td>
       <td className={css.sure}>
         <span className={css.label}><HowSure t={t} /></span>
@@ -128,7 +131,7 @@ function HowSure({ t }: { t: Translate }) {
 /** `p_yes` is the chance they have it. On a "no" row, being sure means that chance is small. */
 const sure = (answer: string, p: number) => (answer === "no" ? 1 - p : p);
 
-function ReadAloud({ url, t }: { url: string | undefined; t: Translate }) {
+function ReadAloud({ url, t }: { url: string; t: Translate }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [reading, setReading] = useState(false);
   const toggle = () => {
@@ -139,12 +142,10 @@ function ReadAloud({ url, t }: { url: string | undefined; t: Translate }) {
   };
   return (
     <div className={css.read}>
-      <Button look="plain" disabled={!url} onClick={toggle} aria-describedby={url ? undefined : "no-audio"}>
+      <Button look="plain" onClick={toggle}>
         {t(reading ? "ledger.stopReading" : "ledger.read")}
       </Button>
-      {url
-        ? <audio ref={audio} src={url} preload="none" onPlay={() => setReading(true)} onPause={() => setReading(false)} onEnded={() => setReading(false)} />
-        : <p id="no-audio">{t("ledger.noaudio")}</p>}
+      <audio ref={audio} src={url} preload="none" onPlay={() => setReading(true)} onPause={() => setReading(false)} onEnded={() => setReading(false)} />
     </div>
   );
 }

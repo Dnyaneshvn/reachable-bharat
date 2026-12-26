@@ -1,9 +1,12 @@
 "use client";
 
-import { openProposal, play, reduce, reduceAll, type Player, type RunEvent, type RunState } from "@reachable/run";
+import { openProposal, reduce, reduceAll, type RunEvent, type RunState } from "@reachable/run";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RunClock } from "./clock.ts";
+import type { Levels } from "./levels.ts";
 import type { Moment } from "./moments.ts";
+import { useVoice } from "./use-voice.ts";
+import { steady, voicePace, type Voices } from "./voices.ts";
 
 export interface Replay {
   state: RunState;
@@ -19,6 +22,10 @@ export interface Replay {
   answer(accepted: boolean): void;
   /** What the recorded buyer answered, while a proposal is open. */
   recorded: boolean | null;
+  /** The voices as measured, while they are on. */
+  levels: Levels | undefined;
+  /** The sound is on and this call's didn't load. */
+  soundless: boolean;
 }
 
 interface Options {
@@ -32,12 +39,16 @@ interface Options {
   each?: boolean;
   /** Start again a while after the run ends. */
   loop?: boolean;
+  /** The run's voices. Its events have to be on their clock (`withVoices`). */
+  voices?: Voices | null;
+  /** Let them be heard. */
+  sound?: boolean;
 }
 
 const time = (e: RunEvent | undefined) => (e ? Date.parse(e.at) : Infinity);
 const LOOP_AFTER_MS = 6000;
 
-export function useReplay(events: readonly RunEvent[], { moment, speed, still, waits = false, each = false, loop = false }: Options): Replay {
+export function useReplay(events: readonly RunEvent[], { moment, speed, still, waits = false, each = false, loop = false, voices = null, sound = false }: Options): Replay {
   const opening = useMemo(
     () => reduceAll(events.slice(0, still ? moment.best + 1 : moment.from)),
     [events, moment, still],
@@ -48,8 +59,10 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, w
   const wanted = useRef(!still && !waits);
   const [clock] = useState(() => new RunClock());
   const now = useRef(opening);
-  const player = useRef<Player | null>(null);
-  const speedNow = useRef(speed);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** What is still to come, while it runs. */
+  const rest = useRef<readonly RunEvent[]>([]);
+  const holding = useRef(false);
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const waiting = useRef(waits);
   const restartRef = useRef(() => {});
@@ -66,37 +79,41 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, w
 
   const halt = useCallback(() => {
     clearTimeout(again.current);
-    player.current?.stop();
-    player.current = null;
+    clearTimeout(timer.current);
+    rest.current = [];
     clock.set({ running: false });
   }, [clock]);
+
+  /** Waits for the next event, by the clock: how long that takes depends on its pace. */
+  const wait = useCallback(() => {
+    clearTimeout(timer.current);
+    const [event] = rest.current;
+    if (!event) return;
+    timer.current = setTimeout(() => {
+      rest.current = rest.current.slice(1);
+      clock.expect(time(rest.current[0]));
+      // The recording holds the original buyer's answer. This viewer gets to give their own.
+      if (event.type === "proposal.raised") halt();
+      show(reduce(now.current, event));
+      if (rest.current.length > 0) return wait();
+      if (event.type === "proposal.raised") return;
+      setPlayingState(false);
+      if (loop) again.current = setTimeout(() => restartRef.current(), LOOP_AFTER_MS);
+    }, clock.until(time(event)));
+  }, [clock, halt, loop, setPlayingState, show]);
 
   /** Plays on from the clock's position. `prompt` skips the wait before the first event. */
   const run = useCallback((prompt = false) => {
     halt();
+    if (holding.current) return;
     const last = now.current.events.at(-1)?.seq ?? 0;
-    const rest = events.filter((e) => e.seq > last);
-    const [first] = rest;
-    if (!first) return;
-    clock.mark(clock.now(), time(first));
+    const left = events.filter((e) => e.seq > last);
+    if (left.length === 0) return;
+    rest.current = left;
+    clock.mark(prompt ? time(left[0]) : clock.now(), time(left[0]));
     clock.set({ running: true });
-    // `play` starts on its first event at once. Mid-gap, a cue at the current time keeps the rest of the gap.
-    const cue = { ...first, seq: first.seq - 0.5, at: new Date(clock.now()).toISOString() };
-    player.current = play(prompt ? rest : [cue, ...rest], {
-      speed: speedNow.current,
-      onEvent(event) {
-        if (event.seq === cue.seq) return;
-        clock.mark(time(event), time(rest[rest.indexOf(event) + 1]));
-        // The recording holds the original buyer's answer. This viewer gets to give their own.
-        if (event.type === "proposal.raised") halt();
-        show(reduce(now.current, event));
-      },
-      onEnd() {
-        setPlayingState(false);
-        if (loop) again.current = setTimeout(() => restartRef.current(), LOOP_AFTER_MS);
-      },
-    });
-  }, [clock, events, halt, loop, setPlayingState, show]);
+    wait();
+  }, [clock, events, halt, wait]);
 
   const restart = useCallback(() => {
     halt();
@@ -114,11 +131,21 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, w
     return halt;
   }, [restart, halt, each, waits]);
 
+  const voice = useVoice({ voices, on: sound, state, clock, playing });
+  const aloud = sound && !voice.failed;
   useEffect(() => {
-    speedNow.current = speed;
-    clock.set({ speed });
-    player.current?.setSpeed(speed);
-  }, [clock, speed]);
+    clock.set({ pace: voices && aloud ? voicePace(voices, speed) : steady(speed) });
+    wait();
+  }, [clock, speed, voices, aloud, wait]);
+
+  // The words of a call don't start without its sound, if that is only a moment away.
+  const { held } = voice;
+  useEffect(() => {
+    if (holding.current === held) return;
+    holding.current = held;
+    if (held) halt();
+    else if (wanted.current && !openProposal(now.current)) run();
+  }, [held, halt, run]);
 
   const setPlaying = useCallback((next: boolean) => {
     if (next) waiting.current = false;
@@ -159,5 +186,5 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, w
     setPlayingState(false);
   }, [open, recorded, run, setPlayingState, show]);
 
-  return { state, clock, playing, done: state.ended !== null, setPlaying, restart, seek, answer, recorded };
+  return { state, clock, playing, done: state.ended !== null, setPlaying, restart, seek, answer, recorded, levels: voice.levels, soundless: voice.failed };
 }

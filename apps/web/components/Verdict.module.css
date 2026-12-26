@@ -31,6 +31,7 @@
 .shop { font-size: var(--text-body); font-weight: 560; color: var(--ink-1); }
 .shop small { display: inline; margin-left: 0.5em; color: var(--ink-3); }
 .note { color: var(--ink-2); }
+.unpriced { font-size: var(--text-small); color: var(--ink-2); }
 .price { font: 500 2rem / 1 var(--font-mono); letter-spacing: -0.03em; color: var(--ink-1); }
 @media (max-width: 759px) {
   .slip { grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-3); }

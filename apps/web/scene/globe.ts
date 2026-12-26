@@ -30,7 +30,7 @@ const CENTRE = new Vector3(0, -EARTH_KM, 0);
 const night = /* glsl */ `
   varying vec2 vPlace;
   uniform sampler2D tLights; uniform sampler2D tNear; uniform sampler2D tGround;
-  uniform vec4 uAll; uniform vec4 uPart; uniform float uClose; uniform float uLow; uniform float uShow; uniform float uGlow;
+  uniform vec4 uAll; uniform vec4 uPart; uniform float uClose; uniform float uLow; uniform float uShow; uniform float uGlow; uniform float uHush;
   uniform vec3 uNight; uniform vec3 uLand; uniform vec3 uDeep; uniform vec3 uSodium; uniform vec3 uPale;
   vec2 inBox(vec4 box) { return (vPlace - box.xy) / (box.zw - box.xy); }
   void main() {
@@ -47,7 +47,7 @@ const night = /* glsl */ `
     vec3 lamp = mix(uDeep, uSodium, smoothstep(0.04, 0.42, light));
     lamp = mix(lamp, uPale, smoothstep(0.62, 1.0, light)) * light;
     // Coming closer the eye adapts, or a town would be one white spot.
-    lamp *= mix(1.0, 0.26, uLow);
+    lamp *= mix(1.0, 0.26, uLow) * uHush;
     vec3 land = mix(uNight, uLand, ground * (0.16 + 0.84 * near) * 0.5 * (1.0 - uLow));
     gl_FragColor = uGlow > 0.5 ? vec4(lamp * uShow * near, 1.0) : vec4(land + lamp, uShow);
     #include <colorspace_fragment>
@@ -121,7 +121,7 @@ export class Globe {
       transparent: true, depthWrite: false, depthTest: false,
       uniforms: {
         tLights: { value: lights }, tNear: { value: near }, tGround: { value: ground },
-        uAll: { value: INDIA }, uPart: { value: MAHARASHTRA }, uClose: { value: 0 }, uLow: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 0 },
+        uAll: { value: INDIA }, uPart: { value: MAHARASHTRA }, uClose: { value: 0 }, uLow: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 0 }, uHush: { value: 1 },
         uNight: { value: tone("ink-900") }, uLand: { value: tone("ink-400") },
         uDeep: { value: tone("marigold").multiplyScalar(0.75) }, uSodium: { value: tone("sodium") }, uPale: { value: tone("ink-1") },
       },
@@ -164,6 +164,11 @@ export class Globe {
     this.sky.uniforms.uShow!.value = show * high;
     this.stars.material.uniforms.uShow!.value = high;
     this.stars.visible = high > 0;
+  }
+
+  /** How much of their light the lamps keep. Less where one town has to stand out among them. */
+  hush(keep: number) {
+    this.lit.uniforms.uHush!.value = keep;
   }
 
   /** The next picture is for the glow pass: lights only. */
