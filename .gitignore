@@ -34,3 +34,8 @@ demo/edit/sfx/
 
 # review videos stay local
 design/review/*.mp4
+
+# the shop owner's voice sample, its consent and anything said in the cloned voice (studio.py)
+demo/own-voice/
+# dubbed films and their working files
+design/review/dub/

@@ -54,6 +54,6 @@ def test_partials_hide_the_start_of_a_number() -> None:
 
 def test_spoken_digit_by_digit() -> None:
     assert digit_by_digit(NATIONAL) == "9 0 0 0 0, 0 1 2 3 4"
-    assert speakable(f"{NATIONAL}, बरोबर?") == "9 0 0 0 0, 0 1 2 3 4, बरोबर?"
-    assert speakable("1350 रुपये, बरोबर?") == "1350 रुपये, बरोबर?"
-    assert digits_in(speakable(NATIONAL)) == NATIONAL
+    assert speakable(f"{NATIONAL}, बरोबर?", "mr-IN") == "9 0 0 0 0, 0 1 2 3 4, बरोबर?"
+    assert speakable("1350 रुपये, बरोबर?", "mr-IN") == "एक हजार तीनशे पन्नास रुपये, बरोबर?"
+    assert digits_in(speakable(NATIONAL, "mr-IN")) == NATIONAL

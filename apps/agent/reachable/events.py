@@ -96,12 +96,36 @@ class RunStarted(_Event):
     synthetic_shopkeeper: bool | None = None
 
 
+class QuestionOption(_Model):
+    id: str
+    label: str
+    label_en: str | None = None
+
+
+class BriefQuestion(_Event):
+    type: Literal["brief.question"] = "brief.question"
+    question_id: str
+    about: Literal["size", "budget", "needed_by"]
+    text: str
+    text_en: str | None = None
+    options: Annotated[list[QuestionOption], Field(min_length=2, max_length=4)]
+
+
+class BriefAnswer(_Event):
+    type: Literal["brief.answer"] = "brief.answer"
+    question_id: str
+    # Required, and null when they pressed "Search anyway".
+    answer: str | None
+    option_id: str | None = None
+
+
 class BriefSet(_Event):
     type: Literal["brief.set"] = "brief.set"
     item: str
     item_en: str | None = None
     must_have: list[str]
     budget_inr: NonNegative | None = None
+    needed_by: Literal["today", "tomorrow", "week"] | None = None
     area: Area
     source: Literal["text", "voice", "photo"]
 
@@ -208,6 +232,8 @@ class RunEnded(_Event):
 
 RunEvent = Annotated[
     RunStarted
+    | BriefQuestion
+    | BriefAnswer
     | BriefSet
     | LeadAdded
     | CallStarted

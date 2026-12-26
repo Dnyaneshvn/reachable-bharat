@@ -1,0 +1,16 @@
+name: Tunga Bag House
+name_local: ತುಂಗಾ ಬ್ಯಾಗ್ ಹೌಸ್
+kind: bags, umbrellas and rainwear
+town: Phaltan
+place: {name: Jalmandir Road, lat: 17.9882, lng: 74.4325}
+road_km: {Phaltan: 0.5, Baramati: 25.0}
+phone_masked: "+91 94••• ••081"
+language: kn-IN
+voice: chetan_kn_conversation
+temperament: helpful
+stock:
+  - {id: school-bag, name: ಶಾಲೆಯ ಬ್ಯಾಗ್, name_en: school bag, price_inr: 750, pieces: 9}
+  - {id: umbrella, name: ಮಡಚುವ ಛತ್ರಿ, name_en: folding umbrella, price_inr: 380, pieces: 12}
+  - {id: trolley, name: ಟ್ರಾಲಿ ಬ್ಯಾಗ್, name_en: trolley suitcase, sizes: [24 inch], price_inr: 2450, pieces: 3}
+refers:
+  - {to: malnad-rainwear, for: ರೇನ್‌ಕೋಟ್, for_en: raincoats}

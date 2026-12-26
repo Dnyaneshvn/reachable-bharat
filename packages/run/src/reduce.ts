@@ -1,5 +1,5 @@
 import type {
-  BriefSet, CallEnded, CallStatus, CallTurn, LeadAdded, ProposalRaised, ReferralCaptured, RunEnded,
+  BriefAnswer, BriefQuestion, BriefSet, CallEnded, CallStatus, CallTurn, LeadAdded, ProposalRaised, ReferralCaptured, RunEnded,
   RunEvent, RunStarted, SummaryReady, ToneApplied, VerdictSet,
 } from "./types";
 
@@ -22,10 +22,17 @@ export interface ProposalState extends ProposalRaised {
   accepted: boolean | null;
 }
 
+export interface QuestionState extends BriefQuestion {
+  /** Null until the buyer answers or skips. `reply.answer` is null if they skipped. */
+  reply: BriefAnswer | null;
+}
+
 export interface RunState {
   /** Every event applied so far, in `seq` order, without duplicates. */
   events: readonly RunEvent[];
   started: RunStarted | null;
+  /** Asked before the plan, in order. Often empty. */
+  questions: QuestionState[];
   /** The latest brief: the buyer may edit it. */
   brief: BriefSet | null;
   leads: LeadAdded[];
@@ -42,6 +49,7 @@ export function initialState(): RunState {
   return {
     events: [],
     started: null,
+    questions: [],
     brief: null,
     leads: [],
     calls: [],
@@ -82,6 +90,15 @@ function apply(state: RunState, event: RunEvent): RunState {
   switch (event.type) {
     case "run.started":
       return { ...state, started: event };
+    case "brief.question": {
+      const question: QuestionState = { ...event, reply: null };
+      return { ...state, questions: upsert(state.questions, question, (q) => q.question_id === event.question_id) };
+    }
+    case "brief.answer":
+      return {
+        ...state,
+        questions: state.questions.map((q) => (q.question_id === event.question_id ? { ...q, reply: event } : q)),
+      };
     case "brief.set":
       return { ...state, brief: event };
     case "lead.added":

@@ -1,0 +1,21 @@
+{
+  "demo-bn-found": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-found": {"call-1": "simulated"},
+  "demo-gu-found": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-kn-found": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-questions": {"call-1": "simulated"},
+  "demo-referral": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-ta-found": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-te-found": {"call-1": "simulated", "call-2": "simulated"},
+  "demo-widen": {"call-1": "simulated", "call-2": "simulated", "call-3": "simulated", "call-4": "simulated"},
+  "live-found": {"call-1": "visitor"},
+  "live-no-answer": {},
+  "live-referral": {"call-1": "visitor"},
+  "phaltan-declined": {"call-1": "invented", "call-3": "invented", "call-4": "invented"},
+  "phaltan-net-found": {"call-2": "invented", "call-3": "invented", "call-4": "invented", "call-5": "invented"},
+  "phaltan-widen": {"call-1": "invented", "call-3": "invented", "call-4": "invented", "call-5": "invented"},
+  "pune-budget": {"call-1": "simulated", "call-2": "simulated", "call-3": "simulated"},
+  "pune-farther": {"call-1": "simulated", "call-2": "simulated", "call-3": "simulated", "call-4": "simulated"},
+  "pune-near": {"call-1": "simulated"},
+  "pune-referral": {"call-1": "simulated", "call-2": "simulated"}
+}

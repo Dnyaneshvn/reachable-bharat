@@ -3,7 +3,7 @@ name_local: हरिदास क्लॉथ स्टोअर्स
 kind: cloth
 town: Phaltan
 place: {name: Pandharpur Road, lat: 17.9971, lng: 74.4326}
-road_km: 0.9
+road_km: {Phaltan: 0.9, Baramati: 23.7}
 phone_masked: "+91 99••• ••033"
 language: hi-IN
 voice: rahul_hi_conversational

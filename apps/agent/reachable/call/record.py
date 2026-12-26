@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from reachable.call.language import scripts
-from reachable.call.numbers import digit_by_digit, digits_in, mask_phone, normalise_phone
+from reachable.call.numbers import digit_by_digit, digits_in, mask_phone, normalise_phone, whole_numbers
+from reachable.call.rupees import prices_in
 from reachable.events import Lang, Speaker
 from reachable.places import locate
 from reachable.runlog import RunLog
@@ -115,6 +116,16 @@ class CallRecord:
                 latest[event.turn_id] = f"{who}: {event.text}"
         return "\n".join(latest.values())
 
+    def prices_said(self) -> list[int]:
+        """What the shopkeeper named as a price in digits, which is how Saaras nearly always writes it. What
+        the agent recorded counts too: "नाही, 4300 ला" has no sign, and it is the newest."""
+        said = [n for t in self._turns.values() if t.speaker == "shop" for n in prices_in(t.text)]
+        return said if self.price_inr is None or self.price_inr in said else [*said, self.price_inr]
+
+    def numbers_said(self) -> set[int]:
+        """Every number the shopkeeper said, a price or not."""
+        return whole_numbers(" ".join(t.text for t in self._turns.values() if t.speaker == "shop"))
+
     # --- tools ------------------------------------------------------------------------------------------
 
     def record_availability(self, has_item: bool, note: str | None = None) -> str:
@@ -126,8 +137,12 @@ class CallRecord:
     def record_price(self, price_inr: int) -> str:
         if price_inr <= 0 or not self.reached:
             return "Not saved: the shopkeeper hasn't said a price. Ask for it."
+        if (said := self.prices_said()) and price_inr not in self.numbers_said():
+            return f"Not saved: they said ₹{said[-1]}, not ₹{price_inr}. Save the price they said."
         self.price_inr = price_inr
-        return f"Saved: {price_inr} rupees. If you haven't yet, say it back once and ask if it is right."
+        return (
+            f"Saved. If you haven't yet, say it back once, written as ₹{price_inr}, and ask if it is right."
+        )
 
     def record_referral(
         self,
@@ -143,7 +158,10 @@ class CallRecord:
         # Saaras mixes scripts, and the model copies it: "शिंदी Traders" is nobody's name for the shop.
         written = [n.strip() for n in (name_local, name) if n and scripts(n) and not scripts(n)["LATIN"]]
         local = written[0] if written else None
-        referral = Referral(name, local, (place_hint or "").strip() or None)
+        place = (place_hint or "").strip()
+        if place.lower() in ("null", "none"):  # 105B, 4 times in 39, for a place nobody said (2026-12-26)
+            place = ""
+        referral = Referral(name, local, place or None)
         if not digits_in(phone or ""):
             self._save(referral)
             return "Saved. If you haven't yet, ask once for its phone number. No number is fine too."

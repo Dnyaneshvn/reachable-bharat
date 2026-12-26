@@ -14,8 +14,10 @@ SCHEMA = json.loads((ROOT / "packages/run/schema/run-event.schema.json").read_te
 
 def test_the_searches_are_here() -> None:
     searches = [p.stem for p in RUNS if not p.stem.startswith("live-")]
-    assert searches == ["demo-found", "demo-referral", "demo-widen",
-                        "phaltan-declined", "phaltan-net-found", "phaltan-widen"]  # fmt: skip
+    assert searches == ["demo-bn-found", "demo-found", "demo-gu-found", "demo-kn-found", "demo-questions",
+                        "demo-referral", "demo-ta-found", "demo-te-found", "demo-widen",
+                        "phaltan-declined", "phaltan-net-found", "phaltan-widen",
+                        "pune-budget", "pune-farther", "pune-near", "pune-referral"]  # fmt: skip
 
 
 @pytest.mark.parametrize("path", RUNS, ids=lambda p: p.stem)

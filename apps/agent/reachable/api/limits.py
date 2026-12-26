@@ -58,6 +58,16 @@ async def count_search(store: Store, visitor: str, run_id: str) -> None:
     await store.reserve(_searches(), visitor, run_id)
 
 
+async def count_dictation(store: Store, visitor: str) -> None:
+    most = settings.DICTATIONS_PER_VISITOR, settings.DICTATIONS_PER_DAY
+    await store.reserve(Quota("dictate", most[0], _midnight(), most[1], _midnight()), visitor, None)
+
+
+async def count_photo(store: Store, visitor: str) -> None:
+    most = settings.PHOTOS_PER_VISITOR, settings.PHOTOS_PER_DAY
+    await store.reserve(Quota("photo", most[0], _midnight(), most[1], _midnight()), visitor, None)
+
+
 async def count_try(store: Store, visitor: str, run_id: str) -> None:
     since = datetime.now(IST) - timedelta(seconds=TRY_WINDOW_SECONDS)
     await store.reserve(

@@ -1,0 +1,19 @@
+name: Prakashvat Electricals
+name_local: प्रकाशवाट इलेक्ट्रिकल्स
+kind: light bulbs, tube lights and fans
+town: Pune
+area: Narhe
+place: {name: "Narhe Road, Narhe", lat: 18.4535, lng: 73.8269}
+road_km: {Pune: 2.2}
+phone_masked: "+91 90••• ••638"
+language: mr-IN
+voice: manan_hi_conversational
+temperament: busy
+stock:
+  - {id: extension-board, name: एक्स्टेंशन बोर्ड, name_en: extension board with 4 sockets and a 5 metre wire, sizes: [5 metre], price_inr: 550, pieces: 5}
+  - {id: led-bulb, name: 9 वॅटचा एलईडी बल्ब, name_en: 9 watt LED bulb, sizes: [9 W], price_inr: 110, pieces: 20}
+  - {id: table-fan, name: टेबल फॅन, name_en: table fan, sizes: [16 inch], price_inr: 1750, pieces: 2}
+  - {id: doorbell, name: दाराची बेल, name_en: wireless doorbell, price_inr: 620}
+refers:
+  - {to: vijetara-electric, for: वायरिंगचं सामान आणि एमसीबी, for_en: wiring material and MCBs}
+  - {to: ghumtara-pumps, for: "मोटर, पंप आणि गीझरचे पार्ट", for_en: "motors, pumps and geyser parts"}

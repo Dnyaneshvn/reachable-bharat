@@ -1,0 +1,17 @@
+name: Navpaya Building Material
+name_local: नवपाया बिल्डिंग मटेरियल
+kind: building supplies, tiles and tiling tools
+town: Pune
+area: Katraj
+place: {name: "Katraj Kondhwa Road, Katraj", lat: 18.4489, lng: 73.8677}
+road_km: {Pune: 5.4}
+phone_masked: "+91 91••• ••056"
+language: hi-IN
+voice: simran_hi_conversation
+temperament: helpful
+stock:
+  - {id: tile-cutter, name: टाइल कटर, name_en: manual tile cutter for tiles up to 2 feet, sizes: [2 feet], price_inr: 3100, pieces: 2}
+  - {id: cement, name: सीमेंट की बोरी, name_en: bag of cement, sizes: [50 kg], price_inr: 410, pieces: 60}
+  - {id: water-tank, name: पानी की टंकी, name_en: plastic water tank, sizes: [500 litre], price_inr: 3600, pieces: 3}
+refers:
+  - {to: jalvahika-plumbing, for: नल और पाइप, for_en: taps and pipes}

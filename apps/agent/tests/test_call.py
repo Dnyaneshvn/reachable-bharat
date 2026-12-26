@@ -1,19 +1,22 @@
 """What the tools and the line turn into, as events."""
 
+import json
 import re
+from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 from conftest import Clock
+from livekit.agents import Agent, ModelSettings, llm
 
 from reachable import settings
 from reachable.brief import DEMO
 from reachable.call import prompt
 from reachable.call.agent import ShopCaller
 from reachable.call.record import CallRecord
-from reachable.call.verdict import NOT_REACHED, Verdict, emit_verdict, judge, to_verdict
+from reachable.call.verdict import NOT_REACHED, Verdict, emit_verdict, judge, price_told, to_verdict
 from reachable.places import PHALTAN
 from reachable.runlog import read_events
 
@@ -101,6 +104,13 @@ def test_referral_without_a_number_is_a_lead(record: CallRecord) -> None:
     assert lead["shop"]["name_local"] == "शिंदे ट्रेडर्स"
     assert lead["shop"]["place"]["lat"] == 17.9912
     assert "road_km" not in lead
+
+
+def test_null_is_not_a_place(record: CallRecord) -> None:
+    connect(record)
+    record.record_referral("Shinde Traders", place_hint="null")
+    assert events(record, "referral.captured")[0].get("place_hint") is None
+    assert events(record, "lead.added")[-1]["shop"]["place"]["name"] != "null"
 
 
 def test_a_half_latin_local_name_is_left_out(record: CallRecord) -> None:
@@ -214,11 +224,38 @@ async def test_prism_gets_the_masked_transcript(record: CallRecord) -> None:
 
     def prism(request: httpx.Request) -> httpx.Response:
         asked.append(request.content.decode())
-        return httpx.Response(200, json={"answers": {"answered": {"noul": 0.9}, "has_item": {"noul": 0.031}}})
+        nouls = {"has_item": 0.031, "says_yes": 0.02, "says_no": 0.97}
+        return httpx.Response(200, json={"answers": {name: {"noul": p} for name, p in nouls.items()}})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(prism)) as client:
         assert await judge(record, DEMO.item, client) == Verdict("no", 0.031)
     assert '"sarvam-prism"' in asked[0] and NATIONAL not in asked[0]
+
+
+@pytest.mark.parametrize(("sure", "price"), [(0.92, 5200), (0.3, None)])
+async def test_a_price_the_agent_forgot_to_record(record: CallRecord, sure: float, price: int | None) -> None:
+    connect(record)
+    say(record, "shop", "72 इंचाची गादी आहे, ₹5,200.")
+    say(record, "agent", "मी किंमत नोंदवली आहे.")
+
+    def prism(request: httpx.Request) -> httpx.Response:
+        asked = json.loads(request.content)["questions"]
+        assert set(asked) == {"p72", "p5200"}  # only what somebody said
+        answers = {"p72": {"noul": 0.02}, "p5200": {"noul": sure}}
+        return httpx.Response(200, json={"answers": answers})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(prism)) as client:
+        assert await price_told(record, "गादी", client) == price
+
+
+async def test_no_price_told_and_prism_down(record: CallRecord) -> None:
+    connect(record)
+    down = httpx.MockTransport(lambda _: httpx.Response(503))
+    async with httpx.AsyncClient(transport=down) as client:
+        say(record, "shop", "हो, 2 आहेत.")
+        assert await price_told(record, "गादी", client) is None  # nothing to ask
+        say(record, "shop", "350 रुपये.")
+        assert await price_told(record, "गादी", client) is None
 
 
 @pytest.mark.parametrize(("said", "kept"), [(0.9, "4 in stock"), (0.2, None)])
@@ -226,7 +263,7 @@ async def test_a_note_nobody_said_is_dropped(record: CallRecord, said: float, ke
     connect(record)
     say(record, "shop", "हो आहे")
     record.record_availability(True, "4 in stock")
-    nouls = {"answered": 0.9, "has_item": 0.9, "note_is_true": said}
+    nouls = {"has_item": 0.9, "says_yes": 0.96, "says_no": 0.02, "note_is_true": said}
     answer = {"answers": {name: {"noul": noul} for name, noul in nouls.items()}}
     prism = httpx.MockTransport(lambda _: httpx.Response(200, json=answer))
     async with httpx.AsyncClient(transport=prism) as client:
@@ -234,15 +271,20 @@ async def test_a_note_nobody_said_is_dropped(record: CallRecord, said: float, ke
 
 
 @pytest.mark.parametrize(
-    ("answered", "has", "expected"),
+    ("has", "yes", "no", "expected"),
     [
-        (0.1, 0.9, Verdict("unknown", None)),
-        (0.9, 0.9, Verdict("yes", 0.9)),
-        (0.9, 0.1, Verdict("no", 0.1)),
+        (0.97, 0.96, 0.02, Verdict("yes", 0.97)),
+        (0.03, 0.02, 0.97, Verdict("no", 0.03)),
+        (0.2, 0.05, 0.96, Verdict("no", 0.2)),  # "only a 500 watt one"
+        # What Prism said on 2026-12-26 to answers that aren't any. Each used to be a no, or a yes.
+        (0.07, 0.03, 0.41, Verdict("unknown", None)),  # "I'm not a real person, I'm a computer"
+        (0.14, 0.05, 0.11, Verdict("unknown", None)),  # "no, I have no time now"
+        (0.16, 0.04, 0.04, Verdict("unknown", None)),  # "no no, wrong number"
+        (0.78, 0.06, 0.03, Verdict("unknown", None)),  # "wait, I'll have a look"
     ],
 )
-def test_verdicts(answered: float, has: float, expected: Verdict) -> None:
-    assert to_verdict(answered, has) == expected
+def test_verdicts(has: float, yes: float, no: float, expected: Verdict) -> None:
+    assert to_verdict(has, yes, no) == expected
 
 
 @pytest.mark.parametrize("lang", ["mr-IN", "hi-IN", "en-IN", "ta-IN"])
@@ -267,3 +309,79 @@ def test_the_worker_is_full_when_it_has_enough_calls_and_not_when_it_is_busy() -
         return worker.fullness(SimpleNamespace(active_jobs=[None] * jobs))
 
     assert load(0) == 0 and load(settings.RUNS_AT_ONCE - 1) < 0.99 <= load(settings.RUNS_AT_ONCE)
+
+
+ASKED = {
+    "mr-IN": ["मी कोण बोलतंय ते आधी सांगा.", "कोण बोलतंय?", "तुम्ही कोण?", "हो आहे, पण कोण बोलताय?"],
+    "hi-IN": ["कौन बोल रहा है?", "आप कौन?", "कहाँ से बोल रहे हो?"],
+    "en-IN": ["Who is this?", "Who's calling?", "Kon boltay?"],
+    "ta-IN": ["யாரு பேசுறீங்க?", "நீங்க யாரு?"],
+    "te-IN": ["ఎవరు మాట్లాడుతున్నారు?", "మీరు ఎవరు?"],
+    "kn-IN": ["ಯಾರು ಮಾತಾಡ್ತಿರೋದು?", "ನೀವು ಯಾರು?"],
+    "bn-IN": ["কে বলছেন?", "আপনি কে?"],
+    "gu-IN": ["કોણ બોલે છે?", "તમે કોણ?"],
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", ASKED)
+def test_asked_who_is_calling(lang: Any) -> None:  # noqa: ANN401
+    assert all(prompt.asks_who(text) for text in ASKED[lang])
+    assert "AI" in prompt.who(lang) and len(prompt.who(lang)) < 100
+    assert not prompt.asks_who(prompt.ask(lang, "drill"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["हो, आहे.", "कोणती पाहिजे?", "तुम्ही कोणता साईज म्हणताय?", "आप कौन सा चाहते हैं?", "Which one do you want?",
+     "कोणाकडे मिळेल माहीत नाही.", "আপনি কেমন চান?"],
+)  # fmt: skip
+def test_not_asked_who_is_calling(text: str) -> None:
+    assert not prompt.asks_who(text)
+
+
+async def reply(
+    monkeypatch: pytest.MonkeyPatch, record: CallRecord, heard: str, *written: str
+) -> tuple[str, str]:
+    """What the agent says to `heard` when 105B writes `written`, and the instructions 105B was given."""
+    given: list[llm.ChatContext] = []
+
+    async def model(_: object, chat_ctx: llm.ChatContext, *__: object) -> AsyncIterator[llm.ChatChunk]:
+        given.append(chat_ctx)
+        for text in written:
+            yield llm.ChatChunk(id="1", delta=llm.ChoiceDelta(role="assistant", content=text))
+
+    monkeypatch.setattr(Agent.default, "llm_node", model)
+    caller = ShopCaller(record, DEMO)
+    context = llm.ChatContext.empty()
+    context.add_message(role="system", content="Rules.")
+    context.add_message(role="user", content=heard)
+    said = [part async for part in caller.llm_node(context, [], ModelSettings())]
+    assert context.items[0].text_content == "Rules."  # the note is for this reply only
+    return "".join(p for p in said if isinstance(p, str)).strip(), given[0].items[0].text_content or ""
+
+
+async def test_asked_who_is_calling_it_says_so_and_asks_again(
+    monkeypatch: pytest.MonkeyPatch, record: CallRecord
+) -> None:
+    who, ask = prompt.who("mr-IN"), prompt.ask("mr-IN", DEMO.item)
+    connect(record)
+    say(record, "shop", "मी कोण बोलतंय ते आधी सांगा.")
+    said, told = await reply(monkeypatch, record, "मी कोण बोलतंय ते आधी सांगा.", "तुमच्याकडे ", "मच्छरदाणी आहे का?")
+    assert said == f"{who} तुमच्याकडे मच्छरदाणी आहे का?" and "already answered" in told
+    # 105B says it again, forgets the question, or says nothing.
+    assert (await reply(monkeypatch, record, "Kon boltay?", f"{who} {ask}"))[0] == f"{who} {ask}"
+    assert (await reply(monkeypatch, record, "कोण बोलतंय?", "ठीक आहे."))[0] == f"{who} ठीक आहे. {ask}"
+    assert (await reply(monkeypatch, record, "कोण बोलतंय?"))[0] == f"{who} {ask}"
+    # They have it, and ask who is calling: the question isn't asked twice.
+    record.record_availability(True)
+    assert (await reply(monkeypatch, record, "कोण बोलतंय?", "किंमत सांगाल."))[0] == f"{who} किंमत सांगाल."
+
+
+async def test_the_agent_reads_back_the_price_they_said(
+    monkeypatch: pytest.MonkeyPatch, record: CallRecord
+) -> None:
+    connect(record)
+    say(record, "shop", "₹4200")
+    said, told = await reply(monkeypatch, record, "₹4200", "चौवीसशे वीस ", "रुपये?")
+    assert said == "₹4200, बरोबर ना?" and told == "Rules."
+    assert (await reply(monkeypatch, record, "₹4200", "₹4200, बरोबर?"))[0] == "₹4200, बरोबर?"

@@ -1,0 +1,17 @@
+name: Bhaskar Electronics
+name_local: భాస్కర్ ఎలక్ట్రానిక్స్
+kind: electronics and kitchen machines
+town: Phaltan
+place: {name: Sastewadi Road, lat: 18.0017, lng: 74.4346}
+road_km: {Phaltan: 2.2, Baramati: 23.8}
+phone_masked: "+91 85••• ••329"
+# On no list. Only the other shop that speaks this language points to it.
+listed: false
+language: te-IN
+voice: pooja_te_conversation
+temperament: helpful
+stock:
+  - {id: mixer-750, name: "750 వాట్ల మిక్సీ, మూడు జార్లు", name_en: 750 watt mixer grinder with three jars, sizes: [750 watt], price_inr: 3450, pieces: 3}
+  - {id: mixer-500, name: "500 వాట్ల మిక్సీ, రెండు జార్లు", name_en: 500 watt mixer grinder with two jars, sizes: [500 watt], price_inr: 2250, pieces: 2}
+  - {id: radio, name: ఎఫ్ఎం రేడియో, name_en: FM radio, price_inr: 780, pieces: 4}
+refers: []

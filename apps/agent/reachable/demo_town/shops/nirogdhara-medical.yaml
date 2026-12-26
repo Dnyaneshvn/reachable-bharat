@@ -1,0 +1,18 @@
+name: Nirogdhara Medical
+name_local: निरोगधारा मेडिकल
+kind: pharmacy
+town: Pune
+area: Dhayari
+place: {name: "Dhayari Road, Dhayari Phata", lat: 18.4588, lng: 73.8122}
+road_km: {Pune: 2.7}
+phone_masked: "+91 97••• ••526"
+language: mr-IN
+voice: aarti_hi_customer
+temperament: curt
+stock:
+  - {id: bp-monitor, name: बीपी मोजायचं मशीन, name_en: digital blood pressure monitor, price_inr: 1650, pieces: 3}
+  - {id: hot-bag, name: गरम पाण्याची पिशवी, name_en: hot water bag, price_inr: 320}
+  - {id: knee-cap, name: गुडघ्याचा पट्टा, name_en: knee cap support, sizes: [medium, large], price_inr: 380}
+sold_out:
+  - {name: वाफ घ्यायचं मशीन, name_en: steam vaporiser, back: परवा, back_en: the day after tomorrow}
+refers: []

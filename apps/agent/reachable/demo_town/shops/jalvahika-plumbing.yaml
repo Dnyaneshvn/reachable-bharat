@@ -1,0 +1,16 @@
+name: Jalvahika Plumbing
+name_local: जलवाहिका प्लंबिंग
+kind: plumbing and bathroom fittings, wholesale
+town: Pune
+area: Bibwewadi
+place: {name: "Sitaram Abaji Bibve Path, Bibwewadi", lat: 18.475, lng: 73.8601}
+road_km: {Pune: 8.0}
+phone_masked: "+91 93••• ••248"
+language: mr-IN
+voice: aparna_hi_customer
+temperament: busy
+stock:
+  - {id: mixer-tap, name: गरम-थंड पाण्याचा मिक्सर नळ, name_en: hot and cold wall mixer tap, price_inr: 2150, pieces: 4}
+  - {id: pvc-pipe, name: पीव्हीसी पाइप, name_en: "PVC pipe, 10 feet", sizes: [1 inch, 2 inch], price_inr: 190, pieces: 40}
+  - {id: flush-tank, name: फ्लश टँक, name_en: flush tank, sizes: [10 litre], price_inr: 1250}
+refers: []

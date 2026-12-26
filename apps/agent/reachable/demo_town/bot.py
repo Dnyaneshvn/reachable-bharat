@@ -17,6 +17,8 @@ from livekit.agents import stt as lk_stt
 from livekit.plugins import sarvam
 
 from reachable import settings
+from reachable.bulbul import make_tts
+from reachable.call.numbers import speakable
 from reachable.demo_town.mind import Shopkeeper
 from reachable.demo_town.town import TownShop
 from reachable.usage import Meter
@@ -68,11 +70,7 @@ class ShopPhone:
             model=settings.STT_MODEL, language="auto", mode="codemix", vad_min_silence_ms=400,
             api_key=settings.sarvam_key(),
         )  # fmt: skip
-        self._tts = sarvam.TTS(
-            model=settings.TTS_MODEL, speaker=shop.voice, target_language_code=shop.language,
-            speech_sample_rate=RATE, output_audio_codec="linear16", pace=PACE[shop.temperament],
-            api_key=settings.sarvam_key(),
-        )  # fmt: skip
+        self._tts = make_tts(shop.voice, shop.language, speech_sample_rate=RATE, pace=PACE[shop.temperament])
 
     async def ring(self, url: str, token: str, caller: str) -> None:
         """`caller` is the only participant it listens to; a buyer may be watching in the same room."""
@@ -144,7 +142,7 @@ class ShopPhone:
         assert self._source
         self._meter.add("town", "tts_chars", len(text))
         async with self._tts.stream() as stream:
-            stream.push_text(text)
+            stream.push_text(speakable(text, self.shop.language))
             stream.end_input()
             async for audio in stream:
                 samples = self._line(np.frombuffer(audio.frame.data, np.int16))

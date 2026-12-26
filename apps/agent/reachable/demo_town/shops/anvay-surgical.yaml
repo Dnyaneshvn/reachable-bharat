@@ -3,7 +3,7 @@ name_local: अन्वय सर्जिकल
 kind: surgical supplies
 town: Baramati
 place: {name: "Bhigwan Chowk, Baramati", lat: 18.1501, lng: 74.5751}
-road_km: 25.2
+road_km: {Phaltan: 25.2, Baramati: 0.3}
 phone_masked: "+91 95••• ••874"
 language: mr-IN
 voice: tarun_hi_conversational

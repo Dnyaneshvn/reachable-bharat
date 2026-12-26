@@ -16,14 +16,17 @@ const seconds = (events: RunEvent[]) =>
   (Date.parse(events.at(-1)!.at) - Date.parse(events[0]!.at)) / 1000;
 
 // The `phaltan-` runs are written by hand (scripts/make_fixtures.py). The others are real, saved as they happened,
-// so they are held to the contract and the product rules but not to the script: `live-` is one call, `demo-` a whole
-// search among the simulated shops of the demo town.
+// so they are held to the contract and the product rules but not to the script: `live-` is one call, `demo-` and `pune-` a
+// whole search among the simulated shops of the demo towns.
 const written = fixtures.filter(([name]) => name.startsWith("phaltan-"));
-const searches = fixtures.filter(([name]) => name.startsWith("demo-"));
+const searches = fixtures.filter(([name]) => /^(demo|pune)-/.test(name));
 
 it("has the runs the web app shows", () => {
   expect(written.map(([name]) => name)).toEqual(["phaltan-declined", "phaltan-net-found", "phaltan-widen"]);
-  expect(searches.map(([name]) => name)).toEqual(["demo-found", "demo-referral", "demo-widen"]);
+  expect(searches.map(([name]) => name)).toEqual([
+    "demo-bn-found", "demo-found", "demo-gu-found", "demo-kn-found", "demo-questions", "demo-referral", "demo-ta-found",
+    "demo-te-found", "demo-widen", "pune-budget", "pune-farther", "pune-near", "pune-referral",
+  ]);
 });
 
 describe.each(fixtures)("%s", (name, events) => {

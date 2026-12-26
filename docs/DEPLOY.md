@@ -6,7 +6,7 @@ Do the steps in order. Nothing here has been deployed yet, so test on a preview 
 | Runs on | What | Needs |
 |---|---|---|
 | Vercel | `apps/web`, and `apps/agent` as a Python function under `/api` (`vercel.json`) | All variables below |
-| Supabase | Two migrations in `apps/agent/supabase/migrations/` | — |
+| Supabase | Four migrations in `apps/agent/supabase/migrations/` | — |
 | Fly.io | `reachable-agent start` (`apps/agent/Dockerfile`, `fly.toml`) | The six server variables |
 
 ## Variables
@@ -20,13 +20,15 @@ Do the steps in order. Nothing here has been deployed yet, so test on a preview 
 | `SUPABASE_SECRET_KEY` | yes | yes | server only. The `sb_secret_…` key: it can read and write everything. |
 | `NEXT_PUBLIC_API_URL` | yes | no | **Public.** The site's own address, e.g. `https://reachable-bharat.vercel.app` |
 | `REACHABLE_VISITOR_SEARCHES`, `REACHABLE_DAILY_SEARCHES`, `REACHABLE_DAILY_TRIES` | if not 2, 15, 30 | no | How many live searches and `/try` calls a day |
+| `REACHABLE_DAILY_DICTATIONS`, `REACHABLE_DAILY_PHOTOS` | if not 60, 30 | no | How many spoken requests and photos a day, for everybody together |
 
 **Never give a key a name that starts with `NEXT_PUBLIC_`:** those end up in the page. The model names in `.env.example` have defaults, so
 set them only to change them, and then in both places. `REACHABLE_WEB_ORIGINS` isn't needed: the web app and the API share an address.
 
 ## 1. Supabase
 1. Create a project in **Mumbai (ap-south-1)**.
-2. SQL Editor: run `20261226120000_runs.sql`, then `20261226120100_retention.sql`, each once.
+2. SQL Editor: run `20261226120000_runs.sql`, `20261226120100_retention.sql`, `20261226150000_run_calls.sql` and `20261226190000_speak_and_photo.sql`, in that order,
+   each once. If some are in already, run only the rest. Without the third, searches work but their sound isn't kept. Without the fourth, `/api/dictate` and `/api/photo` don't work.
 3. Check that runs get deleted: `select jobname, schedule, active from cron.job;` shows `forget-old-runs`.
 4. Settings → API Keys: copy the **secret** key (`sb_secret_…`). The project URL is under **Connect**.
 

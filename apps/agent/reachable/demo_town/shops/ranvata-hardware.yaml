@@ -1,0 +1,21 @@
+name: Ranvata Hardware
+name_local: रानवाटा हार्डवेअर
+kind: hardware
+town: Pune
+area: Narhe
+place: {name: "Narhe Industrial Estate Road, Narhe", lat: 18.4528, lng: 73.8203}
+road_km: {Pune: 1.0}
+phone_masked: "+91 88••• ••145"
+# On no map and in no list. The only way to it is another shopkeeper naming it.
+listed: false
+language: mr-IN
+voice: shubh_hi_customer
+temperament: helpful
+stock:
+  # Over most budgets on purpose: the drill at Dongarmatha, further away, is the cheaper one.
+  - {id: drill, name: ड्रिल मशीन, name_en: electric impact drill machine, sizes: [13 mm, 750 watt], price_inr: 4200, pieces: 2}
+  - {id: ladder-6ft, name: 6 फुटी ॲल्युमिनियमची शिडी, name_en: 6 foot aluminium folding ladder, sizes: [6 feet], price_inr: 2450, pieces: 3}
+  - {id: rope, name: नायलॉनची दोरी, name_en: nylon rope, sizes: [10 metre], price_inr: 180}
+  - {id: wheelbarrow, name: हातगाडी, name_en: wheelbarrow, price_inr: 3200, pieces: 1}
+refers:
+  - {to: navpaya-building, for: सिमेंट आणि टाइल्सचं सामान, for_en: cement and tiling supplies}

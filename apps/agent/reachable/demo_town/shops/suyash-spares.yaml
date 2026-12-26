@@ -3,7 +3,7 @@ name_local: सुयश स्पेयर्स
 kind: appliance spares and hardware
 town: Baramati
 place: {name: "New Kacheri Road, Baramati", lat: 18.144, lng: 74.579}
-road_km: 24.8
+road_km: {Phaltan: 24.8, Baramati: 1.1}
 phone_masked: "+91 89••• ••402"
 language: hi-IN
 voice: kabir_hi_conversational

@@ -3,7 +3,7 @@ name_local: तन्मय जनरल स्टोअर्स
 kind: general store
 town: Phaltan
 place: {name: MSEB Colony, lat: 17.9879, lng: 74.4345}
-road_km: 1.0
+road_km: {Phaltan: 1.0, Baramati: 25.0}
 phone_masked: "+91 70••• ••618"
 language: mr-IN
 voice: ishita_mr_conversational

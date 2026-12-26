@@ -1,0 +1,19 @@
+name: Bolka Mobile
+name_local: बोलका मोबाईल
+kind: mobile phones and accessories
+town: Pune
+area: Sinhgad Road
+place: {name: "Vadgaon Budruk, Sinhgad Road", lat: 18.4643, lng: 73.8245}
+road_km: {Pune: 3.8}
+phone_masked: "+91 86••• ••903"
+language: hi-IN
+voice: rehan_hi_social
+temperament: helpful
+picks_up: 0.8
+stock:
+  - {id: charger-c, name: टाइप सी फास्ट चार्जर, name_en: type C fast charger, sizes: [25 W], price_inr: 850, pieces: 6}
+  - {id: earphones, name: वायर वाला इयरफोन, name_en: wired earphones with a 3.5 mm plug, price_inr: 350}
+  - {id: power-bank, name: पावर बैंक, name_en: power bank, sizes: [10000 mAh], price_inr: 1290, pieces: 4}
+  - {id: tempered-glass, name: मोबाइल का टेम्पर्ड ग्लास, name_en: tempered glass screen guard, price_inr: 150}
+refers:
+  - {to: vijetara-electric, for: इन्वर्टर और बिजली का सामान, for_en: inverters and electrical goods}

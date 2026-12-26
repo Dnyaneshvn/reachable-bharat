@@ -1,7 +1,7 @@
 # Recorded runs
 
 One `RunEvent` per line. The `phaltan-` runs are written by `python3 scripts/make_fixtures.py`; edit that, not these
-files. The `live-` runs are real calls and the `demo-` runs real searches, saved by `scripts/save_run.py` with only the
+files. The `live-` runs are real calls and the `demo-` and `pune-` runs real searches, saved by `scripts/save_run.py` with only the
 run ID changed.
 
 | Run | What happens |
@@ -14,7 +14,7 @@ run ID changed.
 
 ## Live runs, 25 Dec 2026
 Real calls between our agent and the `/try` page in Chrome. **The shopkeeper is a synthetic voice reading invented lines,
-not a person.** There are no English glosses and no tone events yet.
+not a person.** The English lines were added on 26 Dec with Mayura; a doubtful one is left out. No tone events yet.
 
 | Run | What happens |
 |---|---|
@@ -25,10 +25,24 @@ not a person.** There are no English glosses and no tone events yet.
 ## Searches in the demo town, 26 Dec 2026
 Real searches from `scripts/run_search.py`: our agent plans, calls, asks and sums up, and **the shopkeepers are simulated**
 (`synthetic_shopkeeper: true` on `run.started`). Each answers from its own list in `apps/agent/reachable/demo_town/shops/`, through
-the same phone line and speech models. No English glosses and no tone events yet.
+the same phone line and speech models. The English lines are Mayura's, or 105B's where Mayura's was
+doubtful, and are left out if both were. No tone events yet.
+
+**`pune-budget`:** the calls, times and sound are from one real run. The English and the summary were written again afterwards from the same
+events (`scripts/redo_words.py pune-budget --summary`), because one English line had lost a fact and the summary began with the dear shop.
 
 | Run | What happens |
 |---|---|
 | `demo-found` | A pressure cooker, under ₹2,000. The first shop has it. |
 | `demo-referral` | A mosquito net, under ₹1,500. The first shop doesn't have it and names Shinde Traders, which is on no list. They have it. |
 | `demo-widen` | A folding walker, under ₹2,500. Nobody in Phaltan has it. The buyer agrees to Baramati, and a shop there has it. |
+| `demo-questions` | A wheelchair in Baramati, in English. Three questions first: one answer typed, one tapped, one skipped. |
+| `demo-ta-found`, `-te-`, `-kn-`, `-bn-`, `-gu-` | The first shop doesn't have it and names another, which does. In Tamil, Telugu, Kannada, Bengali and Gujarati. |
+
+### In Pune, from Narhe
+| Run | What happens |
+|---|---|
+| `pune-near` | A 9 watt LED bulb. The first shop, 2.2 km away, has it for ₹110. |
+| `pune-referral` | A 6 foot ladder, under ₹3,000. A shop on Sinhgad Road names Ranvata Hardware in Narhe, which is on no list. They have it for ₹2,450. |
+| `pune-farther` | A drill machine, under ₹3,000. Three shops nearby don't have it and one says Katraj. The buyer agrees to 5.4 km, and the first shop there has it for ₹2,650. |
+| `pune-budget` | A drill machine. Two questions first: 750 watt, up to ₹3,000. The first shop names Ranvata Hardware, which has one for ₹4,200. That isn't counted as found: the buyer is asked about Katraj, agrees, and the first shop there has it for ₹2,650. 3 calls, 124 s. |

@@ -1,0 +1,16 @@
+name: Sonali Bedding
+name_local: সোনালী বেডিং
+kind: bedding
+town: Phaltan
+place: {name: Ring Road, lat: 17.9853, lng: 74.4362}
+road_km: {Phaltan: 1.3, Baramati: 25.0}
+phone_masked: "+91 90••• ••462"
+language: bn-IN
+voice: arnab_bn_conversation
+temperament: helpful
+stock:
+  - {id: quilt, name: ডবল লেপ, name_en: double-bed quilt, sizes: [double], price_inr: 1650, pieces: 3}
+  - {id: pillow, name: তুলোর বালিশ, name_en: cotton pillow, price_inr: 280, pieces: 14}
+  - {id: mattress, name: সিঙ্গল তোশক, name_en: single-bed mattress, sizes: [single], price_inr: 1950, pieces: 2}
+refers:
+  - {to: padma-cloth, for: মশারি, for_en: mosquito nets}

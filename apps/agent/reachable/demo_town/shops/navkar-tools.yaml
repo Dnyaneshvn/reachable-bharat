@@ -1,0 +1,17 @@
+name: Navkar Tools
+name_local: નવકાર ટૂલ્સ
+kind: tools and ladders
+town: Phaltan
+place: {name: Dahiwadi Phaltan Road, lat: 17.9865, lng: 74.4384}
+road_km: {Phaltan: 1.2, Baramati: 24.8}
+phone_masked: "+91 96••• ••238"
+# On no list. Only the other shop that speaks this language points to it.
+listed: false
+language: gu-IN
+voice: mani_hi_conversational
+temperament: busy
+stock:
+  - {id: ladder-6, name: 6 ફૂટની એલ્યુમિનિયમની સીડી, name_en: 6 foot aluminium ladder, sizes: [6 feet], price_inr: 2350, pieces: 3}
+  - {id: ladder-8, name: 8 ફૂટની એલ્યુમિનિયમની સીડી, name_en: 8 foot aluminium ladder, sizes: [8 feet], price_inr: 3150, pieces: 2}
+  - {id: wheelbarrow, name: માલ ખેંચવાની હાથલારી, name_en: wheelbarrow, price_inr: 2900, pieces: 1}
+refers: []

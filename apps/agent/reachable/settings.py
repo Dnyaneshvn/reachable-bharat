@@ -18,8 +18,10 @@ STT_MODEL = os.environ.get("REACHABLE_STT_MODEL", "saaras:v4")
 CALL_LLM = os.environ.get("REACHABLE_CALL_LLM", "sarvam-105b-conversations")
 PLAN_LLM = os.environ.get("REACHABLE_PLAN_LLM", "sarvam-105b")
 TTS_MODEL = os.environ.get("REACHABLE_TTS_MODEL", "bulbul:v4-flash")
+TRANSLATE_MODEL = "mayura:v1"
+DICTATE_MODEL = "dictate-v1-2026-11-05"
+DOCUMENT_MODEL = "sarvam-vision-v1"
 TTS_SPEAKER = os.environ.get("REACHABLE_TTS_SPEAKER", "ritu_hi_customer")
-OPENING_LANGUAGE = os.environ.get("REACHABLE_OPENING_LANGUAGE", "mr-IN")
 
 AGENT_NAME = "reachable-call"
 VISITOR = "visitor"
@@ -38,6 +40,13 @@ SEARCHES_PER_DAY = int(os.environ.get("REACHABLE_DAILY_SEARCHES", "15"))
 RUNS_AT_ONCE = int(os.environ.get("REACHABLE_RUNS_AT_ONCE", "4"))
 # `/api/try`, where one call can last three minutes.
 TRIES_PER_DAY = int(os.environ.get("REACHABLE_DAILY_TRIES", "30"))
+
+# Speaking the request instead of typing it: ₹0.13 for the longest.
+DICTATIONS_PER_VISITOR, DICTATION_SECONDS = 10, 15
+DICTATIONS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_DICTATIONS", "60"))
+# Showing a label instead of typing: ₹0.50 each.
+PHOTOS_PER_VISITOR = 5
+PHOTOS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_PHOTOS", "30"))
 
 
 def sarvam_key() -> str:

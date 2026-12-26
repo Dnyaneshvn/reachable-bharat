@@ -3,7 +3,7 @@ name_local: वेदांत इलेक्ट्रिक अँड हा�
 kind: electrical and hardware
 town: Phaltan
 place: {name: Sastewadi Road, lat: 18.0009, lng: 74.4345}
-road_km: 2.2
+road_km: {Phaltan: 2.2, Baramati: 23.7}
 phone_masked: "+91 86••• ••209"
 language: mr-IN
 voice: sumit_hi_conversational

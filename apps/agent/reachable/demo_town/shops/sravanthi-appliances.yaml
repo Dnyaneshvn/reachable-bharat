@@ -1,0 +1,16 @@
+name: Sravanthi Home Appliances
+name_local: స్రవంతి హోమ్ అప్లయెన్సెస్
+kind: home appliances
+town: Phaltan
+place: {name: Jalmandir Road, lat: 17.9878, lng: 74.4328}
+road_km: {Phaltan: 0.7, Baramati: 24.9}
+phone_masked: "+91 91••• ••673"
+language: te-IN
+voice: srinath_te_customer
+temperament: helpful
+stock:
+  - {id: table-fan, name: టేబుల్ ఫ్యాన్, name_en: table fan, sizes: [16 inch], price_inr: 1750, pieces: 4}
+  - {id: iron-box, name: ఇస్త్రీ పెట్టె, name_en: electric iron, sizes: [1000 watt], price_inr: 890, pieces: 6}
+  - {id: kettle, name: ఎలక్ట్రిక్ కెటిల్, name_en: electric kettle, sizes: [1.5 litre], price_inr: 950, pieces: 3}
+refers:
+  - {to: bhaskar-electronics, for: మిక్సీ, for_en: mixer grinders}

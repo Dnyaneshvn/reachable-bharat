@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  type RunEvent, activeCall, initialState, leads, parseJsonl, play, ranked, reduce, reduceAll, shopState,
+  type RunEvent, activeCall, initialState, leads, openQuestion, parseJsonl, play, ranked, reduce, reduceAll, shopState,
   stage,
 } from "../src";
 import { brief, lead, log, proposal, verdict } from "./helpers";
@@ -46,6 +46,19 @@ describe("reduce", () => {
 });
 
 describe("selectors", () => {
+  it("has one open question at a time, and none once there is a plan", () => {
+    const ask = (question_id: string) =>
+      ({ type: "brief.question" as const, question_id, about: "budget" as const, text: "?", options: [{ id: "a", label: "1" }, { id: "b", label: "2" }] }) satisfies Partial<RunEvent>;
+    const events = log(
+      started, ask("q-1"), { type: "brief.answer", question_id: "q-1", answer: "1", option_id: "a" },
+      ask("q-2"), { type: "brief.answer", question_id: "q-2", answer: null }, brief,
+    );
+    const states = events.map((_, i) => reduceAll(events.slice(0, i + 1)));
+    expect(states.map((s) => openQuestion(s)?.question_id)).toEqual([undefined, "q-1", undefined, "q-2", undefined, undefined]);
+    expect(states.map(stage)).toEqual([...Array(5).fill("briefing"), "searching"]);
+    expect(states.at(-1)!.questions.map((q) => q.reply?.answer)).toEqual(["1", null]);
+  });
+
   it("walks through the stages", () => {
     const events = log(
       started, brief, lead("a"), call("a"), ended("a", true), proposal,

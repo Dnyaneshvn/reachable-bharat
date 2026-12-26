@@ -1,0 +1,17 @@
+name: Senthil Kitchenware
+name_local: செந்தில் கிச்சன்வேர்
+kind: kitchenware
+town: Phaltan
+place: {name: Pandharpur Road, lat: 17.9969, lng: 74.4334}
+road_km: {Phaltan: 1.3, Baramati: 23.6}
+phone_masked: "+91 97••• ••905"
+# On no list. Only the other shop that speaks this language points to it.
+listed: false
+language: ta-IN
+voice: ilango_ta_customer
+temperament: helpful
+stock:
+  - {id: idli-16, name: 16 இட்லி பாத்திரம், name_en: idli steamer for 16 idlis, sizes: [16 idlis], price_inr: 1150, pieces: 4}
+  - {id: idli-9, name: 9 இட்லி பாத்திரம், name_en: idli steamer for 9 idlis, sizes: [9 idlis], price_inr: 820, pieces: 3}
+  - {id: grater, name: தேங்காய் துருவி, name_en: coconut scraper, price_inr: 460, pieces: 5}
+refers: []

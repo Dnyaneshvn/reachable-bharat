@@ -18,6 +18,9 @@ SCRIPT_LANGUAGE = {
     "LATIN": "en-IN", "BENGALI": "bn-IN", "GUJARATI": "gu-IN", "KANNADA": "kn-IN", "MALAYALAM": "ml-IN",
     "ORIYA": "od-IN", "GURMUKHI": "pa-IN", "TAMIL": "ta-IN", "TELUGU": "te-IN",
 }  # fmt: skip
+_SCRIPT_OF = {lang: script for script, lang in SCRIPT_LANGUAGE.items()} | dict.fromkeys(
+    DEVANAGARI, "DEVANAGARI"
+)
 
 
 _ENGLISH = frozenset(
@@ -49,9 +52,13 @@ class LanguageRouter:
     def heard(self, text: str, detected: str | None) -> Lang:
         """Takes in a finished turn, and returns the language it was in."""
         lang = "od-IN" if detected == "or-IN" else detected
+        found = scripts(text)
+        if not found:  # "₹1350." came back as Malayalam, Gujarati and Hindi (2026-12-26)
+            return self.current
         if lang == "en-IN" and not is_english(text):
             return self.current if self.current != "en-IN" else self._devanagari
-        if lang not in SUPPORTED:
+        # Letters say more than the label does.
+        if lang not in SUPPORTED or (not found[_SCRIPT_OF[lang]] and found.keys() - {"LATIN"}):
             return self.route(text)
         # "हो", "हॅलो" and "OK" are too short to tell Marathi from Hindi, so they don't change our mind.
         if len(text.split()) >= 2:
@@ -64,10 +71,10 @@ class LanguageRouter:
         """An Indian script wins over Latin: "double bed ची" is Marathi, not English. Devanagari alone can't
         tell Marathi from Hindi, so what we last heard decides."""
         found = scripts(sentence)
-        if found["DEVANAGARI"]:
-            return self._devanagari
         latin = found.pop("LATIN", 0)
         for script, _ in found.most_common():
+            if script == "DEVANAGARI":
+                return self._devanagari
             if script in SCRIPT_LANGUAGE:
                 return SCRIPT_LANGUAGE[script]
         # Digits or punctuation only: any language can read them.
@@ -75,7 +82,11 @@ class LanguageRouter:
 
 
 # A full stop after an initial or a short title doesn't end a sentence: "एस.टी. स्टँड", "डॉ. जोशी", "रु. 500".
-_ABBREVIATION = re.compile(r"(?:^|[\s.(])(?:एस|टी|एम|डॉ|रु|श्री|कि|मी|नं|Rs|No|Dr|Mr|Mrs|[A-Za-z])\.$")
+_SHORT = """
+    एस टी एम डॉ रु श्री कि मी नं Rs No Dr Mr Mrs எஸ் டி டாக்டர் ரூ கி மீ ఎస్ టి డా రూ కి మీ ಎಸ್ ಟಿ ಡಾ ರೂ ಕಿ ಮೀ
+    এস টি ডা রু কি মি એસ ટી ડૉ રૂ કિ મી
+""".split()
+_ABBREVIATION = re.compile(rf"(?:^|[\s.(])(?:{'|'.join(_SHORT)}|[A-Za-z])\.$")
 _END = re.compile(r"[।?!.]+[\"'”’)]*(?=\s)|\n+")
 
 

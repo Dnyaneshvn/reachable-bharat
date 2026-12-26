@@ -8,6 +8,12 @@
           "$ref": "#/definitions/RunStarted"
         },
         {
+          "$ref": "#/definitions/BriefQuestion"
+        },
+        {
+          "$ref": "#/definitions/BriefAnswer"
+        },
+        {
           "$ref": "#/definitions/BriefSet"
         },
         {
@@ -135,6 +141,143 @@
       ],
       "additionalProperties": false
     },
+    "BriefQuestion": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "number",
+          "const": 1
+        },
+        "run": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "type": "string",
+          "description": "ISO 8601, UTC.",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "type": {
+          "type": "string",
+          "const": "brief.question"
+        },
+        "question_id": {
+          "type": "string"
+        },
+        "about": {
+          "$ref": "#/definitions/QuestionAbout"
+        },
+        "text": {
+          "type": "string"
+        },
+        "text_en": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/QuestionOption"
+          },
+          "minItems": 2,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "about",
+        "at",
+        "options",
+        "question_id",
+        "run",
+        "seq",
+        "text",
+        "type",
+        "v"
+      ],
+      "additionalProperties": false,
+      "description": "Asked before the plan, one at a time, and only if the answer could change which shop says yes."
+    },
+    "QuestionAbout": {
+      "type": "string",
+      "enum": [
+        "size",
+        "budget",
+        "needed_by"
+      ]
+    },
+    "QuestionOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "In the buyer's language, like `text`."
+        },
+        "label_en": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "BriefAnswer": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "number",
+          "const": 1
+        },
+        "run": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "type": "string",
+          "description": "ISO 8601, UTC.",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "type": {
+          "type": "string",
+          "const": "brief.answer"
+        },
+        "question_id": {
+          "type": "string"
+        },
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What they chose or typed. Null if they pressed \"Search anyway\", which also ends the questions."
+        },
+        "option_id": {
+          "type": "string",
+          "description": "Left out if they typed something of their own."
+        }
+      },
+      "required": [
+        "answer",
+        "at",
+        "question_id",
+        "run",
+        "seq",
+        "type",
+        "v"
+      ],
+      "additionalProperties": false
+    },
     "BriefSet": {
       "type": "object",
       "properties": {
@@ -175,6 +318,9 @@
           "type": "number",
           "minimum": 0
         },
+        "needed_by": {
+          "$ref": "#/definitions/NeededBy"
+        },
         "area": {
           "$ref": "#/definitions/Area"
         },
@@ -194,6 +340,14 @@
         "v"
       ],
       "additionalProperties": false
+    },
+    "NeededBy": {
+      "type": "string",
+      "enum": [
+        "today",
+        "tomorrow",
+        "week"
+      ]
     },
     "Area": {
       "type": "object",

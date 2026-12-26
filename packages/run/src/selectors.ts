@@ -1,4 +1,4 @@
-import type { CallState, ProposalState, RunState } from "./reduce";
+import type { CallState, ProposalState, QuestionState, RunState } from "./reduce";
 import type { LeadAdded, VerdictSet } from "./types";
 
 export type Stage = "briefing" | "searching" | "calling" | "paused" | "summarising" | "done";
@@ -22,6 +22,12 @@ export interface Coverage {
 export function openProposal(state: RunState): ProposalState | null {
   if (state.ended) return null;
   return state.proposals.findLast((p) => p.accepted === null) ?? null;
+}
+
+/** The question the buyer still has to answer, before there is a plan. The stage stays `briefing`. */
+export function openQuestion(state: RunState): QuestionState | null {
+  if (state.ended || state.brief) return null;
+  return state.questions.findLast((q) => q.reply === null) ?? null;
 }
 
 /** `paused` is checked first on purpose: the UI must never show activity while the buyer is deciding. */

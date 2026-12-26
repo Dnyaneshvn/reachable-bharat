@@ -1,0 +1,16 @@
+name: Kaveri Steel House
+name_local: காவேரி ஸ்டீல் ஹவுஸ்
+kind: steel vessels and kitchenware
+town: Phaltan
+place: {name: Phaltan ST Stand Road, lat: 17.9913, lng: 74.4366}
+road_km: {Phaltan: 0.8, Baramati: 24.4}
+phone_masked: "+91 93••• ••146"
+language: ta-IN
+voice: arun_ta_customer
+temperament: helpful
+stock:
+  - {id: kudam, name: ஸ்டீல் குடம், name_en: steel water pot, sizes: [10 litre], price_inr: 780, pieces: 5}
+  - {id: tiffin, name: மூணு அடுக்கு டிபன் கேரியர், name_en: three-tier tiffin carrier, sizes: [3 boxes], price_inr: 640, pieces: 8}
+  - {id: tawa, name: தோசைக்கல், name_en: dosa pan, sizes: [12 inch], price_inr: 550, pieces: 6}
+refers:
+  - {to: senthil-kitchenware, for: இட்லி பாத்திரம், for_en: idli steamers}

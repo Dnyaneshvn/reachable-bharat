@@ -3,7 +3,7 @@ name_local: ऋतुराज मेडिकल अँड सर्जिक�
 kind: surgical supplies
 town: Phaltan
 place: {name: Pandharpur Road, lat: 17.9976, lng: 74.4308}
-road_km: 1.0
+road_km: {Phaltan: 1.0, Baramati: 23.9}
 phone_masked: "+91 94••• ••726"
 language: mr-IN
 voice: mohit_hi_conversational

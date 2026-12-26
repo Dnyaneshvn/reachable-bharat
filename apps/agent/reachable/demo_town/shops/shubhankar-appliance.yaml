@@ -3,7 +3,7 @@ name_local: शुभंकर अप्लायन्स सर्व्हि
 kind: appliance repair and spares
 town: Phaltan
 place: {name: Jalmandir Road, lat: 17.9879, lng: 74.4331}
-road_km: 0.7
+road_km: {Phaltan: 0.7, Baramati: 24.9}
 phone_masked: "+91 73••• ••541"
 language: hi-IN
 voice: amit_hi_conversational

@@ -1,0 +1,17 @@
+name: Ghumtara Pumps
+name_local: घुमतारा पंप्स
+kind: electric motors, water pumps and geyser parts
+town: Pune
+area: Bibwewadi
+place: {name: "Swami Vivekanand Marg, Bibwewadi", lat: 18.4789, lng: 73.8617}
+road_km: {Pune: 8.7}
+phone_masked: "+91 70••• ••831"
+language: mr-IN
+voice: soham_mr_narration
+temperament: curt
+picks_up: 0.8
+stock:
+  - {id: pump-1hp, name: 1 एचपीची पाण्याची मोटर, name_en: 1 HP water pump, sizes: [1 HP], price_inr: 4300, pieces: 3}
+  - {id: geyser-element, name: 2 किलोवॅटचं गीझर एलिमेंट, name_en: 2 kW geyser heating element, sizes: [2 kW], price_inr: 680, pieces: 6}
+  - {id: starter, name: मोटरचा स्टार्टर, name_en: motor starter, price_inr: 1100}
+refers: []

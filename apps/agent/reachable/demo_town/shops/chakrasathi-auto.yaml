@@ -1,0 +1,17 @@
+name: Chakrasathi Auto Parts
+name_local: चक्रसाथी ऑटो पार्ट्स
+kind: motorcycle and car spare parts
+town: Pune
+area: Katraj
+place: {name: "Satara Road, Katraj", lat: 18.4595, lng: 73.8579}
+road_km: {Pune: 5.5}
+phone_masked: "+91 89••• ••714"
+language: hi-IN
+voice: vipul_hi_social
+temperament: curt
+picks_up: 0.8
+stock:
+  - {id: bike-battery, name: बाइक की बैटरी, name_en: motorcycle battery, sizes: [5 Ah], price_inr: 1480, pieces: 3}
+  - {id: brake-shoe, name: ब्रेक शू, name_en: motorcycle brake shoe set, price_inr: 290}
+  - {id: helmet, name: हेलमेट, name_en: full face helmet, sizes: [medium, large], price_inr: 1150, pieces: 5}
+refers: []

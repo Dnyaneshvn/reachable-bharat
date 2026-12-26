@@ -19,7 +19,10 @@ In the demo town we pay for both ends of the call, and there is no phone line. S
 | 2 calls, found through a referral | ₹1.24 | ₹1.16 | ₹2.40 |
 | 4 calls, found in the next town | ₹2.78 | ₹2.62 | ₹5.40 |
 
-The daily cap is 15 searches until judging ends: about ₹17 to ₹81 a day, and ₹435 if every search used all 8 calls at full length.
+**With English under every line (added later that day) our agent's side goes up:** ₹1.07 for 1 call, about ₹5.50 for 4 and about ₹7.80 for 7 (the last two partly estimated). About half of it is Mayura, the translation.
+
+The daily cap is 15 searches until judging ends. That was about ₹17 to ₹81 a day before the English lines and is about **₹22 to ₹120** with them (estimated).
+If every search used all 8 calls at full length it was ₹435, and would be roughly ₹600 now (estimated). Spoken requests and photos add at most about ₹25 a day.
 The agent's side is ₹1.26 per minute of call, so ₹12.60 for the 10 minutes above, close to the ₹14. How long a call with a real
 shop lasts is still an assumption: these took 32 seconds on average, because simulated shopkeepers answer at once.
 

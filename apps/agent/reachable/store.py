@@ -5,6 +5,7 @@ the API on Vercel needs no database driver. Without it, in files and SQLite here
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -31,10 +32,22 @@ KEEP = timedelta(hours=24)  # the migration says the same
 
 
 @dataclass(frozen=True)
+class KeptCall:
+    """Who answered, which no event says, and what it sounded like if that wasn't a visitor."""
+
+    answered_by: Literal["simulated", "visitor"]
+    sound: bytes | None = None  # Ogg Opus: the shop left, the agent right
+
+    def __post_init__(self) -> None:
+        if self.answered_by == "visitor" and self.sound:
+            raise ValueError("a visitor is never recorded")
+
+
+@dataclass(frozen=True)
 class Quota:
     """How many uses one visitor, and everybody together, get since when. None is no limit."""
 
-    kind: Literal["plan", "demo", "try"]
+    kind: Literal["plan", "demo", "try", "dictate", "photo"]
     visitor_max: int
     visitor_since: datetime
     all_max: int | None
@@ -63,6 +76,11 @@ class Store(Protocol):
         """None if there is no such run, or no longer."""
 
     async def save_cost(self, run_id: str, cost: dict[str, Any]) -> None: ...
+
+    async def keep_call(self, run_id: str, call_id: str, call: KeptCall) -> None: ...
+
+    async def read_calls(self, run_id: str) -> dict[str, KeptCall]:
+        """By call_id. A call that isn't in it is one nobody knows about."""
 
     async def reserve(self, quota: Quota, visitor: str, run_id: str | None, *, count: bool = True) -> int:
         """Checks and counts in one step. Returns how many the visitor has left, or raises `DailyLimit`."""
@@ -120,6 +138,22 @@ class SupabaseStore:
     async def save_cost(self, run_id: str, cost: dict[str, Any]) -> None:
         await self._send("PATCH", "runs", params={"id": f"eq.{run_id}"}, json={"cost": cost})
 
+    async def keep_call(self, run_id: str, call_id: str, call: KeptCall) -> None:
+        row = {"run": run_id, "call_id": call_id, "answered_by": call.answered_by}
+        if call.sound:
+            row["sound"] = f"\\x{call.sound.hex()}"  # how Postgres writes bytes
+        await self._send(
+            "POST", "run_calls", params={"on_conflict": "run,call_id"}, json=row, timeout=20,
+            headers={"Prefer": "resolution=ignore-duplicates,return=minimal"},
+        )  # fmt: skip
+
+    async def read_calls(self, run_id: str) -> dict[str, KeptCall]:
+        found = await self._call("read_calls", p_run=run_id) or {}
+        return {
+            call_id: KeptCall(call["answered_by"], base64.b64decode(call["sound"] or "") or None)
+            for call_id, call in found.items()
+        }
+
     async def reserve(self, quota: Quota, visitor: str, run_id: str | None, *, count: bool = True) -> int:
         answer = await self._call(
             "reserve", p_kind=quota.kind, p_visitor=visitor, p_run=run_id, p_visitor_max=quota.visitor_max,
@@ -165,7 +199,8 @@ class FileStore:
 
     async def drop_run(self, run_id: str) -> None:
         await self.give_back(run_id)
-        self._path(run_id).unlink(missing_ok=True)
+        for path in self.log_directory.glob(f"{self._path(run_id).stem}.*"):
+            path.unlink()
 
     async def add(self, run_id: str, lines: list[str]) -> None:
         """`RunLog` has done it."""
@@ -178,6 +213,25 @@ class FileStore:
 
     async def save_cost(self, run_id: str, cost: dict[str, Any]) -> None:
         self._path(run_id).with_suffix(".cost.json").write_text(json.dumps(cost) + "\n", encoding="utf-8")
+
+    async def keep_call(self, run_id: str, call_id: str, call: KeptCall) -> None:
+        run = self._path(run_id)
+        if call.sound:
+            run.with_suffix(f".{call_id}.ogg").write_bytes(call.sound)
+        path = run.with_suffix(".calls.json")
+        known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        path.write_text(json.dumps({**known, call_id: call.answered_by}) + "\n", encoding="utf-8")
+
+    async def read_calls(self, run_id: str) -> dict[str, KeptCall]:
+        run = self._path(run_id)
+        path = run.with_suffix(".calls.json")
+        if not path.exists() or self._expired(path):
+            return {}
+        calls = {}
+        for call_id, by in json.loads(path.read_text(encoding="utf-8")).items():
+            sound = run.with_suffix(f".{call_id}.ogg")
+            calls[call_id] = KeptCall(by, sound.read_bytes() if sound.exists() else None)
+        return calls
 
     @contextmanager
     def _uses(self) -> Iterator[sqlite3.Connection]:

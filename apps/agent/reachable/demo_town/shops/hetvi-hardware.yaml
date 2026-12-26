@@ -1,0 +1,16 @@
+name: Hetvi Hardware
+name_local: હેત્વી હાર્ડવેર
+kind: hardware and tools
+town: Phaltan
+place: {name: Ring Road, lat: 17.9856, lng: 74.4354}
+road_km: {Phaltan: 1.4, Baramati: 25.1}
+phone_masked: "+91 92••• ••517"
+language: gu-IN
+voice: bhavik_gu_conversation
+temperament: helpful
+stock:
+  - {id: drill, name: ડ્રિલ મશીન, name_en: electric drill machine, sizes: [13 mm], price_inr: 2150, pieces: 3}
+  - {id: paint-white, name: સફેદ પેઇન્ટનો ડબ્બો, name_en: tin of white wall paint, sizes: [4 litre], price_inr: 980, pieces: 6}
+  - {id: lock, name: પિત્તળનું તાળું, name_en: brass padlock, sizes: [50 mm], price_inr: 320, pieces: 10}
+refers:
+  - {to: navkar-tools, for: "સીડી, એલ્યુમિનિયમની", for_en: "ladders, aluminium"}

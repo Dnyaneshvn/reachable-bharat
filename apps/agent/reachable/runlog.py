@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from reachable.call.numbers import NumberMask
-from reachable.events import RunEvent, dump_event, event_adapter, parse_event
+from reachable.events import CallTurn, RunEvent, dump_event, event_adapter, parse_event
 
 # Free text that came out of somebody's mouth, or out of a model that heard it.
 _SPOKEN = ("text", "text_en", "gloss_en", "note", "name", "place_hint", "message", "message_en")
@@ -27,14 +27,15 @@ class RunLog:
         self.run_id = run_id
         self.path = directory / f"{run_id}.jsonl" if directory else None
         self.events: list[RunEvent] = []
+        self.on_turn: Callable[[CallTurn], None] | None = None  # told of every finished turn
         self._publish = publish
         self._mask_shop = NumberMask()
         if directory:
             directory.mkdir(parents=True, exist_ok=True)
 
     def emit(self, type_: str, **payload: Any) -> RunEvent:  # noqa: ANN401
-        """Leave a field out, or pass None, when there is nothing to say. `p_yes=None` is kept."""
-        payload = {k: v for k, v in payload.items() if v is not None or k == "p_yes"}
+        """Leave a field out, or pass None, when there is nothing to say. `p_yes` and `answer` keep it."""
+        payload = {k: v for k, v in payload.items() if v is not None or k in ("p_yes", "answer")}
         if type_ == "call.turn":
             if payload["speaker"] == "shop":
                 payload["text"] = self._mask_shop(payload["text"], final=payload["final"])
@@ -46,6 +47,27 @@ class RunLog:
             for field in _SPOKEN:
                 if isinstance(payload.get(field), str):
                     payload[field] = NumberMask()(payload[field])
+        event = self._append(type_, payload)
+        if event.type == "call.turn" and event.final and self.on_turn:
+            self.on_turn(event)
+        return event
+
+    def gloss(self, turn: CallTurn, gloss_en: str) -> None:
+        """Says a finished turn again, now with its English. Not if it has been cut short since, or if the run
+        is over. The text is masked already, and masking it twice would confuse the next turn."""
+        if self.events[-1].type == "run.ended":
+            return
+        latest = next(
+            e
+            for e in reversed(self.events)
+            if e.type == "call.turn" and e.turn_id == turn.turn_id and e.final
+        )
+        if latest.text != turn.text:
+            return
+        said = turn.model_dump(exclude_none=True, exclude={"v", "run", "seq", "at", "type"})
+        self._append("call.turn", {**said, "gloss_en": NumberMask()(gloss_en)})
+
+    def _append(self, type_: str, payload: dict[str, Any]) -> RunEvent:
         event = event_adapter.validate_python(
             {"v": 1, "run": self.run_id, "seq": len(self.events) + 1, "at": _now(), "type": type_, **payload}
         )
@@ -57,6 +79,21 @@ class RunLog:
         if self._publish:
             self._publish(line)
         return event
+
+
+def fold_glosses(events: list[RunEvent]) -> list[RunEvent]:
+    """A finished run with each English line on the turn it belongs to, instead of the turn a second time."""
+    kept: list[RunEvent] = []
+    finals: dict[str, int] = {}
+    for event in events:
+        if event.type == "call.turn" and event.final:
+            at = finals.get(event.turn_id)
+            if at is not None and event.gloss_en and kept[at].text == event.text:
+                kept[at] = kept[at].model_copy(update={"gloss_en": event.gloss_en})
+                continue
+            finals[event.turn_id] = len(kept)
+        kept.append(event)
+    return [event.model_copy(update={"seq": i}) for i, event in enumerate(kept, 1)]
 
 
 def read_events(path: Path) -> list[RunEvent]:

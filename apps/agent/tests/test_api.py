@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ from reachable.api import app as module
 from reachable.api.limits import visitor_id
 from reachable.brief import DEMO, Brief
 from reachable.runlog import RunLog
+from reachable.sarvam import Dictated
 from reachable.search.order import SEARCH, SearchOrder
 from reachable.search.plan import NotAnItem
 
@@ -214,6 +216,13 @@ def test_a_search(search: TestClient, rooms: dict[str, Any], tmp_path: Path) -> 
     assert search.told == [{"type": "start"}]
 
 
+def test_how_the_request_was_made(search: TestClient, rooms: dict[str, Any]) -> None:
+    for source in ("voice", "photo"):
+        run_id = search.post("/api/search", json={"text": "umbrella", "source": source}).json()["run_id"]
+        assert rooms[run_id].source == source
+    assert search.post("/api/search", json={"text": "umbrella", "source": "fax"}).status_code == 400
+
+
 def planned(tmp_path: Path, run_id: str) -> str:
     RunLog(run_id, tmp_path).emit(
         "run.started", buyer_lang="mr-IN", origin=PHALTAN, synthetic_shopkeeper=True
@@ -327,7 +336,119 @@ def test_only_searches_take_commands(search: TestClient, tmp_path: Path) -> None
 @pytest.mark.parametrize(
     "bad",
     [{}, {"text": " "}, {"text": "छत्री", "origin": {**PHALTAN, "lat": 18.52}},
-     {"text": "छत्री", "max_price_inr": 0}, {"text": "छत्री", "buyer_lang": "ta-IN"}, {"text": "x" * 301}],
+     {"text": "छत्री", "max_price_inr": 0}, {"text": "छत्री", "buyer_lang": "pa-IN"}, {"text": "x" * 301}],
 )  # fmt: skip
 def test_bad_searches(search: TestClient, bad: dict) -> None:
     assert search.post("/api/search", json=bad).json()["error"]["code"] == "invalid_request"
+
+
+def test_the_towns(client: TestClient) -> None:
+    towns = client.get("/api/towns").json()["towns"]
+    assert [(t["id"], t["languages"][0]) for t in towns] == [
+        ("pune", "mr-IN"), ("phaltan", "mr-IN"), ("baramati", "mr-IN")]  # fmt: skip
+    assert towns[0]["center"]["name"] == "Narhe" and "gu-IN" in towns[0]["languages"]
+    assert towns[1]["center"] == PHALTAN and "ta-IN" in towns[1]["languages"]
+
+
+GAPS = {"price_from": 400, "price_to": 1500}
+
+
+def test_a_search_with_questions(
+    search: TestClient, rooms: dict[str, Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def gaps(*_: object) -> dict:
+        return GAPS
+
+    monkeypatch.setattr(module, "look_for_gaps", gaps)
+    monkeypatch.setattr(module, "plan", plan_without_limit)
+    # A page that sends no town can't show a question.
+    assert search.post("/api/search", json={"text": "छत्री", "origin": PHALTAN}).json()["questions"] == 0
+    body = search.post("/api/search", json={"text": "छत्री", "town": "baramati"}).json()
+    assert body["questions"] == 1 and rooms[body["run_id"]].questions[0].about == "budget"
+    wrong = search.post("/api/search", json={"text": "छत्री", "town": "satara"})
+    assert wrong.status_code == 400 and "only pune, phaltan, baramati" in wrong.json()["error"]["message"]
+
+    log = RunLog("run_q", tmp_path)
+    log.emit("run.started", buyer_lang="mr-IN", origin=PHALTAN, synthetic_shopkeeper=True)
+    options = [{"id": "up-to-800", "label": "₹800"}, {"id": "any", "label": "?"}]
+    log.emit("brief.question", question_id="q-price", about="budget", text="?", options=options)
+    url = "/api/search/run_q"
+    assert search.post(f"{url}/start").json()["error"]["code"] == "no_plan_yet"
+    for bad, code in [({"option_id": "x"}, 404), ({}, 400), ({"option_id": "any", "text": "a"}, 400)]:
+        assert search.post(f"{url}/reply", json={"question_id": "q-price", **bad}).status_code == code
+    chosen = {"question_id": "q-price", "option_id": "up-to-800"}
+    assert search.post(f"{url}/reply", json=chosen).status_code == 200
+    assert search.post(f"{url}/skip").status_code == 200
+    assert search.told == [{"type": "reply", **chosen}, {"type": "skip"}]
+    log.emit("brief.answer", question_id="q-price", answer="₹800", option_id="up-to-800")
+    assert search.post(f"{url}/reply", json=chosen).status_code == 200  # pressed twice
+    assert search.post(f"{url}/reply", json={**chosen, "option_id": "any"}).status_code == 409
+    assert search.post(f"{url}/start").status_code == 409  # still planning
+    log.emit("brief.set", item="छत्री", must_have=[], area={**PHALTAN, "radius_km": 5}, source="text")
+    assert search.post(f"{url}/start").status_code == 200
+
+
+async def plan_without_limit(*_: object, **limits: Any) -> SearchOrder:  # noqa: ANN401
+    return ORDER.model_copy(update={"brief": DEMO.model_copy(update={"budget_inr": None})})
+
+
+SOUND = {"content": b"OPUS", "headers": {"Content-Type": "audio/webm;codecs=opus"}}
+
+
+@pytest.fixture
+def heard(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    mock = AsyncMock(return_value=Dictated("5 लिटरचा प्रेशर कुकर पाहिजे।", "mr-IN", 4.2))
+    monkeypatch.setattr(module, "dictate", mock)
+    return mock
+
+
+def test_dictate(client: TestClient, heard: AsyncMock, tmp_path: Path) -> None:
+    response = client.post("/api/dictate", **SOUND)
+    assert response.json() == {"text": "5 लिटरचा प्रेशर कुकर पाहिजे", "lang": "mr-IN"}
+    assert heard.await_args.args[1:] == (b"OPUS", "audio/webm")
+    kept = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert all(b"OPUS" not in path.read_bytes() for path in kept)
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"content": b"x", "headers": {"Content-Type": "text/plain"}}, 415, "wrong_type"),
+        ({"content": b"", "headers": {"Content-Type": "audio/webm"}}, 400, "invalid_request"),
+        ({"content": b"x" * 1_000_001, "headers": {"Content-Type": "audio/webm"}}, 413, "too_big"),
+    ],
+)
+def test_dictate_refuses_before_it_costs_anything(
+    client: TestClient, heard: AsyncMock, body: dict, status: int, code: str
+) -> None:
+    response = client.post("/api/dictate", **body)
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    heard.assert_not_awaited()
+
+
+def test_dictate_when_it_goes_wrong(client: TestClient, heard: AsyncMock) -> None:
+    request = httpx.Request("POST", "https://api.sarvam.ai/v2/dictate")
+
+    def answer(status: int) -> httpx.HTTPStatusError:
+        return httpx.HTTPStatusError("no", request=request, response=httpx.Response(status, request=request))
+
+    for wrong, status, code in (
+        (Dictated("", None, 3), 422, "not_heard"),
+        (Dictated("a long story", "en-IN", 22), 413, "too_long"),
+        (answer(400), 422, "not_heard"),
+        (answer(429), 503, "unavailable"),
+        (httpx.ConnectError("down"), 503, "unavailable"),
+    ):
+        heard.side_effect = [wrong]
+        response = client.post("/api/dictate", **SOUND)
+        assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+def test_dictate_limits(client: TestClient, heard: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    for _ in range(settings.DICTATIONS_PER_VISITOR):
+        assert client.post("/api/dictate", **SOUND).status_code == 200
+    error = client.post("/api/dictate", **SOUND).json()["error"]
+    assert error["code"] == "rate_limited" and error["retry_after_s"] > 0
+    monkeypatch.setattr(settings, "DICTATIONS_PER_DAY", settings.DICTATIONS_PER_VISITOR)
+    monkeypatch.setattr(module, "visitor_id", lambda _: "somebody else")
+    assert client.post("/api/dictate", **SOUND).json()["error"]["code"] == "daily_cap"

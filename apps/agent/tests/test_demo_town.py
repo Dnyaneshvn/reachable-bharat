@@ -10,26 +10,35 @@ import numpy as np
 import pytest
 from livekit import rtc
 
+from reachable.call import prompt
 from reachable.call.line import Handover, Line
 from reachable.demo_town.bot import RATE, PhoneLine
 from reachable.demo_town.mind import Shopkeeper, facts, instructions, unknown_numbers
-from reachable.demo_town.town import HOME, TOWNS, find, shops
+from reachable.demo_town.town import TOWNS, find, shops
 from reachable.search.desk import Desk
 from reachable.search.plan import arrange
-from reachable.search.run import in_english, worth_telling
-from reachable.settings import TTS_SPEAKER
+from reachable.search.run import in_english, only_a_price, worth_telling
+from reachable.spoken import SPOKEN, speaker
 from reachable.usage import Meter
 
 
 def test_the_town() -> None:
     all_ = list(shops().values())
-    assert [sum(s.town == t for s in all_) for t in TOWNS] == [10, 3]
-    assert len({s.voice for s in all_} | {TTS_SPEAKER}) == 14  # nobody sounds like anybody else
-    assert {s.language for s in all_} == {"mr-IN", "hi-IN"}
+    assert [sum(s.town == t for s in all_) for t in TOWNS] == [15, 20, 3]
+    for start in TOWNS:  # nobody in one search sounds like anybody else
+        voices = [s.voice for s in all_ if start in s.road_km]
+        assert len({*voices} | {speaker(lang) for lang in SPOKEN}) == len(voices) + 6
+    assert {s.language for s in all_} == {*SPOKEN} - {"en-IN"}
     assert {s.temperament for s in all_} == {"helpful", "busy", "curt"}
     for shop in all_:
         assert all(refer.to in shops() and refer.to != shop.id for refer in shop.refers)
-        assert (shop.road_km <= HOME.radius_km) == (shop.town == HOME.name)
+        assert shop.town in shop.road_km
+        for name, km in shop.road_km.items():
+            near = shop.town == name and shop.area in (None, "Narhe", "Dhayari", "Sinhgad Road")
+            assert (km <= TOWNS[name].radius_km) == near, shop.id
+            assert find(shop.name, town=name) == find(shop.name_local, town=name) == shop
+        for refer in shop.refers:
+            assert shops()[refer.to].road_km.keys() == shop.road_km.keys()  # nobody sends you to another city
     # Whoever is on no list can still be found.
     pointed_at = {refer.to for s in all_ for refer in s.refers}
     assert {s.id for s in all_ if not s.listed} <= pointed_at
@@ -57,15 +66,30 @@ def test_calling_order() -> None:
     everything = arrange({shop: 0.9 for shop in shops()})
     assert [shops()[i].town for i in everything] == ["Phaltan"] * 5 + ["Baramati"] * 3
     assert "shinde-traders" not in everything  # on no list
+    from_there = arrange({shop: 0.9 for shop in shops()}, town="Baramati")
+    assert [shops()[i].town for i in from_there] == ["Baramati"] * 3 + ["Phaltan"] * 3
+    assert from_there[0] == "anvay-surgical"  # 300 m from the middle of Baramati
     assert [shops()[i].town for i in arrange({})] == ["Phaltan"] * 3
 
 
-def mind(shop: str, *answers: dict, invents: list[float], human: float = 0.0) -> Shopkeeper:
+def test_the_order_in_pune() -> None:
+    everything = [shops()[i] for i in arrange({shop: 0.9 for shop in shops()}, town="Pune")]
+    zones = [s.zone for s in everything]
+    assert zones[5:] == ["Katraj"] * 3 + ["Bibwewadi"] * 3 + ["Market Yard"] * 2
+    assert not {"Katraj", "Bibwewadi", "Market Yard"} & {*zones[:5]}
+    assert "Ranvata Hardware" not in {s.name for s in everything}  # on no list
+    assert "Suryavela Household" not in {s.name for s in everything}  # speaks Gujarati: only if sent there
+    assert find("Shinde Traders", town="Pune") is None and find("Bhakkam Hardware") is None
+
+
+def mind(
+    shop: str, *answers: dict, invents: list[float], human: float = 0.0, asked: float = 0.0
+) -> Shopkeeper:
     replies, doubts = iter(answers), iter(invents)
 
     def sarvam(request: httpx.Request) -> httpx.Response:
         if "systemone" in request.url.path:
-            nouls = {"invents": {"noul": next(doubts)}, "human": {"noul": human}}
+            nouls = {"invents": {"noul": next(doubts)}, "human": {"noul": human}, "asked": {"noul": asked}}
             return httpx.Response(200, json={"answers": nouls, "usage": {"input_tokens": 100}})
         call = {"function": {"name": "answer", "arguments": json.dumps(next(replies))}}
         usage = {"prompt_tokens": 1000, "completion_tokens": 40}
@@ -102,9 +126,43 @@ async def test_a_wrong_price_twice_gives_way_to_the_list() -> None:
 
 
 async def test_it_never_claims_to_be_human() -> None:
-    keeper = mind("suyog-mattress", say("हो, मी माणूसच आहे."), invents=[0.1], human=0.95)
+    keeper = mind("suyog-mattress", say("हो, मी माणूसच आहे."), invents=[0.1], human=0.95, asked=0.98)
     reply = await keeper.reply("तुम्ही माणूस आहात का?")
     assert "computer" in reply.text
+
+
+async def test_asked_for_a_drill_it_does_not_answer_that_it_is_a_computer() -> None:
+    here = say("हो बोला, मी दुकानदार बोलतोय.", "drill")
+    keeper = mind("dongarmatha-hardware", here, here, invents=[0.1, 0.1], human=0.62, asked=0.03)
+    reply = await keeper.reply("तुमच्याकडे 700 ते 800 watt ड्रिल मशीन आहे का?")
+    assert "computer" not in reply.text and "2650" in reply.text  # from its list
+
+
+async def test_after_a_clear_intro_it_does_not_ask_who_is_calling() -> None:
+    who, yes = say("मी कोण बोलतंय ते आधी सांगा."), say("हो, आहे.", "drill")
+    intro = "नमस्कार, मी रीचेबलची AI असिस्टंट बोलतेय, एका ग्राहकासाठी फोन केलाय. ड्रिल मशीन आहे का?"
+    keeper = mind("dongarmatha-hardware", who, yes, invents=[0.1, 0.1])
+    assert (await keeper.reply(intro)).text == "हो, आहे."
+    # Nobody has said, so it may ask. Once told, it stays told.
+    keeper = mind("dongarmatha-hardware", who, who, yes, invents=[0.1, 0.1, 0.1])
+    assert "कोण" in (await keeper.reply("हॅलो, ड्रिल मशीन आहे का?")).text
+    assert (await keeper.reply("मी AI असिस्टंट आहे, ग्राहकासाठी.")).text == "हो, आहे."
+
+
+def test_every_intro_counts_as_one() -> None:
+    assert all(prompt.says_ai(line(lang)) for lang in SPOKEN for line in (prompt.disclosure, prompt.who))
+
+
+def test_a_drill_near_narhe_costs_more_than_one_in_katraj() -> None:
+    """The story of `pune-budget`: a shop nearby sends us to another, whose drill is over ₹3,000, and the
+    first shop further away has one for less."""
+    town = shops()
+    first, dear, cheap = (town[f"{name}-hardware"] for name in ("bhakkam", "ranvata", "dongarmatha"))
+    drill = {shop.id: [s.price_inr for s in shop.stock if s.id == "drill"] for shop in (first, dear, cheap)}
+    assert drill == {first.id: [], dear.id: [4200], cheap.id: [2650]}
+    assert [r.to for r in first.refers if "drill" in r.what_en] == [dear.id]
+    assert first.road_km["Pune"] < 5 and dear.road_km["Pune"] < 5 < cheap.road_km["Pune"]
+    assert arrange({first.id: 0.97, cheap.id: 0.98, "navpaya-building": 0.64}, town="Pune")[0] == first.id
 
 
 async def test_sarvam_down_does_not_end_the_call() -> None:
@@ -183,6 +241,11 @@ def test_a_microphone_answers_and_taking_it_back_hangs_up() -> None:
     assert not line.left.is_set()
     room.happens("track_unpublished", mic, taker)
     assert line.left.is_set()
+
+
+def test_a_note_that_only_repeats_the_price() -> None:
+    assert only_a_price("110 rupees") and only_a_price("Price is ₹1,350.")
+    assert not only_a_price("3 pieces, 110 rupees each") and not only_a_price("9 W")
 
 
 async def test_a_note_must_say_something_and_in_english() -> None:

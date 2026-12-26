@@ -1,0 +1,21 @@
+name: Bhakkam Hardware
+name_local: भक्कम हार्डवेअर
+kind: hardware
+town: Pune
+area: Sinhgad Road
+place: {name: "Sinhgad Road, near Anand Nagar", lat: 18.4736, lng: 73.8217}
+road_km: {Pune: 4.7}
+phone_masked: "+91 95••• ••471"
+language: mr-IN
+voice: ratan_hi_customer_expressive
+temperament: busy
+stock:
+  - {id: padlock, name: पितळी कुलूप, name_en: brass padlock, sizes: [50 mm], price_inr: 420, pieces: 8}
+  - {id: hammer, name: हातोडी, name_en: claw hammer, sizes: [500 gram], price_inr: 310}
+  - {id: wall-paint, name: भिंतीचा पांढरा रंग, name_en: white wall paint, sizes: [4 litre], price_inr: 980}
+  - {id: hinge, name: दाराची बिजागरी, name_en: steel door hinge, sizes: [4 inch], price_inr: 60, pieces: 30}
+refers:
+  - {to: ranvata-hardware, for: शिडी आणि दोरी, for_en: ladders and rope}
+  - {to: ranvata-hardware, for: ड्रिल मशीन, for_en: drill machines}
+  - {to: dongarmatha-hardware, for: कटर आणि ग्राइंडर, for_en: cutters and grinders}
+  - {to: jalvahika-plumbing, for: नळ आणि पाइप, for_en: taps and pipes}

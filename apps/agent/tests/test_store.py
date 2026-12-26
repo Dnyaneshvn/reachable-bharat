@@ -18,7 +18,7 @@ import pytest
 
 from reachable.events import dump_event
 from reachable.runlog import RunLog
-from reachable.store import DailyLimit, Feed, FileStore, Quota, Store, SupabaseStore, open_store
+from reachable.store import DailyLimit, Feed, FileStore, KeptCall, Quota, Store, SupabaseStore, open_store
 
 TEST_URL, TEST_KEY = (os.environ.get(f"REACHABLE_TEST_SUPABASE_{name}") for name in ("URL", "KEY"))
 needs_database = pytest.mark.skipif(not (TEST_URL and TEST_KEY), reason="no test database")
@@ -64,6 +64,21 @@ async def test_a_run_comes_back_as_it_was(store: Store) -> None:
     await store.save_cost(RUN, {"agent": {"rupees": 1.2}})
     await store.drop_run(RUN)
     assert await store.read(RUN) is None
+
+
+async def test_the_sound_of_a_call_goes_with_its_run(store: Store) -> None:
+    await store.open_run(RUN, "demo")
+    assert await store.read_calls(RUN) == {}
+    kept = {"call-1": KeptCall("simulated", bytes(range(256)) * 900), "call-2": KeptCall("visitor"),
+            "call-3": KeptCall("simulated")}  # fmt: skip
+    for call_id, call in kept.items():
+        await store.keep_call(RUN, call_id, call)
+    await store.keep_call(RUN, "call-2", kept["call-2"])  # a second try
+    assert await store.read_calls(RUN) == kept
+    await store.drop_run(RUN)
+    assert await store.read_calls(RUN) == {}
+    if isinstance(store, FileStore):
+        assert not list(store.log_directory.glob("run_*"))
 
 
 def quota(visitor_max: int, all_max: int | None = None) -> Quota:

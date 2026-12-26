@@ -1,0 +1,17 @@
+name: Malnad Rainwear
+name_local: ಮಲ್ನಾಡ್ ರೈನ್‌ವೇರ್
+kind: rainwear
+town: Phaltan
+place: {name: Pandharpur Road, lat: 17.9973, lng: 74.4319}
+road_km: {Phaltan: 0.8, Baramati: 23.7}
+phone_masked: "+91 98••• ••754"
+# On no list. Only the other shop that speaks this language points to it.
+listed: false
+language: kn-IN
+voice: chaitra_kn_conversation
+temperament: helpful
+stock:
+  - {id: raincoat-child, name: ಮಕ್ಕಳ ರೇನ್‌ಕೋಟ್, name_en: "children's raincoat", sizes: [5 to 10 years], price_inr: 650, pieces: 7}
+  - {id: raincoat-adult, name: ದೊಡ್ಡವರ ರೇನ್‌ಕೋಟ್, name_en: adult raincoat with trousers, sizes: [large], price_inr: 1250, pieces: 5}
+  - {id: gumboots, name: ಗಮ್ ಬೂಟ್ಸ್, name_en: gumboots, price_inr: 560, pieces: 4}
+refers: []

@@ -3,7 +3,7 @@ name_local: अनुष्का मेडिकल
 kind: pharmacy
 town: Phaltan
 place: {name: Phaltan ST Stand Road, lat: 17.9911, lng: 74.4369}
-road_km: 0.9
+road_km: {Phaltan: 0.9, Baramati: 24.4}
 phone_masked: "+91 97••• ••485"
 language: mr-IN
 voice: kavya_hi_conversational

@@ -3,7 +3,7 @@ name_local: सुयोग मॅट्रेस
 kind: bedding
 town: Phaltan
 place: {name: Jalmandir Road, lat: 17.9877, lng: 74.4334}
-road_km: 0.8
+road_km: {Phaltan: 0.8, Baramati: 25.0}
 phone_masked: "+91 94••• ••507"
 language: mr-IN
 voice: nilesh_mr_conversation

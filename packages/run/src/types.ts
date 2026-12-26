@@ -50,6 +50,8 @@ export interface Pick {
 }
 
 export type BriefSource = "text" | "voice" | "photo";
+export type NeededBy = "today" | "tomorrow" | "week";
+export type QuestionAbout = "size" | "budget" | "needed_by";
 export type LeadSource = "buyer" | "map" | "referral";
 export type CallStatus = "dialing" | "ringing" | "connected" | "no_answer" | "busy" | "failed";
 export type Speaker = "agent" | "shop";
@@ -78,6 +80,34 @@ export interface RunStarted extends Envelope {
   synthetic_shopkeeper?: boolean;
 }
 
+export interface QuestionOption {
+  id: string;
+  /** In the buyer's language, like `text`. */
+  label: string;
+  label_en?: string;
+}
+
+/** Asked before the plan, one at a time, and only if the answer could change which shop says yes. */
+export interface BriefQuestion extends Envelope {
+  type: "brief.question";
+  question_id: string;
+  about: QuestionAbout;
+  text: string;
+  text_en?: string;
+  /** @minItems 2
+   *  @maxItems 4 */
+  options: QuestionOption[];
+}
+
+export interface BriefAnswer extends Envelope {
+  type: "brief.answer";
+  question_id: string;
+  /** What they chose or typed. Null if they pressed "Search anyway", which also ends the questions. */
+  answer: string | null;
+  /** Left out if they typed something of their own. */
+  option_id?: string;
+}
+
 export interface BriefSet extends Envelope {
   type: "brief.set";
   item: string;
@@ -85,6 +115,7 @@ export interface BriefSet extends Envelope {
   must_have: string[];
   /** @minimum 0 */
   budget_inr?: number;
+  needed_by?: NeededBy;
   area: Area;
   source: BriefSource;
 }
@@ -200,6 +231,8 @@ export interface RunEnded extends Envelope {
 
 export type RunEvent =
   | RunStarted
+  | BriefQuestion
+  | BriefAnswer
   | BriefSet
   | LeadAdded
   | CallStarted

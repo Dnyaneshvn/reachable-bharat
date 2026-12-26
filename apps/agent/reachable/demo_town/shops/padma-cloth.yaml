@@ -1,0 +1,17 @@
+name: Padma Cloth Store
+name_local: পদ্মা ক্লথ স্টোর
+kind: cloth and nets
+town: Phaltan
+place: {name: Phaltan ST Stand Road, lat: 17.9912, lng: 74.4377}
+road_km: {Phaltan: 1.0, Baramati: 24.3}
+phone_masked: "+91 89••• ••137"
+# On no list. Only the other shop that speaks this language points to it.
+listed: false
+language: bn-IN
+voice: aayan_hi_conversational
+temperament: helpful
+stock:
+  - {id: net-double, name: ডবল বেডের মশারি, name_en: double-bed mosquito net, sizes: [double], price_inr: 1250, pieces: 6}
+  - {id: net-single, name: সিঙ্গল বেডের মশারি, name_en: single-bed mosquito net, sizes: [single], price_inr: 720, pieces: 4}
+  - {id: gamcha, name: গামছা, name_en: cotton towel, price_inr: 150, pieces: 20}
+refers: []

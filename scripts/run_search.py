@@ -47,7 +47,7 @@ class Buyer:
         with urllib.request.urlopen(f"{self.api}/api/runs/{self.run_id}/events", timeout=10) as response:
             for event in json.load(response)["events"]:
                 self._see(event)
-        await asyncio.wait_for(self.planned.wait(), 20)  # or no worker was free
+        await asyncio.wait_for(self.planned.wait(), 40)  # or no worker was free
         if self.options.take and not self.options.mid_call:
             await self._take()
         await self._post("start", {})
@@ -95,6 +95,8 @@ class Buyer:
                 "km": rest.get("road_km"),
             }
         print(f"  {at} {kind}  {json.dumps(rest, ensure_ascii=False)[:420]}")
+        if kind == "brief.question":
+            self.tasks.append(asyncio.create_task(self._reply(event)))
         if kind == "proposal.raised":
             self.tasks.append(asyncio.create_task(self._answer(event["proposal_id"])))
         if self.options.mid_call and self._in_call("connected"):
@@ -104,6 +106,20 @@ class Buyer:
     async def _answer(self, proposal_id: str) -> None:
         await asyncio.sleep(3)
         await self._post("answer", {"proposal_id": proposal_id, "accepted": not self.options.decline})
+
+    async def _reply(self, question: dict) -> None:
+        """The first option, unless `--reply` says otherwise: a number, words of your own, or "skip"."""
+        await asyncio.sleep(1)
+        given = self.options.reply.pop(0) if self.options.reply else "1"
+        if given == "skip":
+            await self._post("skip", {})
+            return
+        if given.isdigit():
+            option = question["options"][int(given) - 1]["id"]
+        else:  # a buyer who sees their answer among the options taps it
+            option = next((o["id"] for o in question["options"] if o["label"] == given), None)
+        what = {"option_id": option} if option else {"text": given}
+        await self._post("reply", {"question_id": question["question_id"], **what})
 
     async def _play_shop(self, room: rtc.Room) -> None:
         voice = [synthesise(line, "mr-IN", "ishita_mr_conversational") for line in TAKEN]
@@ -164,6 +180,7 @@ async def main(options: argparse.Namespace) -> None:
         "buyer_lang": options.lang,
         "call_lang": options.call_lang,
         "radius_km": options.distance,
+        "town": options.town,
     }
     if options.max_price:
         ask["max_price_inr"] = options.max_price
@@ -193,6 +210,8 @@ if __name__ == "__main__":
     parser.add_argument("--distance", type=float, default=5)
     parser.add_argument("--lang", default="mr-IN")
     parser.add_argument("--call-lang", default="mr-IN")
+    parser.add_argument("--town", default="pune", help="where to start: pune, phaltan or baramati")
+    parser.add_argument("--reply", action="append", default=[], help='to a question: 2, "5 litre" or skip')
     parser.add_argument("--decline", action="store_true", help="say no to searching further")
     parser.add_argument("--take", metavar="LEAD", help="play this shop yourself, like lead-2")
     parser.add_argument(

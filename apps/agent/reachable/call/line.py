@@ -15,6 +15,7 @@ from reachable import settings
 from reachable.brief import Brief
 from reachable.call.agent import ShopCaller, make_session
 from reachable.call.record import CallRecord
+from reachable.call.recorder import CallRecorder
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.call")
@@ -57,6 +58,7 @@ class Handover:
         self.identity = ""
         self.asked = asyncio.Event()
         self._release = release
+        self.happened = False
 
     def ask(self, identity: str) -> None:
         self.identity = identity
@@ -64,6 +66,7 @@ class Handover:
 
     async def release(self) -> None:
         """The one who had the call puts the phone down."""
+        self.happened = True
         if self._release:
             await self._release()
 
@@ -88,14 +91,17 @@ async def run_call(
     meter: Meter,
     stop: asyncio.Event | None = None,
     handover: Handover | None = None,
+    recorder: CallRecorder | None = None,
 ) -> None:
-    """Rings `line` and talks to whoever answers. Returns with the call ended in `record`."""
+    """Rings `line` and talks to whoever answers. Returns with the call ended in `record`.
+
+    Leave `recorder` out if `line` is a visitor. If one takes over, it is emptied before they are heard."""
     record.status("ringing")
     ringing_since = time.monotonic()
     stop, handover = stop or asyncio.Event(), handover or Handover()
 
-    caller = ShopCaller(record, brief)
-    session = make_session()
+    caller = ShopCaller(record, brief, meter)
+    session = make_session(brief.lang)
     closed = asyncio.Event()
     session.on("close", lambda _: closed.set())
     try:
@@ -118,6 +124,8 @@ async def run_call(
         async def switch() -> Line:
             """From here on the caller hears only the new one."""
             new = Line(room, handover.identity)
+            if recorder:
+                await recorder.discard()
             session.room_io.set_participant(new.identity)
             handover.asked.clear()
             await handover.release()
@@ -135,6 +143,8 @@ async def run_call(
             record.status("no_answer")
             return
 
+        if recorder:
+            await recorder.start(session)
         record.status("connected")
         caller.pick_up()
         silence = asyncio.create_task(watch_silence(caller))
@@ -157,6 +167,8 @@ async def run_call(
             silence.cancel()
     finally:
         record.end()
+        if recorder:
+            recorder.stop()
         await session.aclose()
         meter.add_session("agent", session.usage)
         # The session leaves its voice published. The next shop in a search would listen to both.

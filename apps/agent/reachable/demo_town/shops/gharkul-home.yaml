@@ -3,7 +3,7 @@ name_local: घरकुल होम नीड्स
 kind: home goods
 town: Phaltan
 place: {name: Dahiwadi Phaltan Road, lat: 17.9862, lng: 74.4392}
-road_km: 1.2
+road_km: {Phaltan: 1.2, Baramati: 24.9}
 phone_masked: "+91 88••• ••271"
 language: mr-IN
 voice: roopa_hi_conversational

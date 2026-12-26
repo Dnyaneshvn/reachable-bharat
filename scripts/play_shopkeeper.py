@@ -58,8 +58,82 @@ SCENARIOS: dict[str, tuple[str, str, list[tuple[str | None, str]]]] = {
         (r"किंमत|किती", "साडेतेराशे रुपये."),
         (r"1350|१३५०|तेराशे|बरोबर", "हो, बरोबर."),
     ]),
+    # Asks who is calling, though it has just been told, and doesn't answer until it is told again.
+    "who": ("mr-IN", "nilesh_mr_conversation", [
+        (r"आहे का", "कोण बोलतंय?"),
+        (r"आहे का", "हो, आहे. 4200 रुपये."),
+        (r"4,?200|४२००|चार हजार|बरोबर", "हो, बरोबर."),
+        (None, "ठीक आहे."),
+    ]),
+    # Stops to think in the middle of a sentence. "|1.5|" is that many seconds of silence.
+    "pauses": ("mr-IN", "nilesh_mr_conversation", [
+        (r"आहे का", "हो, आहे, |0.7| double bed ची आहे."),
+        (r"किंमत|किती|केवढ|भाव", "त्याची किंमत आहे |1.5| साडेतेराशे रुपये."),
+        (r"1,?350|१३५०|तेराशे|बरोबर", "हो, बरोबर, पण |1.2| एकच पीस आहे."),
+        (None, "ठीक आहे, पाठवा त्यांना."),
+    ]),
+    "pauses-no": ("mr-IN", "nilesh_mr_conversation", [
+        (r"आहे का", "नाही हो, म्हणजे |1.0| डबल बेडची नाहीये आमच्याकडे."),
+        (r"दुसर|दुकान|कुठे|कोणाकडे|माहीत|माहिती", "तुम्ही शिंदे ट्रेडर्सला |1.5| विचारा, एस टी स्टँडजवळ."),
+        (r"नंबर|फोन|क्रमांक", "एक मिनिट, बघून |2.0| सांगतो. नाही, नंबर नाहीये."),
+        (None, "ठीक आहे."),
+    ]),
     "no-answer": ("mr-IN", "", []),
 }  # fmt: skip
+
+# One plain call in every language a visitor can pick (docs/LANGUAGES.md): they have it, for 1350, said the
+# way people say it. Per language: the voice; "yes, we have it"; the price; "yes, right"; "fine"; and what
+# the agent says when it asks about the zip, asks the price, or reads it back.
+_FOUND = {
+    "mr-IN": (
+        "nilesh_mr_conversation", "हो, आहे ना आमच्याकडे.",
+        "साडेतेराशे रुपये.", "हो, बरोबर.", "ठीक आहे, पाठवा त्यांना.",
+        "उघड|चेन", "किंमत|किती|केवढ|भाव", "तेराशे|बरोबर",
+    ),
+    "hi-IN": (
+        "rahul_hi_conversational", "हाँ जी, है हमारे पास।",
+        "साढ़े तेरह सौ रुपये।", "हाँ जी, सही है।", "ठीक है, भेज दीजिए।",
+        "खुल|चेन|ज़िप", "कीमत|क़ीमत|कितन|दाम", "तेरह|सही",
+    ),
+    "en-IN": (
+        "dev_en_conversational", "Yes, we have it.",
+        "Thirteen fifty rupees.", "Yes, that's right.", "Okay, send them over.",
+        "zip|open", "price|how much|cost", "thirteen|right|correct",
+    ),
+    "ta-IN": (
+        "arun_ta_customer", "ஆமா, எங்ககிட்ட இருக்கு.",
+        "ஆயிரத்து முன்னூத்தி அம்பது ரூபா.", "ஆமா, சரிதான்.", "சரிங்க, வர சொல்லுங்க.",
+        "ஜிப்|திற|zip", "விலை|எவ்வளவு|எவ்ளோ", "முன்னூ|சரியா",
+    ),
+    "te-IN": (
+        "srinath_te_customer", "అవునండి, మా దగ్గర ఉంది.",
+        "పదమూడు వందల యాభై రూపాయలు.", "అవును, కరెక్టే.", "సరే, పంపించండి.",
+        "జిప్|తెరవ|zip", "ధర|ఎంత|రేటు", "పదమూడు|కరెక్ట|సరైన|correct",
+    ),
+    "kn-IN": (
+        "chetan_kn_conversation", "ಹೌದು, ನಮ್ಮ ಹತ್ರ ಇದೆ.",
+        "ಸಾವಿರದ ಮುನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ.", "ಹೌದು, ಸರಿ.", "ಸರಿ, ಕಳಿಸಿ.",
+        "ಜಿಪ್|ತೆಗೆ|zip", "ಬೆಲೆ|ಎಷ್ಟು|ರೇಟ್", "ಮುನ್ನೂರ|ಸರಿನಾ|ಅಲ್ವಾ",
+    ),
+    "bn-IN": (
+        "arnab_bn_conversation", "হ্যাঁ, আমাদের কাছে আছে।",
+        "সাড়ে তেরোশো টাকা।", "হ্যাঁ, ঠিক আছে।", "আচ্ছা, পাঠিয়ে দিন।",
+        "চেন|খোলা|zip", "দাম|কত", "তেরো|ঠিক",
+    ),
+    "gu-IN": (
+        "bhavik_gu_conversation", "હા, અમારી પાસે છે.",
+        "સાડા તેરસો રૂપિયા.", "હા, બરાબર.", "સારું, મોકલી આપો.",
+        "ચેન|ખૂલ|ખુલ|zip", "ભાવ|કિંમત|કેટલ", "તેરસો|બરાબર",
+    ),
+}  # fmt: skip
+YES = {"mr-IN": "हो.", "hi-IN": "हाँ जी.", "en-IN": "Yes.", "ta-IN": "ஆமா.", "te-IN": "అవును.", "kn-IN": "ಹೌದು.",
+       "bn-IN": "হ্যাঁ।", "gu-IN": "હા."}  # fmt: skip
+for _lang, (_voice, _have, _price, _right, _fine, *_asks) in _FOUND.items():
+    _zip, _how_much, _back = _asks
+    SCENARIOS[_lang] = (_lang, _voice, [
+        (rf"1,?350|{_back}", _right), (_how_much, _price), (_zip, YES[_lang]), (r"[?？]", _have),
+        (None, _fine),
+    ])  # fmt: skip
 
 
 def post(url: str, body: dict, headers: dict | None = None) -> dict:
@@ -70,10 +144,10 @@ def post(url: str, body: dict, headers: dict | None = None) -> dict:
         return json.load(response)
 
 
-def synthesise(text: str, lang: str, speaker: str) -> np.ndarray:
+def synthesise(text: str, lang: str, speaker: str, pace: float = 1.0) -> np.ndarray:
     """The line as 16 kHz samples, cut right after the last word so the end can be timed."""
     body = {
-        "model": "bulbul:v4-flash", "text": text, "language_code": lang, "speaker": speaker,
+        "model": "bulbul:v4-flash", "text": text, "language_code": lang, "speaker": speaker, "pace": pace,
         "output_audio_codec": "linear16", "speech_sample_rate": RATE,
     }  # fmt: skip
     key = {"api-subscription-key": settings.sarvam_key()}
@@ -84,14 +158,23 @@ def synthesise(text: str, lang: str, speaker: str) -> np.ndarray:
     return samples[loud[0] : loud[-1] + 1]
 
 
+def with_pauses(text: str, lang: str, speaker: str) -> np.ndarray:
+    """A line with silence where it says "|1.5|"."""
+    parts = re.split(r"\|([\d.]+)\|", text)
+    sound = [synthesise(part.strip(), lang, speaker) for part in parts[::2]]
+    silence = [np.zeros(int(float(seconds) * RATE), np.int16) for seconds in parts[1::2]]
+    pairs = zip(sound, [*silence, sound[0][:0]], strict=True)
+    return np.concatenate([piece for pair in pairs for piece in pair])
+
+
 class Shopkeeper:
     def __init__(self, scenario: str) -> None:
         self.lang, speaker, script = SCENARIOS[scenario]
         self.scenario = scenario
         self.script = [(pattern, text) for pattern, text in script]
-        self.yes = {"mr-IN": "हो.", "hi-IN": "हाँ जी."}[self.lang]
+        self.yes = YES[self.lang]
         lines = [text for _, text in script] + ([self.yes] if script else [])
-        self.voice = {text: synthesise(text, self.lang, speaker) for text in lines}
+        self.voice = {text: with_pauses(text, self.lang, speaker) for text in lines}
         self.room = rtc.Room()
         self.events: list[dict] = []
         self.agent_heard_at = 0.0  # last moment the agent was audible
@@ -207,9 +290,11 @@ class Shopkeeper:
         return time.monotonic() - self._talking[1]
 
 
-async def play(scenario: str, api: str) -> list[dict]:
+async def play(scenario: str, api: str, item: str | None = None) -> list[dict]:
     shopkeeper = Shopkeeper(scenario)
-    started = await asyncio.to_thread(post, f"{api}/api/try", {"lang": "mr-IN"})
+    # `hindi` is about a shopkeeper who doesn't speak the language the call opens in.
+    ask = {"lang": scenario if scenario in _FOUND else "mr-IN", **({"item": item} if item else {})}
+    started = await asyncio.to_thread(post, f"{api}/api/try", ask)
     print(f"{scenario}: {started['run_id']}")
     await shopkeeper.run(started["live"])
     with urllib.request.urlopen(f"{api}/api/runs/{started['run_id']}/events", timeout=10) as response:
@@ -239,6 +324,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("scenarios", nargs="+", choices=SCENARIOS)
     parser.add_argument("--api", default="http://127.0.0.1:8000")
+    parser.add_argument("--item", help="ask for this instead of the mosquito net")
     options = parser.parse_args()
     for name in options.scenarios:
-        asyncio.run(play(name, options.api))
+        asyncio.run(play(name, options.api, options.item))

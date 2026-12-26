@@ -11,11 +11,12 @@ from reachable import settings
 from reachable.brief import Brief
 from reachable.call.line import Line, first_of, run_call
 from reachable.call.record import CallRecord
-from reachable.call.verdict import emit_verdict, judge_twice
+from reachable.call.verdict import emit_verdict
+from reachable.gloss import Glosses
 from reachable.places import PHALTAN
 from reachable.runlog import RunLog
 from reachable.search.order import SEARCH, SearchOrder
-from reachable.search.run import run_search
+from reachable.search.run import run_search, verdict_to_tell
 from reachable.store import Feed, open_store
 from reachable.usage import Meter
 
@@ -56,7 +57,7 @@ async def answer(ctx: JobContext) -> None:
     try:
         if job.startswith(SEARCH):
             order = SearchOrder.model_validate_json(job.removeprefix(SEARCH))
-            await run_search(ctx, log, order, meter)
+            await run_search(ctx, log, order, meter, store)
         else:
             await run_try(ctx, log, Brief.model_validate_json(job), meter)
     finally:
@@ -73,6 +74,9 @@ async def answer(ctx: JobContext) -> None:
 async def run_try(ctx: JobContext, log: RunLog, brief: Brief, meter: Meter) -> None:
     record = open_run(log, brief)
     line = Line(ctx.room, settings.VISITOR)
+    client = httpx.AsyncClient()
+    glosses = Glosses(log, client, meter)
+    log.on_turn = glosses.add
     try:
         if await first_of(line.joined, timeout=60):
             await run_call(ctx.room, record, brief, line, ring_seconds=settings.RING_SECONDS,
@@ -85,7 +89,15 @@ async def run_try(ctx: JobContext, log: RunLog, brief: Brief, meter: Meter) -> N
             record.status("failed")
     finally:
         record.end()
-        await close_run(record, brief, meter)
+        await close_run(record, brief, glosses, client, meter)
+        glosses.close()
+        await client.aclose()
+
+
+_YOUR_SHOP = {
+    "mr-IN": "तुमचं दुकान", "hi-IN": "आपकी दुकान", "ta-IN": "உங்க கடை", "te-IN": "మీ షాపు",
+    "kn-IN": "ನಿಮ್ಮ ಅಂಗಡಿ", "bn-IN": "আপনার দোকান", "gu-IN": "તમારી દુકાન",
+}  # fmt: skip
 
 
 def open_run(log: RunLog, brief: Brief) -> CallRecord:
@@ -93,16 +105,20 @@ def open_run(log: RunLog, brief: Brief) -> CallRecord:
     log.emit("run.started", buyer_lang=brief.lang, origin=centre)
     log.emit("brief.set", item=brief.item, item_en=brief.item_en, must_have=brief.must_have,
              budget_inr=brief.budget_inr, area=PHALTAN.model_dump(), source="text")  # fmt: skip
-    shop = {"id": "shop-1", "name": "Your shop", "name_local": "तुमचं दुकान", "place": centre}
+    shop = {"id": "shop-1", "name": "Your shop", "name_local": _YOUR_SHOP.get(brief.lang), "place": centre}
+    shop = {k: v for k, v in shop.items() if v}
     log.emit("lead.added", lead_id="lead-1", shop=shop, source="buyer")
     record = CallRecord(log, call_id="call-1", lead_id="lead-1")
     record.start()
     return record
 
 
-async def close_run(record: CallRecord, brief: Brief, meter: Meter) -> None:
-    async with httpx.AsyncClient() as client:
-        verdict = await judge_twice(record, brief.item, client, meter)
+async def close_run(
+    record: CallRecord, brief: Brief, glosses: Glosses, client: httpx.AsyncClient, meter: Meter
+) -> None:
+    verdict, _ = await asyncio.gather(
+        verdict_to_tell(record, brief.item, brief.item_en or brief.item, client, meter), glosses.settle()
+    )
     emit_verdict(record, verdict)
     if verdict.has_item == "yes":
         reason = "found"

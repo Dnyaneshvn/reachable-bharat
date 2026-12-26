@@ -1,0 +1,17 @@
+name: Vijetara Electric
+name_local: विजेतारा इलेक्ट्रिक
+kind: electrical wholesale, wiring, switches and inverters
+town: Pune
+area: Bibwewadi
+place: {name: "Swami Vivekanand Marg, Bibwewadi", lat: 18.47, lng: 73.864}
+road_km: {Pune: 7.7}
+phone_masked: "+91 98••• ••659"
+language: mr-IN
+voice: chirag_hi_social
+temperament: helpful
+stock:
+  - {id: mcb-32, name: 32 अँपिअरचा एमसीबी, name_en: 32 amp double pole MCB, sizes: [32 A], price_inr: 480, pieces: 12}
+  - {id: wire-roll, name: वायरचं बंडल, name_en: "copper wire roll, 90 metres", sizes: [2.5 sq mm], price_inr: 2350, pieces: 8}
+  - {id: inverter-battery, name: इन्व्हर्टरची बॅटरी, name_en: inverter battery, sizes: [150 Ah], price_inr: 13500, pieces: 2}
+refers:
+  - {to: ghumtara-pumps, for: मोटर आणि पंप, for_en: motors and pumps}

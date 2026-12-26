@@ -8,14 +8,16 @@ from the list itself.
 """
 
 import logging
-import re
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-from reachable.demo_town.town import Stock, TownShop, shops
+from reachable.call.numbers import whole_numbers as numbers
+from reachable.call.prompt import asks_who, says_ai
+from reachable.demo_town.town import AREA_LOCAL, Stock, TownShop, shops
 from reachable.sarvam import ask_json, ask_prism
+from reachable.spoken import written_in
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.town")
@@ -26,22 +28,52 @@ _TEMPER = {
     "curt": "Not rude, but you use as few words as you can. You never offer extra information.",
 }
 _LANGUAGE = {
-    "mr-IN": "Marathi, as spoken in a small shop in Satara district, in Devanagari. Common English words "
-    "like stock, size and double bed are fine.",
+    "mr-IN": "Marathi, as spoken in a small shop in {region}, in Devanagari. Common English "
+    "words like stock, size and double bed are fine.",
     "hi-IN": "Hindi only, as spoken in a small shop, in Devanagari. You don't speak Marathi: if they do, "
     "answer in Hindi, and the first time ask them to speak Hindi (हिंदी में बोलिए).",
+    **{
+        lang: f"{written_in(lang)}, as spoken in a small shop, not as it is written in books. Common English "
+        "words like stock, size and double bed are fine."
+        for lang in ("ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN")
+    },
 }
+_REGION = {"Pune": "Pune", "Phaltan": "Satara district", "Baramati": "Pune district"}
 _EXAMPLES = {
     "mr-IN": [("छत्री आहे का?", "नाही, छत्री नाही ठेवत आम्ही."), ("कुणाकडे मिळेल?", "नाही सांगता येणार."),
               ("किंमत किती?", "350 रुपये."), ("350 रुपये, बरोबर?", "हो, बरोबर.")],
     "hi-IN": [("छाता है क्या?", "नहीं, छाता नहीं रखते।"), ("किसके पास मिलेगा?", "पता नहीं जी।"),
               ("कीमत कितनी है?", "350 रुपये।"), ("350 रुपये, सही?", "हाँ, सही है।")],
+    "ta-IN": [("குடை இருக்கா?", "இல்லைங்க, குடை வைக்கிறதில்ல."), ("யார்கிட்ட கிடைக்கும்?", "தெரியலைங்க."),
+              ("விலை எவ்வளவு?", "350 ரூபாய்."), ("350 ரூபாய், சரியா?", "ஆமா, சரி.")],
+    "te-IN": [("గొడుగు ఉందా?", "లేదండి, గొడుగులు పెట్టం."), ("ఎవరి దగ్గర దొరుకుతుంది?", "తెలియదండి."),
+              ("ధర ఎంత?", "350 రూపాయలు."), ("350 రూపాయలు, కరెక్టేనా?", "అవును, కరెక్టే.")],
+    "kn-IN": [("ಛತ್ರಿ ಇದೆಯಾ?", "ಇಲ್ಲ, ಛತ್ರಿ ಇಡಲ್ಲ ನಾವು."), ("ಯಾರ ಹತ್ರ ಸಿಗುತ್ತೆ?", "ಗೊತ್ತಿಲ್ಲ."),
+              ("ಬೆಲೆ ಎಷ್ಟು?", "350 ರೂಪಾಯಿ."), ("350 ರೂಪಾಯಿ, ಸರಿನಾ?", "ಹೌದು, ಸರಿ.")],
+    "bn-IN": [("ছাতা আছে?", "না, ছাতা রাখি না।"), ("কার কাছে পাব?", "বলতে পারব না।"),
+              ("দাম কত?", "350 টাকা।"), ("350 টাকা, ঠিক তো?", "হ্যাঁ, ঠিক।")],
+    "gu-IN": [("છત્રી છે?", "ના, છત્રી નથી રાખતા."), ("કોની પાસે મળશે?", "ખબર નથી."),
+              ("ભાવ શું છે?", "350 રૂપિયા."), ("350 રૂપિયા, બરાબર?", "હા, બરાબર.")],
 }  # fmt: skip
-_SAY_AGAIN = {"mr-IN": "काय म्हणालात? परत सांगा.", "hi-IN": "क्या बोला आपने? फिर से बोलिए।"}
-_HAVE = {"mr-IN": "हो, {name} आहे. {price} रुपये.", "hi-IN": "हाँ, {name} है। {price} रुपये।"}
+_SAY_AGAIN = {
+    "mr-IN": "काय म्हणालात? परत सांगा.", "hi-IN": "क्या बोला आपने? फिर से बोलिए।",
+    "ta-IN": "என்ன சொன்னீங்க? திரும்ப சொல்லுங்க.", "te-IN": "ఏమన్నారు? మళ్ళీ చెప్పండి.",
+    "kn-IN": "ಏನಂದ್ರಿ? ಇನ್ನೊಮ್ಮೆ ಹೇಳಿ.", "bn-IN": "কী বললেন? আবার বলুন।", "gu-IN": "શું કહ્યું? ફરી કહો.",
+}  # fmt: skip
+_HAVE = {
+    "mr-IN": "हो, {name} आहे. {price} रुपये.", "hi-IN": "हाँ, {name} है। {price} रुपये।",
+    "ta-IN": "ஆமா, {name} இருக்கு. {price} ரூபாய்.", "te-IN": "అవును, {name} ఉంది. {price} రూపాయలు.",
+    "kn-IN": "ಹೌದು, {name} ಇದೆ. {price} ರೂಪಾಯಿ.", "bn-IN": "হ্যাঁ, {name} আছে। {price} টাকা।",
+    "gu-IN": "હા, {name} છે. {price} રૂપિયા.",
+}  # fmt: skip
 _SIMULATED = {
     "mr-IN": "नाही, मी खरा माणूस नाही. हे डेमो गावातलं दुकान आहे, मी computer आहे.",
     "hi-IN": "नहीं, मैं असली इंसान नहीं हूँ। ये डेमो वाली दुकान है, मैं computer हूँ।",
+    "ta-IN": "இல்லைங்க, நான் நிஜ மனுஷன் இல்ல. இது டெமோ கடை, நான் computer.",
+    "te-IN": "లేదండి, నేను నిజమైన మనిషిని కాదు. ఇది డెమో షాపు, నేను computer ని.",
+    "kn-IN": "ಇಲ್ಲ, ನಾನು ನಿಜವಾದ ಮನುಷ್ಯ ಅಲ್ಲ. ಇದು ಡೆಮೊ ಅಂಗಡಿ, ನಾನು computer.",
+    "bn-IN": "না, আমি আসল মানুষ নই। এটা ডেমো দোকান, আমি computer।",
+    "gu-IN": "ના, હું સાચો માણસ નથી. આ ડેમો દુકાન છે, હું computer છું.",
 }
 
 
@@ -67,24 +99,27 @@ def facts(shop: TownShop) -> str:
     lines.append("Other shops you know:")
     for refer in shop.refers:
         other = shops()[refer.to]
-        lines.append(
-            f"- {other.name_local} ({other.name}), {other.place.name}: for {refer.what} ({refer.what_en})"
+        where = (
+            f"{other.place.name} ({AREA_LOCAL[other.area]['Devanagari']})" if other.area else other.place.name
         )
+        lines.append(f"- {other.name_local} ({other.name}), {where}: for {refer.what} ({refer.what_en})")
     if not shop.refers:
         lines.append("- none")
     return "\n".join(lines)
 
 
 def instructions(shop: TownShop) -> str:
-    who = "\n- In your first reply, ask who is calling before anything else." if shop.asks_who else ""
+    who = (
+        "\n- If the caller hasn't said who they are, ask that before anything else." if shop.asks_who else ""
+    )
     return f"""\
-You play the shopkeeper of {shop.name_local} ({shop.name}), a {shop.kind} shop in {shop.town}, on the phone. \
-Somebody has rung you. You read a transcript of what they say, which may contain mistakes.
+You play the shopkeeper of {shop.name_local} ({shop.name}), a {shop.kind} shop in {shop.where}, on the \
+phone. Somebody has rung you. You read a transcript of what they say, which may contain mistakes.
 
 {facts(shop)}
 
 How you talk
-- {_LANGUAGE[shop.language]}
+- {_LANGUAGE[shop.language].format(region=_REGION[shop.town])}
 - {_TEMPER[shop.temperament]}{who}
 - Spoken words only. Write prices and sizes in digits, like 1350.
 
@@ -100,6 +135,8 @@ when they ask for it. If they repeat a price back, say whether it is right.
 thing: its name and where it is. Otherwise say you don't know. You don't have its phone number.
 - You are a computer playing a shopkeeper in a demo town. If they ask whether you are a person or a machine, \
 say so plainly. Never say you are human. Don't bring it up otherwise.
+- Once the caller has said who they are, like "Reachable's AI assistant, calling for a customer", never ask \
+who is calling. Answer what they ask.
 - Set hang_up only when they have said goodbye.
 
 How short you are (these items are only examples):
@@ -122,11 +159,6 @@ def reply_schema(shop: TownShop) -> dict[str, Any]:
         "required": ["stock", "say", "hang_up"],
         "additionalProperties": False,
     }
-
-
-def numbers(text: str) -> set[int]:
-    text = re.sub(r"(?<=[0-9०-९]),(?=[0-9०-९])", "", text)
-    return {int(n) for n in re.findall(r"[0-9०-९]+", text)}
 
 
 def unknown_numbers(shop: TownShop, heard: str, say: str) -> set[int]:
@@ -157,6 +189,15 @@ def check(shop: TownShop, heard: str, say: str) -> dict[str, Any]:
                     "false": "It is about the item, asks something, or says they are a computer",
                 },
             },
+            "asked": {
+                "type": "noul",
+                "instructions": "Does the caller's line ask the shopkeeper whether they are a real person, a "
+                "machine or an AI?",
+                "criteria": {
+                    "true": "It asks what the shopkeeper is",
+                    "false": "It asks about an item, a price or something else, or says what the caller is",
+                },
+            },
         },
     }
 
@@ -166,9 +207,11 @@ class Shopkeeper:
         self.shop, self._client, self._meter = shop, client, meter
         self._said: list[dict[str, str]] = []
         self.corrected = 0  # replies that failed the check
+        self._introduced = False
 
     async def reply(self, heard: str) -> Reply:
         self._said.append({"role": "user", "content": heard})
+        self._introduced = self._introduced or says_ai(heard)
         reply = await self._checked(heard)
         self._said.append({"role": "assistant", "content": reply.text})
         return reply
@@ -190,10 +233,14 @@ class Shopkeeper:
             except (httpx.HTTPError, KeyError, ValueError, TypeError):
                 logger.warning("the shopkeeper lost their words", exc_info=True)
                 continue
-            if p["human"] >= 0.5:
+            human = p["human"] >= 0.5
+            if human and p["asked"] >= 0.5:
                 self.corrected += 1
                 return Reply(_SIMULATED[lang])
-            if say and not odd and p["invents"] < 0.5:
+            # "This is the shopkeeper speaking" sounds human too. Nobody asked, so it only gets rewritten. A
+            # shop that was asked for a drill, and had one, said only that it was a computer (2026-12-26).
+            again = asks_who(say) and self._introduced
+            if say and not odd and not human and not again and p["invents"] < 0.5:
                 return Reply(say, bool(answer["hang_up"]))
             self.corrected += 1
             logger.info("%s: not said: %s (numbers %s, %.2f)", self.shop.id, say, odd or "ok", p["invents"])

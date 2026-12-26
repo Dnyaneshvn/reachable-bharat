@@ -3,7 +3,7 @@ name_local: वरद बेडिंग हाऊस
 kind: bedding
 town: Phaltan
 place: {name: Ring Road, lat: 17.9854, lng: 74.4359}
-road_km: 1.3
+road_km: {Phaltan: 1.3, Baramati: 25.0}
 phone_masked: "+91 98••• ••142"
 language: mr-IN
 voice: aditya_hi_conversational

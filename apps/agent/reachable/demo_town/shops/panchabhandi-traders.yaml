@@ -1,0 +1,17 @@
+name: Panchabhandi Traders
+name_local: पंचभांडी ट्रेडर्स
+kind: steel, brass and copper vessels, wholesale
+town: Pune
+area: Market Yard
+place: {name: "Marketyard Road, Market Yard", lat: 18.4866, lng: 73.867}
+road_km: {Pune: 11.7}
+phone_masked: "+91 90••• ••183"
+language: mr-IN
+voice: mukul_mr_stories
+temperament: busy
+stock:
+  - {id: copper-pot, name: तांब्याचा हंडा, name_en: copper water pot, sizes: [10 litre], price_inr: 3400, pieces: 3}
+  - {id: big-kadhai, name: मोठी कढई, name_en: large iron kadhai, sizes: [18 inch], price_inr: 1900, pieces: 2}
+  - {id: pav-patela, name: मोठं पातेलं, name_en: large aluminium cooking pot, sizes: [20 litre], price_inr: 1700, pieces: 4}
+refers:
+  - {to: suryavela-household, for: प्लास्टिकचं सामान आणि ड्रम, for_en: plastic goods and drums}

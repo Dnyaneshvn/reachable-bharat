@@ -1,0 +1,18 @@
+name: Dongarmatha Hardware
+name_local: डोंगरमाथा हार्डवेअर
+kind: hardware and power tools
+town: Pune
+area: Katraj
+place: {name: "Satara Road, Katraj", lat: 18.4518, lng: 73.8582}
+road_km: {Pune: 5.3}
+phone_masked: "+91 99••• ••382"
+language: mr-IN
+voice: vaibhav_hi_social
+temperament: busy
+asks_who: true
+stock:
+  - {id: drill, name: ड्रिल मशीन, name_en: electric impact drill machine, sizes: [13 mm, 750 watt], price_inr: 2650, pieces: 3}
+  - {id: angle-grinder, name: ग्राइंडर मशीन, name_en: angle grinder, sizes: [4 inch], price_inr: 2200, pieces: 2}
+  - {id: tool-kit, name: टूल किट, name_en: home tool kit, price_inr: 1350}
+refers:
+  - {to: navpaya-building, for: टाइल्स आणि बांधकामाचं सामान, for_en: tiling and building supplies}

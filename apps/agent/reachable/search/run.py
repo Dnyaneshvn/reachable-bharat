@@ -7,6 +7,7 @@ to the shop, so a buyer can't be mistaken for one unless they take a call.
 import asyncio
 import json
 import logging
+import re
 from contextlib import suppress
 from dataclasses import replace
 from datetime import timedelta
@@ -19,14 +20,19 @@ from reachable import settings
 from reachable.call.language import scripts
 from reachable.call.line import Handover, Line, run_call
 from reachable.call.record import CallRecord
-from reachable.call.verdict import Verdict, judge_twice
+from reachable.call.recorder import CallRecorder
+from reachable.call.verdict import Verdict, judge_twice, price_told
 from reachable.demo_town.bot import ShopPhone
+from reachable.gloss import Glosses
 from reachable.runlog import RunLog
 from reachable.sarvam import ask_json, ask_prism
+from reachable.search.ask import Said, ask_buyer
 from reachable.search.desk import Desk
-from reachable.search.loop import Lead, Search
+from reachable.search.loop import Lead, Search, begin
 from reachable.search.order import COMMANDS, SearchOrder
+from reachable.search.plan import plan
 from reachable.search.words import Finding, summary
+from reachable.store import KeptCall, Store
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.search")
@@ -54,7 +60,7 @@ async def notice_when_alone(room: rtc.Room, desk: Desk) -> None:
 
 async def in_english(note: str, client: httpx.AsyncClient, meter: Meter) -> str | None:
     """The contract wants notes in English. 105B is told so, and writes some in the shopkeeper's language."""
-    if not scripts(note)["DEVANAGARI"]:
+    if not scripts(note).keys() - {"LATIN"}:
         return note
     schema = {"type": "object", "properties": {"english": {"type": "string"}}, "required": ["english"]}
     ask = [{"role": "user", "content": note}]
@@ -66,6 +72,11 @@ async def in_english(note: str, client: httpx.AsyncClient, meter: Meter) -> str 
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         logger.warning("a note could not be translated", exc_info=True)
         return None
+
+
+def only_a_price(note: str) -> bool:
+    """ "110 rupees" came out as "for ₹110, and they also said 110 rupees" (2026-12-26)."""
+    return not re.sub(r"(?i)\b(price|is|it|rs|inr|rupees?)\b|[\d\s₹.,:]", "", note)
 
 
 async def worth_telling(note: str, item: str, client: httpx.AsyncClient, meter: Meter) -> bool:
@@ -98,12 +109,29 @@ async def worth_telling(note: str, item: str, client: httpx.AsyncClient, meter: 
         return False
 
 
+async def verdict_to_tell(
+    record: CallRecord, item: str, item_en: str, client: httpx.AsyncClient, meter: Meter
+) -> Verdict:
+    """The verdict on a call, with its note in English, or without one that says nothing."""
+    verdict = await judge_twice(record, item, client, meter)
+    if verdict.has_item == "yes" and record.price_inr is None:
+        record.price_inr = await price_told(record, item, client, meter)
+    if not verdict.note or only_a_price(verdict.note):
+        return replace(verdict, note=None)
+    note = await in_english(verdict.note, client, meter)
+    if note and not await worth_telling(note, item_en, client, meter):
+        note = None
+    return replace(verdict, note=note)
+
+
 class TownLine:
     """Gets a shop on the line: a simulated shopkeeper, or the visitor if they asked to play it."""
 
     def __init__(self, ctx: JobContext, order: SearchOrder, desk: Desk, client: httpx.AsyncClient,
-                 meter: Meter) -> None:  # fmt: skip
+                 meter: Meter, store: Store) -> None:  # fmt: skip
         self._ctx, self._order, self._desk, self._client, self._meter = ctx, order, desk, client, meter
+        self._store = store
+        self._keeping: list[asyncio.Task[None]] = []
 
     async def __call__(self, lead: Lead, record: CallRecord) -> None:
         room = self._ctx.room
@@ -114,6 +142,7 @@ class TownLine:
         if taker is None:
             bot = ShopPhone(lead.shop, self._client, self._meter, seed=room.name)
         handover = Handover(bot.aclose if bot else None)
+        recorder = CallRecorder() if bot else None
         self._desk.call_begins(lead.id, handover)
         try:
             identity = taker or f"{SHOP}{lead.shop.id}"
@@ -122,12 +151,15 @@ class TownLine:
                 await bot.ring(self._ctx._info.url, self._token(identity), room.local_participant.identity)
             await run_call(
                 room, record, self._order.brief, line, meter=self._meter, stop=self._desk.gone,
-                handover=handover,
+                handover=handover, recorder=recorder,
                 ring_seconds=settings.RING_SECONDS if taker else settings.SEARCH_RING_SECONDS,
                 max_seconds=settings.SEARCH_CALL_SECONDS,
             )  # fmt: skip
         finally:
             self._desk.call_ends()
+            visitor = taker or handover.happened
+            # Beside the search, not in its way: the buyer is waiting for the next shop.
+            self._keeping.append(asyncio.create_task(self._keep(record.call_id, recorder, bool(visitor))))
             if bot:
                 await bot.aclose()
             if taker := taker or handover.identity:
@@ -139,6 +171,17 @@ class TownLine:
                             permission=api.ParticipantPermission(can_subscribe=True, can_publish=False),
                         )
                     )  # fmt: skip
+
+    async def _keep(self, call_id: str, recorder: CallRecorder | None, visitor: bool) -> None:
+        sound = await recorder.take() if recorder else None
+        kept = KeptCall("visitor") if visitor else KeptCall("simulated", sound)
+        try:
+            await self._store.keep_call(self._ctx.room.name, call_id, kept)
+        except (httpx.HTTPError, OSError) as error:
+            logger.warning("the sound of a call is lost: %r", error)
+
+    async def aclose(self) -> None:
+        await asyncio.gather(*self._keeping)
 
     async def _is_here(self, identity: str) -> bool:
         """They get their token just before they join with it."""
@@ -154,10 +197,8 @@ class TownLine:
         return token.with_ttl(timedelta(minutes=5)).to_jwt()
 
 
-async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Meter) -> None:
-    desk, item = Desk(), order.brief.item
-    if order.brief.needed_by == "week":
-        item += " (having it within a week is enough)"
+async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Meter, store: Store) -> None:
+    desk = Desk()
 
     def on_data(packet: rtc.DataPacket) -> None:
         if is_command(packet):
@@ -168,23 +209,42 @@ async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Me
     watching = asyncio.create_task(notice_when_alone(ctx.room, desk))
     async with httpx.AsyncClient() as client:
 
+        async def replan(order: SearchOrder, said: Said) -> SearchOrder:
+            return await plan(
+                order.text, client, meter, buyer_lang=order.buyer_lang, call_lang=order.brief.lang,
+                max_price_inr=order.brief.budget_inr, needed_by=order.brief.needed_by,
+                max_distance_km=order.max_distance_km, town=order.town, answers=said,
+            )  # fmt: skip
+
         async def judge(record: CallRecord) -> Verdict:
-            verdict = await judge_twice(record, item, client, meter)
-            if not verdict.note:
-                return verdict
-            note = await in_english(verdict.note, client, meter)
-            if note and not await worth_telling(note, order.brief.item_en or item, client, meter):
-                note = None
-            return replace(verdict, note=note)
+            item = order.brief.item
+            if order.brief.needed_by == "week":
+                item += " (having it within a week is enough)"
+            return await verdict_to_tell(record, item, order.brief.item_en or item, client, meter)
 
         async def write(findings: list[Finding], declined: bool) -> tuple[str, str]:
-            # With the English name, "पाच" in the item is also a 5 that the summary may use.
-            named = " / ".join(filter(None, (order.brief.item, order.brief.item_en)))
-            return await summary(order.buyer_lang, named, findings, client, meter,
-                                 declined=declined, limit=order.brief.budget_inr)  # fmt: skip
+            # With the English name, "पाच" in the item is also a 5 that the summary may use. In the buyer's
+            # own language: with a Marathi name, 105B wrote 4 of 6 Hindi summaries in Marathi (2026-12-26).
+            item = order.item_for_buyer or order.brief.item
+            named = " / ".join(filter(None, (item, order.brief.item_en)))
+            written, _ = await asyncio.gather(
+                summary(order.buyer_lang, named, findings, client, meter,
+                        declined=declined, limit=order.brief.budget_inr),
+                glosses.settle(),
+            )  # fmt: skip
+            return written
 
-        phone = TownLine(ctx, order, desk, client, meter)
+        phone = None
+        glosses = Glosses(log, client, meter)
+        log.on_turn = glosses.add
         try:
+            begin(log, order)
+            answered = await ask_buyer(order, log, desk, replan)
+            if answered is None:
+                log.emit("run.ended", reason="stopped")
+                return
+            order = answered
+            phone = TownLine(ctx, order, desk, client, meter, store)
             await Search(order, log, desk, phone=phone, judge=judge, write=write).run()
         except Exception:
             logger.exception("the search broke")
@@ -192,3 +252,7 @@ async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Me
                 log.emit("run.ended", reason="stopped")
         finally:
             watching.cancel()
+            log.on_turn = None
+            glosses.close()
+            if phone:
+                await phone.aclose()

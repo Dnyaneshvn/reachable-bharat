@@ -24,9 +24,9 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 | Saaras v4 realtime | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `language_code=auto`, `mode=codemix`, `stream_type=balanced`, 8 or 16 kHz linear16, ~100 ms chunks (500 ms max). Events: `vad.speech_start/end`, `transcript.partial/final`. Up to 50 `keyterms`, but **don't pass the item name** (see "In a live call"). `silence_duration_ms` sets the end-of-speech wait. | verified (2026-12-25) for `auto`, `codemix`, `balanced`, 16 kHz, through the LiveKit plugin |
 | Bulbul v4 Flash | `wss://api.sarvam.ai/text-to-speech/ws?model=bulbul:v4-flash` for calls; `POST /text-to-speech/stream` (3,500 chars) when the full text is known | Config: `language_code`, `speaker` (persona ID), `pace` 0.5–2.0, `pitch` −0.5–0.5, `loudness` 0.1–2.5, `temperature` ≤ 1.0. **No SSML. No server-side cancel**: on barge-in, close and reconnect. Up to 2,500 characters per message; we keep them under ~500. | verified (2026-12-25) for WebSocket, HTTP stream and `pace`; `pitch`, `loudness` docs |
 | Bulbul personas | e.g. `ritu_hi_customer`, `simran_en_customer`, `simran_hi_conversation`, `aditya_hi_conversational`, `shubh_enhi_ads` | Style is part of the persona ID. `enhi` = English–Hindi code-mixed. v3 names like `priya` are rejected with a 400 that lists the valid ones. Marathi personas named in the docs: `ishita_mr_conversational`, `nilesh_mr_conversation`, `ritu_mr_insurance`, `ritu_mr_narration`. No `*_mr_customer` found; compare `ritu_hi_customer` speaking `mr-IN` with `ishita_mr_conversational` by ear. | verified (2026-12-25) for `ritu_hi_customer` speaking `mr-IN` and `simran_en_customer`; rest docs |
-| Mayura | `POST /translate`, `mayura:v1` | `source_language_code=auto`, `mode` formal / modern-colloquial / code-mixed, 1,000 chars max. | verified (2026-12-25) for mr→en, modern-colloquial; rest docs |
-| Document AI | `/doc-ai/v1`, `sarvam-vision-v1` | Python: `client.doc_ai.parse(...)`, then poll and download. 23 languages. | docs |
-| Dictate | `POST /v2/dictate`, `dictate-v1-2026-11-05` | Multipart. `file` (up to 30 s, 10 MB); optional `language_code`, `mode`, `style`, `vocabulary`, `context`, `output_rules`, `model`. Returns `transcript` (as heard) and `text` (cleaned up). No trailing slash: it redirects to plain `http`. Longer audio: `/v2/dictate/jobs`; live: `/v2/dictate/ws`. ₹0.50/min. | docs |
+| Mayura | `POST /translate`, `mayura:v1` | `source_language_code=auto`, `mode` formal / modern-colloquial / code-mixed, 1,000 chars max, 60 req/min, ₹20 per 10,000 chars. For the English line under each turn, and the summary in ta, te, kn, bn, gu. | verified (2026-12-26), modern-colloquial |
+| Document AI | `POST /doc-ai/v1/job/parse`, then `/status` and `/results`; `sarvam-vision-v1` | 23 languages. PDF, PNG, JPEG, TIFF, DOCX, ZIP; **no WebP**, so we turn that into JPEG. ₹0.50 a page. **Sarvam keeps the file for 8 days, and the docs give no way to delete it sooner.** | verified (2026-12-26) for Parse |
+| Dictate | `POST /v2/dictate`, `dictate-v1-2026-11-05` | Multipart. `file` (up to 30 s, 10 MB); optional `language_code`, `mode`, `style`, `vocabulary`, `context`, `output_rules`, `model`. Returns `transcript` (as heard) and `text` (cleaned up). No trailing slash: it redirects to plain `http`. Longer audio: `/v2/dictate/jobs`; live: `/v2/dictate/ws`. ₹0.50/min. | verified (2026-12-26) |
 | Saaras v4 REST | `POST /speech-to-text` | Up to 30 s. `language_code=unknown` to detect (realtime calls it `auto`). `mode=codemix`. For scripts and tests; calls use realtime. | verified (2026-12-25) |
 | LiveKit plugin | `livekit-agents[sarvam]>=1.9,<2` | `sarvam.STTRealtime`, `sarvam.LLM`, `sarvam.TTS`; `vad=None`, STT turn detection. Pass every `model`: the defaults are v3 models. **Pass `base_url="https://api.sarvam.ai/v2"` to `sarvam.LLM`**: it picks the legacy `/v1` for `sarvam-105b-conversations`. | verified (2026-12-25), 1.9.7 |
 
@@ -41,12 +41,12 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 3. **(Answered below.)** First-audio latency of `bulbul:v4-flash` vs `bulbul:v3`, and the cost of changing `pace` mid-reply.
 4. **Bulbul v4 Pro** (emotion and sound tags) appears in a preview docs link shared on Discord but not on
    the public models page. Is it available on our key, and is it fast enough for live calls?
-5. **(Answered below, except the credit count.)** Credits: how many credits does a 2-minute call cost (STT + LLM + TTS + Prism)? Budget is 1,000.
+5. **(Answered below.)** Credits: how many credits does a 2-minute call cost (STT + LLM + TTS + Prism)? Budget is 1,000.
 6. ~~Dictate request parameters.~~ Found in the docs on 2026-12-25; see the table.
 
 ## Answers, measured 2026-12-25
 From `scripts/check_sarvam.py --tool-calls 10` (16 of 16 OK) and `scripts/measure_tts.py` (10 rounds), run from
-the owner's Mac. **Not run yet:** Document AI, Dictate.
+the owner's Mac. Document AI and Dictate came a day later, see the end.
 
 **1. Streamed tool calls: yes, for the simple case.** 10 of 10 returned `record_price({"price_inr": 1350})` from
 "तेराशे पन्नास", with the first token in 72–102 ms. In real calls with
@@ -69,7 +69,7 @@ Marathi, WebSocket kept open, `linear16` at 16 kHz, median (min–max):
 - Slowing down from the first sentence delays the first audio by about 20 ms (70–90 ms on v3).
 - HTTP streaming, one call each: first byte 181 ms (Marathi) and 120 ms (English).
 
-**5. A 2-minute call costs about ₹2.7 at list price. Credits: waiting for the dashboard number.** The two scripts used
+**5. A 2-minute call costs about ₹2.7 at list price. One credit is ₹1** (dashboard, 2026-12-26: ₹308.51 spent, 691.51 of 1,000 left). The two scripts used
 ₹9.62 at list price in total (0.35 + 1.43 for a trial round + 7.84). If the dashboard drops by about 9.6, one credit is
 ₹1 and 1,000 credits is roughly 350 calls.
 
@@ -100,6 +100,7 @@ so there was no accent, noise or phone line.
   for "did they answer", so they stay `unknown`.
 - **Reply time, last word to first sound: median 1.38 s** (1.18–1.78, 30 replies), with a LiveKit server on the same Mac. The
   default end-of-speech wait is about 1.5 s; at `vad_min_silence_ms=400` nobody was cut off, but nobody paused to think.
+  With a pause they were: see "A shopkeeper who stops to think" below.
 - **Barge-in: quiet about 1.2 s after they start talking.** Most of that is Saaras noticing speech.
 - **Personas speaking Marathi:** Saaras transcribed both without a mistake. First audio, 8 alternating rounds:
   `ritu_hi_customer` 90 ms, `ishita_mr_conversational` 116 ms. Nobody has compared them by ear.
@@ -142,3 +143,207 @@ The simulated shopkeepers use the same models as the agent: Saaras hears it, `sa
 - Verdicts, notes and the summary are included. Planning isn't: about ₹0.02, estimated.
 - The agent's ₹1.26 a minute agrees with the ₹2.7 for two minutes worked out above.
 - These calls are short because simulated shopkeepers answer at once and to the point. Don't use 32 s for real shops.
+
+## Voices for the recorded runs, 2026-12-26
+Bulbul v4 flash read all 6 recorded runs aloud, once (`scripts/voice_recording.py`). 13 voices: the agent's and 12 shopkeepers'.
+
+| One-off | Amount | ₹ at list price |
+|---|---|---|
+| Bulbul, 4,833 characters | 105 turns, 18 calls, 8 min 46 s with pauses (and one trial on `live-found`, not kept) | 9.67 |
+| Saaras, to check it | 412 s, every turn on its own | 3.36 |
+| Two demo searches, to check that calls are recorded | 1 call each | about 2.40, **estimated** from the table above |
+| Saaras, to check one of those recordings | 20 s | 0.16 |
+| **Together** | | **about 15.60** |
+
+- That is about 16 of the 1,000 credits, at ₹1 a credit.
+- **Saaras read back every price and every shop's yes or no as written**, through the phone filter too. It spells some shop and place names differently.
+- A masked number is read as its visible digits with a tone between them. Saaras heard "98364" and ignored the tone.
+- Saaras writes "5 L-चा" for "पाच लिटरचा" and "Bigwan Chowk" for "भिगवण चौक". Read aloud as written they sound wrong, so those two are respelled first.
+- Nobody has listened to the voices yet. Saaras understanding them says nothing about how natural they are.
+
+## Eight languages, 2026-12-26
+Results per language are in [LANGUAGES.md](LANGUAGES.md). About the APIs:
+- **Bulbul v4 Flash drops the tens of a number in digits in Kannada**: "₹1350" is heard as 1300, "₹620" as 600. 4 of 5 wrong over the realtime API, and "₹1350" wrong with 3 voices
+  over REST. The same numbers in words were right. In the other seven languages 34 of 35 were right.
+- **Saaras labels digits at random.** "₹1350." came back as `ml-IN`, `gu-IN` and `hi-IN` in Tamil, Marathi and English calls. Don't switch language on a turn without letters.
+- **It hears "వెయ్యిన్నర" (1,500) as 1,050 or 1,000.5**, 3 of 3. Half-hundreds in the other languages ("সাড়ে তেরোশো", "સાડા તેરસો", "साडेतेराशे") came back as digits, right.
+- **LiveKit's plugin 1.9.7 keeps its own list of voices** and raises `ValueError` for `thenmozhi_ta_customer`, `bindu_te_customer` and `spoorthi_kn_customer`. The API accepts them.
+- **105B copies what it has just written.** After the Marathi name of an item it put "वॉट" into the Telugu, Kannada, Bengali and Gujarati ones. Ask for the hardest language first.
+
+**Spent on this, at list price: about ₹67**
+| | ₹ |
+|---|---|
+| Probes: Bulbul to Saaras and back | 11.00 |
+| 12 searches in the five languages (24 calls) and one in Marathi | 43.42 |
+| 12 calls on `/try`, and the scripted shopkeeper's voice | about 12, **estimated** from 3 of them |
+| Naming 12 items, 3 times | about 1, **estimated** |
+
+A search with one referral cost ₹2.23 to ₹4.71 in these languages, both sides together. The dearer ones had calls that went back and forth.
+
+## Questions before a search, 2026-12-26
+105B reads the request and says what it already has and what is missing (`search/clarify.py`), while it is also being planned. The code then decides
+what to ask. Measured with `scripts/measure_questions.py`: 10 vague and 10 complete requests in 7 languages, labelled before the first run and
+different from the ones the prompt was written with.
+
+| Three rounds of the same 20 | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| **Questions for the 10 complete requests** (target 0) | 0 | 0 | 0 |
+| Questions for the 10 vague ones | 16 | 15 | 14 |
+| of those, useful | 16 | 15 | 14 |
+| of those, about something already said | 0 | 0 | 0 |
+
+- Round 3 came after the change to the item's name described below. The questions' prompt was the same in all three.
+- **"Useful" means the kind of question** (size, price or date) was on that request's list. One person, no buyer, drew up the lists. The wording wasn't scored, and some of it is clumsy:
+  "What is your father's height and weight so I can suggest the right frame and seat size?" asks two things.
+- **It asks too little rather than too much.** A pressure cooker was never asked its size and a phone cover never its phone, in 3 rounds. A ceiling fan got only the price.
+- The same request can get different questions next time, at temperature 0 too.
+- The buyer waits 0 to 0.2 s longer (median), because both requests go out together.
+- **Ask 105B for facts, not judgements.** Asked whether price matters it said no for a fridge and a ceiling fan. Asked what small shops charge, it gave usable ranges, and the code
+  asks when the dearer one is over ₹500 and 1.5 times the cheaper. The amounts are 105B's guesses; nobody has checked them against real shops.
+- **105B dropped sizes from the item's name,** also when typed at once: "inverter battery, 150 Ah" became "inverter battery", and 5 of 8 answers got lost. Told to copy out every
+  size and number first, it kept all of them (16 of 16, then 6 of 6 in six other languages). If an answer still changes nothing in the plan, the agent asks the shop for it separately.
+- **Spent: about ₹10** at list price: 3 live searches 7.17, the rest about 3 (partly estimated). The two extra requests cost about ₹0.02 a search.
+
+## Pune, and a price that got lost, 2026-12-26
+**A price the agent never recorded.** In one live call 105B said "मी किंमत नोंदवली आहे" (I've noted the price) without calling `record_price`. Now, when a shop has the item and there is no
+price, Prism is asked about each number in the transcript: is this what the item costs?
+- On 41 real calls where the shop had the item, it found the lost ₹5,200, and the recorded price in the other 40. All 41 cost ₹0.03. Most were with simulated shopkeepers, who speak clearly.
+- It only sees numbers written in digits, which is how Saaras writes prices in these calls. If nobody's line has the price in digits, it stays unknown.
+
+**14 more Bulbul voices** for the shops in Pune, 11 in Marathi and 3 in Hindi: Saaras heard the price and the meaning right from all of them. Nobody has listened to them yet.
+
+**Three searches, saved with their sound:** `pune-near`, `pune-referral` and `pune-farther`. Saaras heard the same words in all 46 recorded turns as in the call, apart from spelling. The 3 prices and
+the yes or no of all 7 calls match the shops' lists.
+- **"नऱ्हे" is heard as "नरे"** ("Nare"), so the map looks for both.
+
+| Spent, at list price | ₹ |
+|---|---|
+| 4 live searches, 8 calls, both sides (one was repeated) | 10.30 |
+| Listening to the recordings | 1.30 |
+| 14 voices, 12 plans, the lost price | about 1.5, partly **estimated** |
+
+## English under every turn, and the summary: Mayura, 2026-12-26
+**The English line never holds up a call.** It is asked for after the turn is out, and the same turn is sent again with `gloss_en`. In 24 turns it came
+0.6 to 1.6 s later. The agent answered after 0.41 s (median) with it and 0.43 s in 44 earlier turns without.
+
+**What we checked on 10 real code-mixed turns:** all three modes gave the same English, so `code-mixed` adds nothing when translating into English. 0.5 to 1.9 s each.
+Two were wrong: "साडेतेराशे" (1,350) became 3,300, and "परवा" (the day after tomorrow) became "tomorrow".
+
+**So Prism checks each line, and a doubtful one is left out.** On 23 lines, 7 of them wrong, it stopped all 7 and one good one. A second question, on 104 real turns, stopped 7 more, all wrong.
+The limits were chosen on these same lines, so expect somewhat worse on new ones. In the recordings, 17 of 115 different turns have no English.
+
+**Item names: 105B stays.** Of 15, Mayura got these wrong: tarpaulin → "Tarpon", hinge → "Dara's Beejagari", folding walker → "Walker for the Clock".
+
+**The summary:** Mayura writes it in Tamil, Telugu, Kannada, Bengali and Gujarati. In Marathi and Hindi it left English words in, and `formal` renamed shops, so 105B keeps those.
+Every number has to match and Prism has to agree, otherwise the plain sentences are used. In the last test 8 of 9 passed. It takes 3.4 to 4.7 s in those five languages; 105B alone took about 2.
+
+| Search, our agent's side at list price | Total ₹ | Of it Mayura ₹ |
+|---|---|---|
+| 1 call, found | 1.07 | 0.55 |
+| 4 calls, nobody had it | 6.12 | 3.27 |
+| 7 calls, found over the limit | 9.08 | 4.45 |
+
+Mayura is about half of what a search costs us. The last two ran before we began to translate a repeated line only once, which takes about a quarter off Mayura's part (counted, not run again).
+
+**Not good yet:** it guesses "his" or "her" for people. It turned some shop names into words, which Prism mostly catches.
+
+### An English line that leaves something out
+"Yes, drill machines are available at Ranvata Hardware, …" came back as "Yes, Ranvata Hardware is at …", and Prism passed it: we had asked whether anything was wrong, not whether anything was missing.
+Now it also asks about the item, yes or no, where to get it, the price and the place. On 179 lines, 32 with a missing fact (28 of them made by hand):
+
+| | Missing fact, stopped | Good line, stopped |
+|---|---|---|
+| The two old questions | 17 of 32 | 6 of 147 |
+| With the five new ones, limit 0.6 | **28 of 32** | 9 of 147 |
+
+- The limits were chosen on these same lines. Still missed, for example: "We have a foldable one", without what it is.
+- **A refused line is translated again by `sarvam-105b`,** and checked too, less strictly (0.75), because Prism wavers around 0.6 on its right ones. On 32 lines that Mayura had wrong or doubtful, 105B had 28 right.
+- 105B costs about ₹0.0025 a line, Mayura ₹0.10 to 0.15. It could replace Mayura for these lines. Not done: it was only tried on Mayura's bad ones.
+- Not caught, because nothing is missing: a question that became a statement, "3-piece set" for 3 in stock.
+- Our own fixed sentences (greeting, who is calling, goodbye) have fixed English now, and are no longer translated.
+
+**The summary** starts with the shops within the budget, nearest first, then the dearer ones. Code checks the order, the prices and the distances. In the last trial 10 of 11 passed, and the other fell back to plain sentences in the same order.
+One earlier trial said "we could not reach any other shops", which was made up. Now the prompt only has the rules that apply.
+
+**Prism allows 120 requests a minute.** Our tests hit that (429).
+
+## Speaking the request: Dictate, 2026-12-26
+10 phrases read by Bulbul, as WebM/Opus, in several languages. **No person has tried it yet.**
+- Language right in 10 of 10. 0.3 to 1.9 s, and 0.9 to 1.4 s through `POST /api/dictate`.
+- It resolves false starts: "3… नाही नाही, 5 लिटरचा" gave 5 litres.
+- Slips: it kept a "वो क्या कहते हैं", and heard "a type C" as "R type C".
+- Marathi and Gujarati come back ending in a danda, which we take off.
+
+## A photo of a label or list: Document AI, 2026-12-26
+10 pictures we drew: printed labels, lists, a handwriting font, a birthday card. **None was a real photo, and none real handwriting.**
+- The text was right in 10 of 10, in 1.0 to 1.8 s. 105B then found the right item, or the right choices, in all 9 that had one. The card was refused.
+- `POST /api/photo` takes 1.6 to 1.9 s (4 calls).
+- It only returns text, so we can't tell that there is a person in the picture. A picture without an item gets "Only the label, please."
+- **We store nothing, and strip place and camera data before sending. Sarvam keeps the picture 8 days** (its docs), so "delete after reading" is only true on our side.
+
+## A real phone: Voice Agents, checked 2026-12-26 (nothing built, no call made)
+**Not today: there is no phone number, and renting one needs KYC.** After that, yes. From the docs and the owner's account, which I only looked at.
+
+| Question | Answer |
+|---|---|
+| Can the account call out now? | No. It has no agent, and Phone numbers shows the empty start page. The steps: Phone numbers → Rent from Sarvam → Individual or Corporate → email → **KYC** → buy a number. The docs don't say how long KYC takes; the page's "2 minutes" is about setup. The other way is an account with Exotel, Twilio, Plivo, Vobiz, Smartflo, InTalk or Pulse, or a SIP trunk. |
+| Price | ₹3.50 a minute, rounded up to whole minutes, with all models included. Telephony ₹0.20 per 30 s. A number is ₹59 for 30 days in the price list, though it varies by number, and **renews by itself**. Without GST. A 2-minute call is ₹7.80. |
+| Do the credits cover it? | The docs say calls and the number are paid from the same credits, no card needed. Whether hackathon credits are an exception isn't stated anywhere I looked. |
+| Calling one number | `POST https://apps.sarvam.ai/api/scheduling/v1/orgs/{org}/workspaces/{workspace}/outbounds` with the agent and its version, the number to call from and the one to call, variables, and a webhook for the result. It has its own key, not the one in `.env`. |
+| Can it call our backend during a call? | Yes, with API tools: our URL, up to 30 s. They can send the transcript so far and the call's ID. So `verdict` and `referral.captured` can become our events as they happen. |
+| Can `/app` show the talk live? | **Only partly.** I found no feed of turns for phone calls. We would get the transcript whenever a tool is called, and the rest at the end through the on-end hook. |
+| Languages and voices | 11 Indian languages, our eight among them. Saaras v4, Bulbul v4 and `sarvam-105b-conversations`, like ours. A voice for each starting language, but it doesn't change in the middle of a call; ours does. |
+
+**What we would lose on their platform:** our own reading back of numbers, Prism's check, and masking before anything is stored. The number to call goes to Sarvam in full, and its platform has call recordings:
+whether they can be turned off has to be settled before step 2.
+
+## Spent on 2026-12-26 for Mayura, Dictate and Document AI
+At list price: Mayura about ₹41 with the English in the recordings, live searches ₹24, Document AI ₹7, Dictate ₹2, the rest about ₹2. **About ₹76, partly estimated.** The dashboard has ₹51.95 for Mayura and ₹0.92 for Dictate
+so far, and shows usage under Text to speech, Speech to text, Translate and Dictation only. **691.51 credits were left at 18:20.**
+
+## A wrong "no", and a budget the shops were told, 2026-12-26
+**Prism took "I'm a computer" for a no.** We asked whether the shopkeeper had *answered*, and "no, no time now", "wrong number" and "the owner is out" all counted (0.82 to 0.94). Now it is asked twice, separately:
+do they say they have it, and do they say they don't? If neither, the verdict is `unknown`.
+- 14 made-up non-answers: at most 0.41 on "they say they don't". Six real kinds of no: 0.96 or more.
+- 64 real calls that ended in no and 25 in yes: no right verdict changed. Two changed, and both had been this mistake.
+- **Still wrong:** "हो, बोला" (yes, go on) and "हो, सांगा काय पाहिजे?" pass for a yes (0.78, 0.93).
+
+**The simulated shopkeeper said it was a computer without being asked.** Prism found "this is the shopkeeper speaking" human (0.62 to 0.67), and our answer to that was "I'm a computer". Now that is only said to a
+caller who asks (0.97 and more against 0.04).
+
+**The budget got into the item's name** in 1 of 12 requests: "3000 रुपयांपर्यंत ड्रिल मशीन". The agent asked shops for a drill up to 3,000 rupees, and one that had it for 4,200 came out as unclear. With the rule in the
+prompt it was 0 of 12, and the plan is made again if it happens.
+
+**105B gets a number wrong when it puts it into words itself.** The shop said ₹4200 and the agent asked "चौवीसशे वीस रुपये?" (2,420). Before that it made 14 mm of 13 mm. Fixed on 2026-12-26:
+- 105B is told to write digits, and code says the price in words, in all 8 languages (`call/rupees.py`). Bulbul then said 4,200, 2,650 and 1,350, and Saaras heard all 24 right.
+- A sentence with a price the shop never said, or a price in 105B's own words, isn't spoken. "₹4200, is that right?" is said instead. A price nobody said isn't saved either.
+- Marathi, Hindi, Bengali and Gujarati have their own word for each number to 99. 105B read all 396 back right. No native speaker has checked them.
+
+**105B says things again that it was told have been said.** When a shopkeeper asks who is calling, code answers with a fixed sentence. 105B, told so, repeated it, so a second one is dropped. Saaras wrote the question "कोण बोलतंय?" as
+"Kon boltay?" (2 of 2), so Latin letters have to be recognised too.
+
+Three live searches for the drill, 13 calls, both sides: ₹26.59 at list price. The first `pune-budget` was one of them: ₹4.89. The one that replaced it, with the two questions: ₹5.56 (our agent 3.56, the shops 2.00). The tests with Prism and 105B: about ₹0.70.
+
+## A shopkeeper who stops to think, 2026-12-26
+**Saaras can't tell a pause from the end.** After 0.4 s of silence it closes the line and puts a full stop on it, also on "Ho aahe pan." (yes we have it, but). So the agent answered half a sentence.
+
+A scripted shopkeeper with real gaps of 0.7 to 2 s, in Marathi, 4 calls each:
+
+| | Before | After |
+|---|---|---|
+| The agent spoke into the pause | 9 of 11 | **2 of 10** |
+| Reply to a finished line, median of 8 | 1.56 s and 1.74 s (two rounds) | 1.52 s |
+
+- **How:** the reply is written as before, but its first sound waits while they are talking, or up to 2 s more if the line breaks off. If they go on, the reply is dropped for one to the whole sentence. Tools wait too, so half a
+  sentence saves nothing and doesn't end the call. In the last round no finished line was held back at all (0 ms).
+- **Does it break off?** First a short list of last words per language (but, and, because…), then `sarvam-prism` (about 70 ms, 0.8 s at most, no answer counts as finished). On 23 lines cut in the middle, in 8 languages: list 10,
+  Prism 15, together 17. Of 116 finished lines 2 were taken for cut, none of them among the 92 from saved runs. Limit and list were chosen on these same lines.
+- **Prism needs our question next to their line, and its full stop taken off.** The same "yes, right, but" got 0.94 after one question and 0.15 after another. Next to other questions in one request a score went from 0.1 to 0.85.
+- **Still wrong:** "तुम्ही शिंदे ट्रेडर्सला … विचारा" (you, to Shinde Traders … ask), both times. "One minute, let me look" gets a "yes, sure". A line that breaks off and stays that way is answered about 1.5 s later than before.
+- Only a synthetic voice and only in Marathi. The words for the other languages were tested as text, and no native speaker has read them.
+- The machine was rendering video during one more round, so its times aren't used. It also got busier during the round with 1.74 s.
+
+105B wrote "null" as the place of a shop in 4 of 39 referrals. It is dropped now.
+
+**Spent on the English, the summary and the pauses, list price:** 32 test calls ₹49, the trials of the English and the summary about ₹12, half sentences read aloud and heard about ₹4, Prism ₹2. The scripted shopkeeper's voice isn't
+in the calls' cost and is estimated at ₹10. **About ₹77.** That should leave about 570 credits, which nobody has checked on the dashboard.

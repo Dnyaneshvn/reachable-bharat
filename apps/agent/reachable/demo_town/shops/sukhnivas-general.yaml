@@ -1,0 +1,19 @@
+name: Sukhnivas General Stores
+name_local: सुखनिवास जनरल स्टोअर्स
+kind: general store
+town: Pune
+area: Narhe
+place: {name: "Narhe Gaon Road, Narhe", lat: 18.4462, lng: 73.8255}
+road_km: {Pune: 0.4}
+phone_masked: "+91 98••• ••217"
+language: mr-IN
+voice: sarika_hi_conversation
+temperament: helpful
+stock:
+  - {id: umbrella, name: घडीची छत्री, name_en: folding umbrella, price_inr: 380, pieces: 6}
+  - {id: bucket, name: प्लास्टिकची बादली, name_en: plastic bucket with lid, sizes: [20 litre], price_inr: 260}
+  - {id: torch, name: चार्जिंगची बॅटरी, name_en: rechargeable torch, price_inr: 450}
+  - {id: pressure-cooker, name: प्रेशर कुकर, name_en: aluminium pressure cooker, sizes: [3 litre], price_inr: 1450, pieces: 2}
+refers:
+  - {to: panchabhandi-traders, for: मोठी भांडी आणि किचनचं सामान, for_en: large vessels and kitchen goods}
+  - {to: ranvata-hardware, for: शिडी आणि दोरी, for_en: ladders and rope}

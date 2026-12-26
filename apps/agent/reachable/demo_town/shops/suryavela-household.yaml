@@ -1,0 +1,16 @@
+name: Suryavela Household
+name_local: સૂર્યવેલા હાઉસહોલ્ડ
+kind: household plastic goods, wholesale
+town: Pune
+area: Market Yard
+place: {name: "Jawaharlal Nehru Marg, Market Yard", lat: 18.4859, lng: 73.871}
+road_km: {Pune: 10.8}
+phone_masked: "+91 94••• ••367"
+language: gu-IN
+voice: bhavik_gu_conversation
+temperament: helpful
+stock:
+  - {id: drum-100, name: 100 લિટરનું પાણીનું ડ્રમ, name_en: 100 litre water drum with a lid, sizes: [100 litre], price_inr: 1050, pieces: 7}
+  - {id: chairs, name: પ્લાસ્ટિકની ખુરશી, name_en: plastic chair, price_inr: 620, pieces: 24}
+  - {id: crate, name: પ્લાસ્ટિકનો ક્રેટ, name_en: plastic crate, price_inr: 390}
+refers: []

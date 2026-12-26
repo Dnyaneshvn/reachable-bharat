@@ -1,0 +1,17 @@
+name: Sansarika Kitchenware
+name_local: संसारिका किचनवेअर
+kind: kitchenware, wholesale
+town: Pune
+area: Market Yard
+place: {name: "Depot Road, Market Yard", lat: 18.4837, lng: 73.8713}
+road_km: {Pune: 10.4}
+phone_masked: "+91 96••• ••590"
+language: mr-IN
+voice: priya_hi_recovery
+temperament: helpful
+stock:
+  - {id: gas-stove, name: 2 बर्नरची गॅस शेगडी, name_en: 2 burner gas stove, sizes: [2 burner], price_inr: 2300, pieces: 4}
+  - {id: tiffin, name: स्टीलचा डबा, name_en: steel tiffin box with 3 tiers, price_inr: 540, pieces: 10}
+  - {id: cooker-7l, name: 7.5 लिटरचा प्रेशर कुकर, name_en: 7.5 litre pressure cooker, sizes: [7.5 litre], price_inr: 2650, pieces: 3}
+refers:
+  - {to: suryavela-household, for: प्लास्टिकचं सामान आणि ड्रम, for_en: plastic goods and drums}
