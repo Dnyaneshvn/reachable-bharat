@@ -27,10 +27,17 @@ online).
 | Saaras v4 | Hears the shopkeeper: realtime, code-mixed, language detected per call |
 | Bulbul v4 | The agent's voice, with a delivery style that changes each turn |
 | Sarvam 105B | Runs the call (`sarvam-105b-conversations`) and writes the search plan and summary (`sarvam-105b`) |
-| Sarvam Prism | Turns each call into a verdict: has it / doesn't / never reached, with a probability |
+| Sarvam Prism | Turns each call into a verdict: has it / doesn't / never reached, with a probability; also checks every English line for missing facts |
+| Mayura | English under every call line; summaries in Tamil, Telugu, Kannada, Bengali and Gujarati |
+| Dictate | Speak the request instead of typing it (up to 15 s; the audio isn't stored) |
+| Document AI | A photo of a product label becomes the search (Sarvam keeps the photo for 8 days) |
 
-Planned, not in the code yet: Mayura (summary in the buyer's language), Document AI (read a product label or old
-bill), Dictate (describe the item by voice).
+Dictate and Document AI run live once the agent is deployed; the saved searches in `/app` already show Mayura's
+English lines.
+
+Built and tested, being wired into calls: Token Factory (a backup model when 105B fails mid-call, and the
+simulated shopkeepers), Content Studio (dubbing the demo film; a shop answering in its owner's own voice).
+Planned: Voice Agents (a real phone call), Cowork (repeat searches on a schedule).
 
 ## Status
 
@@ -40,12 +47,16 @@ Day 2 (26 Dec 2026).
 - **A real call, end to end:** the voice agent (LiveKit Agents + Sarvam) phones you in the browser on `/try`, says
   it's an AI first, asks for the item, reads the price back, records a referral with the number masked, and Sarvam
   Prism gives the verdict with a probability. Tested on LiveKit Cloud with the real models.
-- **A search across shops,** against a demo town of 13 simulated shopkeepers (real Saaras, 105B, Bulbul and
-  Prism on both ends): it plans, calls one shop at a time, follows referrals, asks before going farther, and
-  stops when one has it. Live run today: 4 shops, found in 2 min 22 s, about ₹3.50.
+- **A search across shops,** against demo towns of simulated shopkeepers (real Saaras, 105B, Bulbul and
+  Prism on both ends): it asks only what's missing (size, budget), plans, calls one shop at a time, follows
+  referrals, keeps to the budget, and asks before going farther. Live run today from Narhe, Pune: a 750 W drill
+  under ₹3,000; a referral, one shop over budget, the agent asked before going to Katraj, found at ₹2,650. 3 calls,
+  2 min 4 s, ₹5.56.
+- **8 languages tested in real calls:** Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali, Gujarati.
 - **The web app,** live at https://reachable-bharat.vercel.app: the landing descends from India at night into
-  Phaltan; the workspace at `/app` (ask → plan → calls → asks before going farther → result → your searches)
-  plays three real demo-town searches. English, Marathi, Hindi.
+  the town; the workspace at `/app` (ask by typing, voice or photo → questions → plan → calls → asks before going
+  farther → result) plays the saved searches with their real voices, and English under every line. English,
+  Marathi, Hindi.
 - **Tests:** the event contract (TypeScript and Python), the agent, and the web app, all offline.
 
 **Next:** the agent deployed (setup ready in [docs/DEPLOY.md](docs/DEPLOY.md)) so `/try` and `/app` run live

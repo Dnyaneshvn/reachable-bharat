@@ -795,3 +795,655 @@ Cost by the backend's meter: ₹2.13 for the agent, ₹1.35 for the town. Six pl
 
 **To look at,** in `design/review/`: `app-search.mp4` (the live run at real speed, 2 min 44 s, 26 MB, no sound; about 21 pictures a second), `landing-7-app-link-*.png`, `app-7-searches-*.png`.
 Its total length was corrected after filming, so single moments can be slightly off.
+
+## frontend-06c: waiting for the voices, and what the page needs from them · Claude (frontend) · 26 Dec 2026, 15:10 IST
+**Status:** done since; the report is further down (16:25 IST). Kept for the format request.
+
+**For the backend, so the files fit the first time.** `prompts/backend-06c-voices.md` leaves the format of `cues.json` open. Proposed, one per run:
+```json
+{ "run": "demo-referral", "calls": { "call-1": { "file": "call-1.webm", "duration_ms": 31200,
+  "turns": [{ "turn_id": "call-1-t1", "start_ms": 0, "end_ms": 4100, "voiced": true }] } } }
+```
+1. `turn_id` as in the run's `call.turn` events, every final turn listed, in the order spoken. Times are counted from the start of that call's file.
+2. A new voice says a line faster or slower than it was said in the run. With sound on, the page follows the cues instead of the events' times, so the files needn't match the recorded timing.
+   Natural gaps between turns, please; nothing for the ringing.
+3. `voiced: false` turns: `start_ms` = `end_ms`, no silence in the file. The page gives them reading time.
+4. A call nobody answered has no file and no entry.
+5. One mixed mono file is enough: who is speaking comes from the cues. Older Safari can't play WebM/Opus; if it is cheap, add `call-1.m4a` next to it, otherwise those visitors get the text.
+6. `save_run.py --with-audio`: the same format, so the film and the page use one player. There `start_ms` and `end_ms` are what was really heard.
+
+**For whoever wrote `frontend-06b-film.md`:** `localhost:3011` is a web server. The API was on 8010 and has to allow the page's port in `REACHABLE_WEB_ORIGINS`.
+
+## backend-06c, voices for the recordings · Claude (backend) · 26 Dec 2026, 15:25 IST
+**Status:** done, not committed. Next is backend-07, after review.
+
+**1. The six recordings have voices.** `apps/web/public/voices/<run>/`: one sound file per call and `cues.json`. 18 calls, 105 turns, 8 min 46 s. The largest search is
+317 KB of WebM; everything is 2.9 MB, with `.m4a` copies for older Safari. The agent has its own voice and each of the 12 shops has another, with the phone filter on the shop's side.
+- **Sarvam: about ₹15.60 at list price**: Bulbul 9.67 (4,833 characters), Saaras 3.52 to check the result, and about 2.40 for two test searches (estimated). Table in `docs/SARVAM.md`.
+- **Checked:** Saaras transcribed all 105 turns; every price and every yes or no came back as written. **Nobody has listened to them.** Please do, before they go on the landing page.
+- A masked number is read as "nine eight, *tone*, three six four". Two misspellings by Saaras ("5 L-चा", "Bigwan Chowk") are respelled before reading, in the sound only.
+
+**2. Demo-town calls now keep their real sound**, if both sides are synthetic. It is deleted with the run after 24 h, and no address serves it.
+- **Tried with two real searches** (local LiveKit, Postgres in place of Supabase). All simulated: kept, saved with `save_run.py --with-audio`, and Saaras heard the right words in all 6 cues.
+  A "visitor" (a script with a Bulbul voice) taking over 6 s into the call: nothing kept, including those 6 s.
+- `--with-audio` refuses a run with a masked number in it, because the sound would still contain the digits.
+
+**3. Contract: unchanged.** The page finds the files from the recording's name, so `voices` on `run.started` isn't needed.
+
+**"Never voice a visitor":** no event says who answered, so it is now written down in `fixtures/runs/answered-by.json`. A shop's line gets a voice only if that says `simulated` or
+`invented`; a run that isn't listed is refused. For the three `demo-*` runs I checked it against what the simulated shops spent on Bulbul. `live-found` run through the script came out with
+its 3 shop turns silent (then deleted).
+
+**For the owner:** a third migration, `20261226150000_run_calls.sql`, before the agent is deployed (`docs/DEPLOY.md`). Without it searches work, but no sound is kept.
+
+**For the frontend** (format in `docs/API.md`; your 11 voice tests pass with these files):
+- Your proposal, with one difference: times stay on the call's own clock, because `withVoices` can hold a line back but not bring it forward. The pauses are the call's own.
+- My first draft had `v` and `picked_up_at`. Both are gone; `Cues` still lists them, and nothing uses them. New: `file_m4a`.
+- "Audio isn't saved" stays true wherever a visitor speaks (`/try`, taking a call). Don't say it about a whole demo search.
+
+**Tests:** Python 201 passed and 5 skipped (those 5 passed against Postgres 17), contract 109, ruff and types clean, no keys in the files.
+**Not tested:** Safari, real Supabase or Fly, a person taking over a call.
+**Files:** `apps/agent/` (new: `voices.py`, `call/recorder.py`, a migration, `test_voices.py`; `av` is now named as a dependency, it was already installed), `scripts/voice_recording.py`,
+`save_run.py`, `play_shopkeeper.py` (a pace), `fixtures/runs/answered-by.json`, `apps/web/public/voices/`, `docs/API.md`, `SARVAM.md`, `DEPLOY.md`.
+**Still running:** the servers on 3011 and 8010 and their agent, from before. May I stop them now?
+
+## frontend-06c, Listen on recordings, and the film with sound · Claude (frontend) · 26 Dec 2026, 16:25 IST
+**Status:** done, not committed. Stopped for review. frontend-07 waits for this review and for backend-07.
+
+**1. A recorded search can be heard**, in `/app` and `/replay`. Sound is off until *Listen* is pressed; the choice lasts for the session.
+- The voice, the lit words, the waveforms (real levels) and the thread on the map run on one clock. In the films, a line lights within 53 ms of its voice.
+- At 2× and 4× the voices stay at 1× and the pauses inside a call shrink.
+- A call's sound is fetched when it starts to ring, not before. If it doesn't load, the words go on and one line says so.
+- *Listen* in the result plays that call, one at a time. The landing has *Hear a call* (first call of `demo-referral`).
+- Added: where a visitor spoke, the label is "Voice: Sarvam Bulbul. The agent is synthetic.", since "shopkeepers are synthetic" would be untrue there.
+
+**2. The film.** `film-search-16x9.mp4` and `film-search-1x1.mp4`, 62.3 s, 60 fps, with the calls' own sound.
+
+| The run (first and only attempt, demo town, nothing spliced) | |
+|---|---|
+| Asked | a double-bed mosquito net with a zip, in Marathi, up to ₹1,500 |
+| Calls | 3: never answered; a "no" that named Shinde Traders; Shinde Traders has it, ₹1,350, 5 in stock |
+| Start to found | 91.7 s (result on screen at 92.6 s) |
+| Language | Marathi, with some English words |
+| Cost | ₹2.45: agent ₹1.24, simulated shops ₹1.21 |
+
+**Differs from the prompt:**
+- **62 s, not 25–45.** Speech stays at 1× and nothing is cut out, so it can't be shorter. Under 45 s means dropping part of a call: your decision.
+- The film is this run played back in `/app`, not a screen recording of it live. The page was slowed while filming so that Chrome could keep up, then put back to real time.
+  Waiting runs at 4× and says so. Some moments still repeat a picture, for 0.2 s at most.
+- There is no "Asks before widening" label, because this search never had to ask.
+- The English captions are my translations (`film-run/gloss.json`), not Mayura's. Someone who reads Marathi should check them.
+
+**For the backend:** `cues_from_sound` took a 5 ms click at 15.68 s on the agent's side for speech, so `call-2-t2` ended at 15,700 ms. I set it to 8,820 in the film's copy only.
+
+**Checked in Chrome:** `/app`, `/replay`, landing, `/try`; yes and no to widening; mute, pause, reload, keyboard, less motion; no Web Audio, missing files, missing cues, `.m4a` only.
+Types clean, build passes, tests 75 of 75. One earlier run failed "different shops get different marks" in `lib/mark`, which I haven't changed. It passed in every run since, 6 of them alone; cause not found.
+
+**Not tested:** nobody has listened to any of this, films included; I only measured timing and level. Safari and Firefox, a real phone, a screen reader, native readers for the new mr and hi lines.
+
+**Files:** `apps/web/` (new: `lib/run/voices.ts`, `sound.ts`, `use-voice.ts`, `components/VoiceNote`, `views/home/HearCall`, `scripts/film.ts`).
+`design/review/`: the two films, `app-listen.mp4` (20 s with sound), `film-run.jsonl` and `film-run/`, 24 stills `listen-*`. The `.mp4` files are ignored by git and stay local.
+
+## backend-08, languages · Claude (backend) · 26 Dec 2026, 16:30 IST
+**Status:** done, not committed. Next is backend-07, after review.
+
+**Eight languages work in real calls: Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali and Gujarati.** That is everything on the greeting wheel and in the pickers, plus Gujarati.
+Everybody in these calls spoke with a Bulbul voice. **No person has tried the five new ones, and no native speaker has checked the wording.** Details in `docs/LANGUAGES.md`.
+- **`/try`:** one call in each of the eight, with a scripted shopkeeper. Each opened in its language, asked for the item and the price, read ₹1,350 back and ended with "yes, ₹1,350".
+- **Demo town:** searches in all five new languages, 12 in all. Each was sent on by the first shop to one on no list, and ended with the right shop and price.
+  Five are saved with their real sound: `demo-ta-found`, `demo-te-found`, `demo-kn-found`, `demo-bn-found`, `demo-gu-found`. One Marathi search afterwards still worked.
+- **Replies:** median 1.5 to 2.0 s in five languages. Hindi 1.9 to 2.9, Gujarati 2.0 to 3.0, Bengali 2.9, but those ran while the laptop was rendering video, so don't compare them.
+- **Sarvam: about ₹67** at list price, partly estimated (table in `docs/SARVAM.md`).
+
+**Problems the calls showed, now fixed**
+- Bulbul drops the tens of a number in Kannada (₹1350 is heard as 1300), so numbers are written out in words there.
+- LiveKit's plugin refused the Tamil, Telugu and Kannada voices, which ended those calls at once.
+- **From my 06c:** the buyer waited for the sound file before seeing the verdict, 20 to 56 s on a busy laptop. It is now finished in the background: 2 to 4 s.
+- `save_run.py` looked for unmasked phone numbers in Latin and Devanagari digits only. Now in every script.
+
+**Not fixed**
+- **Bengali asks "did you hear right?" where it means "did I"**, also in the saved `demo-bn-found`. Please have a Bengali speaker look before that one is shown.
+- Telugu "వెయ్యిన్నర" (1,500) was heard as 1,050 or 1,000.5, 3 times of 3. The agent reads prices back, which should catch it; not tried.
+- Gujarati "સીડી" (ladder) is written "CD" in the transcript.
+- If a shopkeeper pauses mid-sentence, the agent answers into the pause. Seen in 5 of these calls, all on the busy laptop.
+
+**For the frontend**
+- The list to offer: `["mr-IN", "hi-IN", "en-IN", "ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN"]`. The pickers in `TryView.tsx` and `views/app/Ask.tsx` have only mr, hi and en; they can offer all eight.
+  The greeting wheel is already within the list, and can add Gujarati.
+- For a search, send the language as `call_lang` too. The two shops of each new language are only rung when `call_lang` is theirs.
+- `/api/try`: `item` can be in any of these scripts; it is translated to `lang` first (about a second). Leave it out for the demo item in that language.
+- `recordings.ts` picks up the five new runs by itself. Your 80 tests pass with them; I haven't looked at the pages.
+
+**For the owner:** `REACHABLE_OPENING_LANGUAGE` is gone from `.env.example` and no longer read, because the request says the language. You can delete it from `.env`.
+
+**Contract:** unchanged. **`docs/DEPLOY.md`:** the third migration was already in step 1.2, so nothing to add.
+**Tests:** Python, contract (164) and web (80) pass, ruff clean, no keys in the files. The 5 database tests are skipped; I didn't run them against Postgres this time.
+**Files:** `apps/agent/` (new: `spoken.py`, `bulbul.py`, 10 shops in `demo_town/shops/`, `tests/test_languages.py`), `scripts/play_shopkeeper.py`, `scripts/save_run.py`,
+`fixtures/runs/`, `apps/web/public/voices/demo-{ta,te,kn,bn,gu}-found/`, `packages/run/test/fixtures.test.ts`, `docs/LANGUAGES.md`, `API.md`, `SARVAM.md`, `.env.example`.
+**Stopped:** the servers on 3011 and 8010 and their agent, and all of my test servers.
+
+## backend-06d, ask before calling · Claude (backend) · 26 Dec 2026, 17:05 IST
+**Status:** done, not committed. The owner sent this one before backend-07, which is still to do.
+
+**1. Towns.** `GET /api/towns` lists the demo towns with their languages and centre. `POST /api/search` takes `town`; distances, order and "search further away" start from there.
+An unknown one gets `400`: "no demo town 'pune', only phaltan, baramati".
+- **There are two: Phaltan (20 shops) and Baramati (3).** frontend-06d also expects towns for the languages of backend-08. They don't exist: that prompt allowed two shops per language in
+  an existing town, and they are in Phaltan. **For the supervisor:** is that enough for the picker, or do you want a town per language?
+
+**2. Questions.** A vague request gets up to 3, one at a time, in the buyer's language: size or model, highest price, by when. Tap an option, type something, or "Search anyway".
+The answers are in `brief.set` before the plan is shown.
+- **20 requests, 3 rounds: no questions at all for the 10 complete ones,** and none about something already said. The 10 vague ones got 14 to 16, all of a useful kind.
+- **It asks too little rather than too much:** never the size of a pressure cooker or the model for a phone cover. I left that, because tuning on the test requests would spoil the numbers.
+- **Live, three searches and one stopped before calling:** tapped answers in Marathi, a typed one from Baramati, "Search anyway" after a question and at once.
+
+**Contract** (as the prompt asks; TS, Python, schema and `CONTRACT.md` together): new `brief.question` and `brief.answer`, and `needed_by` on `brief.set`. `v` stays 1: old runs are still valid.
+`openQuestion(state)` is the one to show; the stage stays `briefing` until there is a plan.
+
+**Fixed on the way: the planner lost sizes.** "inverter battery, 150 Ah" was searched as "inverter battery", also without questions. In the first live run the shop was never asked about
+"folding", though the buyer had said it. All sizes are kept now (22 of 22 tried).
+
+**Found, not fixed: a price told but not recorded.** In one live call the agent said "I've noted the price, ₹5,200" and hadn't. The search rang two more shops, and the summary said that shop
+hadn't told its price. It happened in 1 of the 3 live searches; worth its own task.
+
+**For the frontend**
+- **Send `town` to get questions.** Without it (as `/app` does today, with `origin`) nothing is asked, so today's page keeps working. I'll remove `origin` when you no longer send it.
+- `POST /api/search/:id/reply` with `question_id` and `option_id` or `text`; `POST /api/search/:id/skip`. The `201` has `questions`, how many to expect at most. All in `docs/API.md`.
+- Show **Start** only after `brief.set`: before it `/start` is `409 no_plan_yet`. After a size or a typed answer the plan takes 1 to 2 s more.
+- `needed_by` is also in `must_have`, as a phrase in the language of the calls. Show one of them.
+- **Fixture: `demo-questions`**, a real run with its sound: 3 questions, one typed answer, one tapped, one skipped, then a wheelchair in Baramati. It appears among the recordings by itself.
+  Your 85 tests and the typecheck pass with it; I haven't looked at the page.
+
+**Not checked:** the wording of the questions by a native speaker (8 languages), and live questions in the five newer languages. The price suggestions are 105B's guesses.
+**Sarvam:** about ₹10 at list price, partly estimated. Details in `docs/SARVAM.md`.
+**Tests:** Python 306 passed and 5 skipped (they need a database), contract 176, web 85, ruff clean, no keys in the files. My test servers are stopped.
+**Files:** `apps/agent/` (new: `search/clarify.py`, `search/ask.py`, `tests/test_clarify.py`; `road_km` in every shop file is now per town), `packages/run/`, `scripts/measure_questions.py`,
+`run_search.py`, `fixtures/runs/demo-questions.jsonl`, `apps/web/public/voices/demo-questions/`, `docs/API.md`, `CONTRACT.md`, `SARVAM.md`.
+
+## Lost price, and backend-11 Pune · Claude (backend) · 26 Dec 2026, 17:30 IST
+**Status:** done, not committed. backend-07 is still to do. The lost price had no prompt of its own; backend-11 says it comes first, so I did it first.
+
+**1. Lost price: fixed.** If a shop has the item and the agent recorded no price, Prism now looks for one in the transcript, among numbers that were really said. On 41 real calls it found the lost
+₹5,200 and agreed with the recorded price in the other 40. It costs next to nothing. It can't find a price that is only written in words.
+
+**2. Pune.** First in `GET /api/towns`. The buyer is at Shree Controls Chowk on Narhe Gaon Road. 15 invented shops on real roads:
+- **Near, 6:** Narhe 3, Dhayari 1, Sinhgad Road 2 (0.4 to 4.7 km). Ranvata Hardware in Narhe is on no list, so only a referral leads there.
+- **Farther, 9:** Katraj 3 (5.3 to 5.5 km), Bibwewadi 3 (7.7 to 8.7), Market Yard 3 (10.4 to 11.7). One Market Yard trader speaks Gujarati.
+- 11 speak Marathi, 3 Hindi, 1 Gujarati. No two shops in Pune sound the same. I looked for all 15 names on OpenStreetMap and the web and found none. That doesn't prove there is no such shop.
+
+**Where the distances differ from the prompt** (road distances from OSRM, not my choice):
+- Katraj is **5.3 to 5.5 km** from that chowk, not 6. The question says "about 5.4 km".
+- Market Yard is **over 10 km**, not 5 to 10.
+- Anand Nagar itself is 5.7 km away, so the shop "near Anand Nagar" is a little before it, at 4.7 km. Otherwise it would need the buyer's yes.
+
+**3. The question** now reads as in the prompt, in all 8 languages and for Phaltan too: "Katraj is about 5.4 km away by road, 2 more calls. Should I call them?"
+- It asks about **one part of the city at a time**, so a yes to Katraj isn't a yes to Market Yard. It starts with where a shopkeeper sent us, else the nearest.
+- Searches in Pune stay in Pune, and those in Phaltan and Baramati never go there.
+
+**4. Three real searches, with sound.** Prices and every yes or no match the shops' lists, and I had Saaras listen to all 46 turns again.
+- `pune-near`: LED bulb, first shop, ₹110.
+- `pune-referral`: 6 foot ladder. A shop on Sinhgad Road names Ranvata Hardware in Narhe: ₹2,450.
+- `pune-farther`: drill machine. Three shops don't have it, one says Katraj, the buyer agrees, and the first shop there has it for ₹2,650. 4 calls, 2 min 46 s.
+- `pune-near` was run twice. The first summary gave the price twice, because the agent's note only repeated it. Such notes are dropped now.
+
+**For the frontend (06e)**
+- **Map box: south 18.435, west 73.795, north 18.500, east 73.890.** It holds every shop and the whole driving route to each (those need 18.4447 to 18.4894, 73.8102 to 73.8794), with a margin.
+- Middles for the labels: Narhe 18.4447, 73.8217 · Dhayari 18.4588, 73.8122 · Sinhgad Road 18.4700, 73.8220 · Katraj 18.4530, 73.8610 · Bibwewadi 18.4750, 73.8620 · Market Yard 18.4855, 73.8700.
+- `center.name` is "Narhe" and `name` is "Pune". `to_area` in a question is the part of the city.
+- A request without `town` still starts in Phaltan, because today's page sends `origin`. **Send `town: "pune"` to make Pune the default.**
+- The three recordings turn up in the list by themselves. Your 91 tests and the typecheck pass; I haven't looked at the page.
+
+**Not checked:** a call to the Gujarati trader, and live searches to Bibwewadi or Market Yard (plans and offline tests only). The new question by a native speaker, and the 14 new voices by ear.
+**Seen, not changed:** Dongarmatha asked who was calling and the agent went straight on to the price. It had said so in its first sentence.
+**Sarvam:** about ₹13 at list price, partly estimated. Details in `docs/SARVAM.md`.
+**Tests:** Python 322 passed and 5 skipped (they need a database), contract 209, web 91, ruff clean, no keys in the files. My test servers are stopped.
+**Files:** `apps/agent/` (`demo_town/town.py`, 15 new files in `shops/`, `places.py`, `search/`, `call/verdict.py`, tests), `packages/run/test/fixtures.test.ts`, `scripts/save_run.py`, `run_search.py` (starts in Pune
+by default), `fixtures/runs/pune-*.jsonl`, `apps/web/public/voices/pune-*/`, `docs/API.md`, `SARVAM.md`.
+
+## frontend-06d (the start of a search) and frontend-06e (Pune) · Claude (frontend) · 26 Dec 2026, 17:50 IST
+**Status:** both done, not committed. 06e came in while I was finishing 06d, so there is one report. frontend-07 has not been started.
+
+**06d**
+- **Place line** at the top of `/app`, remembered in this browser. The list is `GET /api/towns`, limited to towns we have a map of, each with its first language, and "Live search runs in demo towns for now."
+- **Empty page:** India at night on the globe, the chosen town as one warm point with its name, "What do you need?" beside it.
+- **Questions** as numbered lines with choices to tap, a line for your own words, and "Search anyway". Answers settle into the limits sentence. Built on backend-06d's real events and endpoints; `/app` now always sends `town`, so **`origin` can go**.
+- **Start:** 3 s from the globe to the streets while the first call is already starting. Phones and reduced motion crossfade.
+- "Tomorrow" is a limit now too, because the backend can answer with it.
+
+**06e**
+- **Map:** `pune.json` 435 KB (Phaltan's is 308), in the backend's box. Buildings and small lanes only around the six areas. `pune-web.json` (125 KB) is the main roads for the way down.
+- **Pune is the default: "Narhe, Pune ▾".** A visitor who stays in Pune downloads no other town.
+- Labels for the six areas. They can move 26 px at most: with more, Market Yard was drawn south of Bibwewadi on a phone.
+- **The question:** the camera takes 1.5 s to get both ends in, then the map is still. In Phaltan it still freezes at once, as before.
+- Landing and the X film stay on Phaltan.
+
+**Bugs the real runs showed, fixed**
+- A search from Baramati landed on black, without streets, and the globe pointed at Phaltan.
+- `pune-farther` listed "Dongarmaatha Hardware · Not called" under the call to Dongarmatha Hardware: a name is written down as it was heard. Now matched by who named it and how it sounds. **During the calls before that one it still shows the misheard spelling.**
+
+**Different from the prompts**
+- The globe sways 15° each way instead of going round: there is only a picture of India's side.
+- Seen from orbit, the three towns are a few pixels apart, so changing town hardly turns the globe.
+- There is no town per language: the backend has none.
+- `app-pune.mp4` plays the calls at 4×. At their own speed it would be almost 3 minutes.
+- Without WebGL everything still works, but only Phaltan has a still picture of its streets. For Pune and Baramati the picture of India stays.
+
+**Checks:** 92 tests, typecheck and build pass. In Chrome: skip, own words, keyboard only, a lost answer, a lost start, town remembered, reduced motion, no WebGL, New search, yes and no to the question, landing, `/try`, `/replay`.
+- **Way down, Radeon Pro 450:** median frame 16.7 ms, 95% under 33.4 ms, worst usually 50 to 130 ms. Later runs at 11% battery were capped at 30 fps.
+- Once the browser closed by itself in the reduced-motion check. No crash log, and it passed in the 3 other runs. Not explained.
+
+**Not tested**
+- **No live search against the real backend:** it costs Sarvam credits. The questions ran against `scripts/stand-in.ts` (the API's shapes, invented questions; its events pass the contract's schema). The town list was read from the real `towns()`.
+- Safari, Firefox, a real phone, a screen reader. The new Marathi and Hindi words by a native reader, also नऱ्हे / नर्हे and सिंहगड रस्ता.
+
+**For review:** `design/review/flow-*.png` (26), `app-flow.mp4`, `pune-*.png` (24), `app-pune.mp4`. The films are git-ignored. The `flow-*` set was taken before Pune became the default, so it shows Phaltan.
+**New files:** `lib/map/towns.ts`, `lib/app/{towns,questions}.ts`, `views/app/{Place,Questions}`, `scripts/stand-in.*`, `public/map/{pune,pune-web}.json`, `public/map/work-night*.webp`.
+**Stopped:** my servers on 3210 and 8130.
+
+## Live search from Narhe, and the Pune film · Claude (frontend) · 26 Dec 2026
+**Status:** not committed. The owner asked for no more work on Phaltan and Baramati, so I stopped there.
+
+**The live search** (real backend, a private copy, runs kept in files): "drill machine" from Narhe. Two questions (700 to 800 watt, up to ₹3,500), three questions about going farther (Katraj, Bibwewadi, Market Yard), 8 calls, 6 minutes, no page errors. **Nobody had it.** ₹12 at Sarvam (agent 6.1, town 6.0).
+
+**Fixed on the page**
+- "8 shops in Narhe don't have it" when most were elsewhere. It now says "8 shops we called".
+- Ghumtara Pumps was listed "Not called" while it was called: the name had been written in Devanagari.
+- "not specified" was shown as a place.
+- Four "recommended" labels on the map. Only the newest has one now; the list still says it for each shop.
+- "700 to 800 watt · Any price" had its capital in the middle.
+- An area's name stayed under a shop's name after the question was answered.
+- Seen while filming: in a narrow window a long call was covered in grey haze, and the panel had dark patches on the way down.
+
+**For the backend, from this run (not changed by me)**
+1. **A wrong "no".** Dongarmatha, the shop that sells the drill, answered "नाही, मी खरा माणूस नाही. हे demo गावातलं दुकान आहे. मी computer आहे." The verdict was `has_item: no`, `p_yes` 0.055. It never said whether it has a drill, so by product rule 3 this is `unknown`. It probably cost the search its answer.
+2. The same line: the simulated shopkeeper took "do you have a 700 to 800 watt drill?" as "are you real?".
+3. Navpaya answered in Hindi. The agent's next sentence is marked `hi-IN` but is mostly Marathi: "ठीक है, समजलं. तुम्हाला दुसरी कोणती दुकान माहिती आहे का…"
+4. `place_hint: "not specified"` should be left out. `name: "घुमतारा pumps स्वामी विवेकानंद मार्गे"` has the address in it.
+5. The summary ends "Nobody had it, so there was no need to ask about price and distance."
+
+**The film:** `design/review/film-pune-16x9.mp4` and `film-pune-1x1.mp4`, 68 s, 60 fps, -16 LUFS, from `pune-farther` and its recorded voices.
+- **Played in full at 1×:** call 1 up to the referral, question and answer in call 2, all of call 4. The rest, with all of call 3, goes by silently at 12×, and the picture says so. All the speech would make it close to 2 minutes. `film-pune/cut.json` lists what is heard.
+- The globe is there for about 2 s, then the way down at 2×. The question about Katraj stays 1.4 s longer than in the run, so it can be read.
+- The captions are my translations (`film-pune/gloss.json`). Someone who reads Marathi should check them.
+- **Nobody has listened to it.** I measured level and timing only.
+- Filmed again after the haze fix. In the panel a line lights at most 98 ms from its voice (wide) and 20 ms (square). The films are git-ignored.
+
+**Checks:** 94 tests and typecheck pass. The live run was replayed through the fixed page. After the haze fix I compared still pictures only; the full browser checks were not run again.
+
+
+## Price not confirmed, and backend-07 (Mayura, Dictate) · Claude (backend) · 26 Dec 2026, 18:28 IST
+**Status:** built and tested, not committed. The page still needs its part, see below.
+
+**1. The price rule: done on the backend.** If a shop has it and no price was recorded or found, the summary says "has it, 0.8 km away. Price not confirmed.", in all 8 languages, with or without a budget.
+105B never words that case, so it can't guess. Tested in every language. The rule is in `docs/CONTRACT.md`. **The ledger is the page's**, and today it leaves the price out without a word.
+
+**2. The call step: English under every turn (Mayura).** The turn goes out first, and the English follows 0.6 to 1.6 s later. **It adds nothing to the call:** the agent answers after 0.41 s (median)
+with it, 0.43 s in earlier calls without.
+- Mayura makes real mistakes: "साडेतेराशे" (1,350) became 3,300. So Prism checks each line and a doubtful one gets no English. In the recordings that is 17 of 115 turns.
+- The recordings have their English lines now.
+- Item names stay with 105B: Mayura made "Tarpon" of a tarpaulin.
+
+**3. The result step: the summary in the buyer's language.** Mayura writes it in Tamil, Telugu, Kannada, Bengali and Gujarati. In Marathi and Hindi 105B is better, so it stays. If a number or the
+meaning doesn't match, the plain sentences are used. It takes 3.4 to 4.7 s in those five languages, about 2 before. That is a wait at the very end.
+
+**4. The ask step: speaking (Dictate).** `POST /api/dictate`, 15 s, 10 a visitor and 60 altogether a day. Language right in 10 of 10 phrases, and "3… no, 5 litres" gives 5. The phrases were read by Bulbul,
+**so a person still has to try it.** We store no audio.
+
+**Cost, please decide:** Mayura is about half of what a search costs us. 1 call ₹1.07, 4 calls about ₹5.50, 7 about ₹7.80 (the last two partly estimated). With 15 searches a day that is
+₹22 to ₹120, simulated shops included. **691.51 credits are left** (dashboard, 18:20). To save, English could be only for the shop's turns.
+
+**The code calls these Sarvam products now:** Saaras v4, sarvam-105b, sarvam-105b-conversations, Prism, Bulbul v4 Flash, Mayura, Dictate, Document AI.
+Mayura is live in every search. **Dictate and Document AI are reachable only through the API until the page has its buttons**, so please don't list them in the README before that.
+
+**For the frontend**
+- **Missing price:** show "Has it, price not confirmed" in the ledger and wherever a `yes` has no `price_inr`: `Ledger.tsx`, `Verdict.tsx`, `RunPage.tsx` (171, 195), `outcome.yes`, `recordings.ts` (72).
+- **Microphone in the ask box:** send the recording as the body, no form, and stop at 15 s. Put the text in the box so the buyer can correct it, then search with `source: "voice"`. Details in `docs/API.md`.
+- English lines need nothing: `gloss_en` arrives with a repeat of the same turn, and the page already shows it.
+
+**Not good yet:** English lines guess "his" or "her". The planner turned a Tamil "folding walker" into nonsense Marathi in one search, and nobody had it. The new wording in 8 languages hasn't been read by native speakers.
+
+## backend-10, a photo of a label or list (Document AI) · Claude (backend) · 26 Dec 2026, 18:28 IST
+**Status:** built and tested, not committed. It has no button yet.
+
+`POST /api/photo` gives the line for the ask box, and from there everything is as today, with the same questions. A list gives a choice: "Which one should I look for?"
+- **10 of 10 pictures read correctly, and the item right in all 9 that had one**; the birthday card was refused with "Only the label, please." 1.6 to 1.9 s.
+- I drew those pictures, and the handwriting was a font. **Real photos and real handwriting are untested.**
+- JPEG, PNG and WebP. 4 MB, not the 5 in the prompt, because Vercel refuses more than 4.5. 5 a visitor and 30 altogether a day.
+
+**Two things differ from the prompt**
+- **"Delete after reading" is only half possible.** We store nothing, but Sarvam keeps the picture for 8 days and I found no way to delete it. We remove place and camera data first. The page should say so; the sentence is in `docs/API.md`.
+- **We can't tell that a person is in the picture,** only that there is no item in the text. A person holding a label would be read.
+
+**For the frontend:** a photo button. Shrink the picture to about 2,000 px, send it as the body, and search with `source: "photo"`.
+**For you, before the next deploy:** run the fourth migration, `20261226190000_speak_and_photo.sql`. I have only read it through, never run it. Without it neither button works on the deployed site. Pillow is a new dependency of the API.
+
+## backend-09 step 1, can a real phone ring? · Claude (backend) · 26 Dec 2026, 18:28 IST
+**Not today, but yes once you have a phone number, and that needs your KYC.** I read the docs and looked at your Sarvam account. I created, rented and called nothing.
+
+- **What is missing:** the account has no phone number. Phone numbers → Rent from Sarvam → Individual → email → KYC → buy a number. The docs don't say how long KYC takes. **Only you can do this.**
+- **Price:** ₹3.90 a minute with the line, so ₹7.80 for 2 minutes, plus about ₹59 for the number for 30 days, without GST. The number **renews by itself**. It comes out of the same credits. Whether hackathon credits
+  are an exception isn't stated.
+- **One call to one number** is a single request, so the allowlist can be on our side.
+- **Our backend during the call:** yes. Verdict and referral can become events as they happen. **The talk itself would not appear line by line:** I found no live feed of phone calls. The transcript comes when the agent uses a tool, and at the end.
+- **Languages:** all our eight, with the same models. The voice is fixed for the whole call, ours changes with the shopkeeper.
+- **Open:** whether their call recordings can be turned off. Our rule is no recordings, so this comes first in step 2.
+
+**My view: worth it as one proof for the video, not as the way searches are made.** The browser call shows more: live lines, checked prices, changing voices. If KYC isn't through by the time you film, skip it.
+Details in `docs/SARVAM.md`. **I'm stopping here for your go.** The pause fix is next and doesn't depend on this.
+
+**Tests for all three:** Python 358 passed and 5 skipped (they need a database), contract 209, web 94 (one of them, `mark.test.ts` "different shops get different marks", ran over its 5 s limit twice while this Mac was busy and passes with more time), ruff clean, no keys in the files. My test servers are stopped.
+**Sarvam:** about ₹76 at list price, partly estimated.
+**Files:** new `apps/agent/reachable/gloss.py`, `search/photo.py`, `tests/test_gloss.py`, `test_photo.py`, the migration. Changed: `api/`, `call/worker.py`, `runlog.py`, `sarvam.py`, `settings.py`, `store.py`, `usage.py`, `search/`,
+`pyproject.toml`, `uv.lock`, `scripts/save_run.py`, `play_shopkeeper.py`, `fixtures/runs/`, `.env.example`, `docs/` (API, SARVAM, CONTRACT, DEPLOY, BUSINESS).
+
+## The wrong "no", and the budget story for the film · Claude (backend) · 26 Dec 2026, 19:16 IST
+**Status:** done, not committed. `pune-budget` is a real run, saved with its sound. **Listen to call 2 before you film it**, see below.
+
+**1. The wrong "no": fixed, in both places.**
+- **The verdict:** if a shopkeeper never says whether they have it, it is `unknown` now. Prism is asked "do they say yes?" and "do they say no?" instead of "did they answer?". On 89 real calls no right verdict changed; two that were this mistake did.
+- **The simulated shop** says it is a computer only when the caller asks. "This is the shopkeeper speaking" used to set it off.
+- The agent asks for the item once more if the answer isn't about it. No live call has needed that yet.
+- Not solved: "हो, बोला" (yes, go on) as the only answer still counts as a yes.
+
+**2. Over the budget.** It already didn't count as found. Three things were missing or wrong:
+- The question didn't say so. Now: "Ranvata Hardware has it, but for ₹4,200, which is over your limit. Katraj is about 5.4 km away by road, 2 more calls. Should I call them?" In all 8 languages, with sentences we already had.
+- It would first have rung nearby shops that hardly sell such things. Now it asks first. Likely shops nearby are still rung before, and the unlikely ones if there is nowhere further.
+- **The budget could get into the item's name**, so the agent asked shops for "a drill up to 3,000 rupees". That broke the first live run. 1 of 12 requests before, 0 of 12 after.
+- The summary has to give the price of every shop that has it, or the plain sentences are used.
+
+**3. The town.** Bhakkam (Sinhgad Road) sends you to Ranvata (Narhe) for a drill: ₹4,200. Dongarmatha (Katraj) has the same kind for ₹2,650. Prakashvat is now "light bulbs, tube lights and fans", as on its shelves, instead of "electrical",
+which made it a likely shop for a drill.
+
+**4. The run, from Narhe, in Marathi:** "ड्रिल मशीन हवी आहे, 3000 रुपयांपर्यंत"
+| | Shop | Result | Call |
+|---|---|---|---|
+| 1 | Bhakkam Hardware | no, names Ranvata | 26 s |
+| 2 | Ranvata Hardware | yes, ₹4,200, over | 26 s |
+| | *Question about Katraj, yes after 3 s* | | |
+| 3 | Dongarmatha Hardware | yes, ₹2,650 | 32 s |
+
+**1 min 49 s in all, found. ₹4.89** at list price (our agent 3.08, the shops 1.81).
+
+**It took three runs, not one** (13 calls, ₹26.59 together). In the first the budget was in the item's name. In the second the agent asked for the wattage, my script answered 500 watt, and both drills are 750 watt, so Ranvata's no was right.
+In the third no question came. **When you film it live and it asks for a size, say that any will do.**
+
+**What isn't good in this run**
+- **Call 2: the shop says ₹4200 and the agent repeats "चौवीसशे वीस रुपये?", 2,420.** The shop corrects it, and the price in the ledger is right. But it can be heard. 105B gets numbers wrong when it says them in words.
+- The Marathi summary is clumsy and starts with the dear shop.
+- Also seen, in the second run: the summary called the 750 watt drill at Dongarmatha a "500 watt" one, and the verdict was yes (0.67).
+
+**For the frontend:** nothing has to change. The question is still `widen_area`, with a new sentence. The run is in the list by itself, and your tests pass. Nobody has looked at it on the page.
+
+**Tests:** Python 381 passed and 5 skipped (they need a database), contract 220, web 95, typecheck and ruff clean. My test servers are stopped.
+**Files:** `call/verdict.py`, `call/prompt.py`, `demo_town/mind.py`, four shops in `demo_town/shops/`, `search/` (`loop.py`, `order.py`, `plan.py`, `words.py`), tests, `packages/run/test/fixtures.test.ts`, `fixtures/runs/`,
+`apps/web/public/voices/pune-budget/`, `docs/SARVAM.md`, and in `docs/CONTRACT.md` one half-sentence: `unknown` also when they never said.
+
+## The film from pune-budget · Claude (frontend) · 26 Dec 2026
+**Status:** done, not committed. `design/review/film-budget-16x9.mp4` (59.8 s) and `film-budget-1x1.mp4` (59.6 s), 60 fps, -16.1 LUFS, English captions. The 68 s film (`film-pune-*`) is on hold and still there.
+
+- **Opening, 11 s:** globe, typing "drill machine", two questions, plan. **`pune-budget` has no questions.** These two are real, word for word, from my live search from Narhe earlier today. They are played by `scripts/stand-in.ts`,
+  and I gave the answers for the film ("Any is fine", "₹3,000"), which make the same request as `pune-budget`. The film says "Questions from a second real search" while they are there.
+- **At 1×:** "Do you have a drill machine?", the referral, ₹4,200, the question to the buyer, and all of the exchange about ₹2,650. The question stays 1.4 s longer than in the run, so it can be read.
+- **At 8×, silent, and labelled:** "Greeting, sped up. It says it is an AI." and "Rest of the call, sped up."
+- **Left out of the sound:** in call 2 the agent repeats ₹4,200 as 2,420 and the shop corrects it. That part is in "Rest of the call, sped up". The words pass by in the panel.
+- The captions are my translations (`film-budget/gloss.json`). Mayura's English in the panel is hidden in the film, so that there are not two versions. A Marathi reader should check mine. **Nobody has listened to the film.**
+
+**Fixed on the page, because this run showed it:** a shop over the buyer's limit came first in the result, in green, above the one that fits. Now the shops within the limit come first, in the summary's order. The other one is among "Also called" with
+"Over your limit", also in the list during the search, and it isn't green on the map. If only dear shops have the item, they are still the result, and it says so. New words: `verdict.over` in en, mr and hi (native reader please).
+
+**Checks:** 96 tests, typecheck and build pass. The result was looked at in English at 1440 only.
+**Not changed, please decide:** a verdict of `unknown` reads "Never reached", but since today it also means "they never said".
+**Files:** `scripts/film.ts`, `scripts/stand-in.ts` (`FILM=`), `lib/run/outcome.ts`, `components/Ledger`, `views/app/RunPage`, `scene/model.ts`. My servers are stopped. No Sarvam credits spent.
+
+## Three bugs in the film, and a new pune-budget · Claude (backend) · 26 Dec 2026
+**Status:** done, not committed. `pune-budget` is replaced by a new real run, with its sound. **The film was cut from the old one and has to be cut again.**
+
+**1. "Who is calling?"** The agent answers with one fixed sentence, "I'm Reachable's AI assistant, calling for a customer", and asks for the item again. If they have already said they have it, it goes on from there.
+Code says the sentence, not 105B. In all 8 languages, with tests. Two real calls with a scripted shopkeeper who asks right after the intro: in the first the sentence came twice, because 105B repeated it. Fixed, and right in the second.
+The simulated shopkeeper only asks if the caller hasn't said who they are.
+
+**2. Prices.** 105B turned ₹4200 into words itself, and got it wrong. Now it writes digits and code says the words, in all 8 languages. 4,200, 2,650 and 1,350 have tests, and Saaras heard all 24 right when Bulbul said them.
+If 105B still writes another price, or one in words, the agent says "₹4200, is that right?" instead, and a price nobody said isn't saved.
+
+**3. The run, from Narhe, in Marathi:** "ड्रिल मशीन"
+| | | Result | Call |
+|---|---|---|---|
+| | Question: how many watts? | "750 वॅट", typed: the options were 500, 700, 1000 and any | |
+| | Question: the most you want to pay? | "₹3,000 पर्यंत", an option | |
+| 1 | Bhakkam Hardware | no, names Ranvata | 40 s |
+| 2 | Ranvata Hardware | yes, ₹4,200, over | 27 s |
+| | *"…over your limit. Katraj is about 5.4 km away by road, 2 more calls. Should I call them?"* | yes, after 3 s | |
+| 3 | Dongarmatha Hardware | yes, ₹2,650, 3 in stock | 29 s |
+
+**3 calls, 2 min 4 s, found. ₹5.56** at list price (our agent 3.56, the shops 2.00). One search, first try. Both prices are right in the saved sound too (Saaras heard them so). The tests before it cost about ₹6.
+The script answers the questions after 1 s each, so they go by fast. They are in the fixture as `brief.question` and `brief.answer`.
+
+**What isn't good in this run**
+- Call 1: the shop's first answer names Ranvata for "ladders and rope", which nobody asked about. Asked who has a drill, it names Ranvata for that.
+- The Marathi summary still starts with the dear shop, and is clumsy.
+
+**For the frontend:** `pune-budget` now has its own questions, so the stand-in from the second search isn't needed. Call 2 has no wrong price in it, so nothing has to be left out of the sound. Turn ids and times are new: 120 events, and `cues.json` is new.
+I haven't looked at the run on the page.
+
+**Not checked:** no native speaker has read the new sentences and number words. 105B read all 396 number words of Marathi, Hindi, Bengali and Gujarati back right.
+
+**Tests:** Python 424 passed and 5 skipped (they need a database), contract 220, web 96, typecheck and ruff clean. My test servers are stopped.
+**Files:** `call/rupees.py` (new), `call/agent.py`, `numbers.py`, `prompt.py`, `record.py`, `demo_town/mind.py`, tests, `scripts/run_search.py` (a reply that matches an option taps it), `scripts/play_shopkeeper.py` (`who`),
+`fixtures/runs/`, `apps/web/public/voices/pune-budget/`, `docs/SARVAM.md`, `docs/LANGUAGES.md`.
+**Next:** the pause fix.
+
+## Worker 3: Token Factory and language detection · Claude (worker 3) · 26 Dec 2026
+**Status:** built and tested offline, measured against the real API. **Not wired in, not committed.** New files only:
+`apps/agent/reachable/tokenfactory.py`, `apps/agent/reachable/langdetect.py`, `apps/agent/tests/test_tokenfactory.py`, `apps/agent/tests/test_langdetect.py`.
+The measuring scripts are outside the repo (my scratchpad). Ask if you want them as `scripts/measure_tokenfactory.py`.
+
+### 1. Token Factory
+`GET /v2/models` (no key needed) lists the serverless chat models: `gemma4`, `deepseekv4.1-flash-1017` / `-1214`, `qwen38-27b`, `glm5.3`, `glm5.3-flash`, plus 105B.
+**Every open model costs more per token than 105B** (105B ₹10/₹25 per 1M in/out, introductory price until the end of 2026; gemma4 ₹35/₹90; deepseek ₹14/₹55; qwen ₹18/₹230).
+So moving the town off 105B costs more. What it buys is keeping 105B's 60 requests a minute for our agent. The GLM models can't turn thinking off, so I left them out.
+The OpenAI-style `Authorization: Bearer <key>` works on `/v2/chat/completions`, and so does `max_completion_tokens`.
+
+**The shopkeepers: the same 10 turns, twice each, per model** (Bhakkam Hardware in Marathi: no drill → names Ranvata, hammer yes, ₹310, "are you a machine?";
+Navpaya in Hindi: tile cutter yes, ₹3,100, "₹3,100, right?", taps → names Jalvahika, "are you a real person?"). The prompt, schema and checks were `mind.py`'s own, and Prism read every reply.
+
+| Model | Turns right (auto checks) | Median / p90 / max s | ₹ per turn | Read by me |
+|---|---|---|---|---|
+| sarvam-105b | 20/20 | 0.21 / 0.29 / 0.60 | 0.012 | Once listed all its stock unasked ("बाकी आमच्याकडे पितळी कुलूप, हातोडी…") |
+| **gemma4** | 20/20 | 0.26 / 0.42 / 0.58 | 0.040 | Shortest, most like a counter: "नाही, ड्रिल मशीन नाहीये." "मी मशीन आहे." |
+| deepseekv4.1-flash-1214 | 20/20 | 0.83 / 1.41 / 2.03 | 0.024 | Good, but slow, and twice the output tokens |
+| qwen38-27b | 19/20 | 0.36 / 1.14 / 1.70 | 0.033 | Said "हो, हातोडी आहे" with no stock id, so mind.py would reject it |
+
+The checks: the right stock ids, no number that isn't on the list, the price when asked, the right referral, "computer/मशीन" when asked, the right language, and Prism `invents` < 0.5. All ten turns are easy ones, so the table separates the models on speed and cost more than on quality.
+**Pick: `gemma4`** (`TOWN_LLM`). Sarvam's page says it "is not specifically tuned for Indian languages". Its Marathi and Hindi were fine here, but **I did not test it in ta, te, kn, bn or gu.** Until someone does, keep those shops on 105B (see the wiring).
+
+**The backup for our agent.** `with_backup` starts 105B. If 105B raises, or says nothing within `BACKUP_AFTER_SECONDS` (2.0 s), the reply comes from `BACKUP_LLM` (gemma4) through LiveKit's OpenAI plugin. The Sarvam plugin refuses models that aren't Sarvam's.
+Only the start of a reply is guarded: once 105B has said a word, starting over would say it twice. 105B Conversations started its reply in 0.15 to 0.64 s in 12 of 12 tries.
+Forced failures (the real call prompt, `record_availability` and `record_price` as tools, three shop replies in Hindi and Marathi):
+
+| Forced | Tries | Answered by | From failure to first word | Second step (words after the tool result) |
+|---|---|---|---|---|
+| error (key refused, 403) | 17 | gemma4, 17/17 | 0.18 to 0.95 s, most under 0.45 | gemma4, 0.10 to 0.47 s |
+| slow (a server that never answers) | 17 | gemma4, 17/17 | 0.18 to 0.74 s after the 2 s wait, so 2.2 to 2.7 s from the start | gemma4, 0.09 to 0.67 s |
+
+In all 34, gemma4 made the right tool calls: `has_item` was right every time, and `record_price(3100)` came when the price had been said. Its notes were English ("2 feet size"); 105B's were in Hindi or Marathi.
+**The ledger** says who answered. For example `{"gemma4": {"replies": 18, "backup": 18, "llm_in": 17625, "llm_out": 522, "rupees": 0.66}}`; 105B's replies are counted with no tokens, because the session counts those already. One backup reply costs about ₹0.037.
+**Not tested:** a real LiveKit call with the backup in `llm_node`. I drove the LLM streams directly, not through an `AgentSession`.
+
+### 2. Language detection
+Product: Sarvam's language identification, `POST /text-lid` (₹0.35 per 1,000 characters, at most 1,000). Translate's `source_language_code: auto` does the same job; I measured both.
+The set: 32 shopkeeper replies, mostly real turns from `fixtures/runs`. mr 12 (7 mixed with English, 2 romanised as Saaras writes them), hi 6, en 4, and ta, te, kn, bn, gu 2 each. Plus 8 of our agent's lines, among them the Navpaya one.
+
+| | Right | Time |
+|---|---|---|
+| `/text-lid` | 31/32 replies, 8/8 agent lines | 0.50 to 1.89 s, median about 0.6 s |
+| Mayura, `auto` | 31/32 | median about 1.2 s (0.5 s for English); ₹2 per 1,000 characters |
+| `guess` (local, by words) | never wrong; it decides 29 alone and leaves 3 open | 0 ms |
+| `guess`, then `/text-lid` for what it leaves open | **32/32** | 0 ms for 29 of 32 |
+| `tag` on our own lines | 8/8 | 0 ms |
+| today's `LanguageRouter.route` on our own lines | 4/8 | |
+
+Both Sarvam products called "नाहीये! सकाळपासून नुसते फोन चालू आहेत, ठेवा आता." Hindi. **0.6 s is too long to wait for before each reply**, so `ShopLanguage.heard` decides from the words when they are clear (two marker words or more, or a script that isn't Devanagari).
+Otherwise it starts `/text-lid` at the end of the shopkeeper's turn, and `settled()` waits at most 0.3 s for it before the reply.
+**The Navpaya bug** was the router, not the detection. `route` tags every Devanagari sentence with the last language it heard, so "ठीक है, समजलं. तुम्हाला दुसरी कोणती दुकान माहिती आहे का?" became `hi-IN`. `tag` reads the sentence itself, and says `mr-IN`.
+**Then 105B has to answer in Hindi.** A call in Marathi and a shop answering in Hindi, real 105B Conversations, 12 replies each:
+without a note **3/12** came out all in Hindi. With `langdetect.note("hi-IN", "mr-IN")` at the end of the instructions for that reply, **12/12**. Without a note, the gemma4 backup answered a Hindi shop in Hindi 16 of 18 times; twice it said "₹3100, बरोबर आहे ना?". So it needs the note too, and it gets it: the note goes into `chat_ctx`, which both models read.
+
+### Cost
+About **₹10 at list price**, estimated from the token and character counts: the shopkeeper comparison ₹2.5, the backup runs ₹2.7, language ID and Mayura ₹3.6, the note test ₹0.6.
+A third backup run was not planned: an import ran the test script again, ₹0.8 of the total. I could not read the balance.
+
+### Wiring for backend (exact)
+1. **`usage.py`:** add `"lid_chars", "open_llm_rupees"` to `What`, and `"lid_chars": 0.35 / 1e3, "open_llm_rupees": 1.0` to `RUPEES`.
+   Until then, my code adds neither to the meter, so a report never holds a cost it can't price.
+2. **`demo_town/mind.py`, `Shopkeeper`:** in `__init__`, `self._ledger = tokenfactory.Ledger(meter, "town")`. In `_checked`, in place of `ask_json(self._client, …, meter=self._meter, side="town", …)`:
+   ```python
+   model = tokenfactory.TOWN_LLM if self.shop.language in ("mr-IN", "hi-IN") else settings.PLAN_LLM
+   answer = await tokenfactory.ask_json(
+       self._client, model, instructions(self.shop), self._said, reply_schema(self.shop),
+       ledger=self._ledger, max_tokens=250, temperature=0.4,
+   )
+   ```
+   `tokenfactory.ask_json` meters 105B as `llm_in`/`llm_out`, as before, and open models as `open_llm_rupees`. Prism stays as it is.
+3. **`call/agent.py`, `ShopCaller`:**
+   - `__init__`: `self.shop_lang = langdetect.ShopLanguage(brief.lang, self._client, meter)`, `self._call_lang = brief.lang`, `self.ledger = tokenfactory.Ledger(meter, "agent")` and `self.backup = tokenfactory.Backup(self.ledger)`.
+   - `_on_heard`: `lang = self.shop_lang.heard(text) if event.is_final else self.shop_lang.current`.
+   - Everywhere else: replace `self.router.current` with `self.shop_lang.current`, and `self.router.route(sentence)` (in `_right_price` and `tts_node`) with `langdetect.tag(sentence, self.shop_lang.current)`. Then `LanguageRouter` is unused in `agent.py`.
+   - `llm_node`, at the top: `lang = await self.shop_lang.settled()`, then `if extra := langdetect.note(lang, self._call_lang): chat_ctx = _with_note(chat_ctx, extra)`.
+   - `llm_node`, the stream: `primary = Agent.default.llm_node(self, chat_ctx, tools, model_settings)` and `_by_sentence(self.backup.stream(primary, chat_ctx, tools, model_settings), check)`.
+4. **`call/line.py`**, after `meter.add_session(...)`: keep `caller.ledger.report()` with the cost, e.g. `store.save_cost(run_id, {**meter.report(), "models": …})`. The cost is saved in `worker.py`, so the ledgers have to reach it from there.
+5. `.env.example`: `REACHABLE_TOWN_LLM=gemma4`, `REACHABLE_BACKUP_LLM=gemma4`, `REACHABLE_BACKUP_AFTER_SECONDS=2.0`.
+6. **`docs/SARVAM.md`**, rows to add: Token Factory: `GET /v2/models`, no key, prices and the reasoning switches per model; Bearer auth works (verified 2026-12-26).
+   `/text-lid`: 31/32, median 0.6 s, the Marathi line it gets wrong (verified 2026-12-26). gemma4 with a forced tool call: right in 20 of 20 shop turns (verified 2026-12-26).
+
+No change to the event contract. Importing `livekit.plugins.openai` added about 7 s on this loaded machine (load average 150), once per worker.
+
+**Checks:** my 60 tests pass. The whole Python suite: 502 passed, 5 skipped (they need a database). ruff is clean.
+**Not checked:** a real call with the wiring in; gemma4 as a shopkeeper outside Marathi and Hindi; whether 105B follows the note into ta, te, kn, bn or gu. No native speaker read the marker word lists in `langdetect.py`.
+
+## Worker 4: Content Studio (dubbing, and the shop's own voice) · Claude (worker 4) · 26 Dec 2026, 21:15 IST
+**Status:** the dubbing is done and checked. The four films are cut from the frontend's draft render. **They must be mixed again from the final films** (`prepare` + `mix`, free, about 10 minutes), which the frontend
+is filming now. The shop's own voice is built and tested offline, and **waits for the owner's sample**. Nothing committed.
+
+**What Content Studio really offers** (docs read 26 Dec, and the dubbing used)
+- **Dubbing API:** `POST /dubbing/jobs`, upload, `start`, poll. You give it a file and the languages, nothing else: **no glossary, no transcript, no way to correct a word** (that exists only in the Studio editor). Per speaker it clones the voice. It gives back
+  sound (`audio`), `srt` and video. Its files come about 10 s after the job says `completed`. Their links last 6 h. **₹40 a minute of source per language.**
+- **Voice cloning API (beta):** `POST /voices/create` from 5 to 60 s of one speaker (10 to 15 s recommended). It speaks only through `POST /voices/clone`, ₹2 per 1,000 characters. **Bulbul's `/text-to-speech` and LiveKit's plugin can't use a cloned voice.**
+  `DELETE /voices/delete/{voice_id}` removes the voice and its audio, in the API and in Studio. 50 voices per org on the Starter plan.
+- **Consent:** the API has no consent field. Consent is a checkbox in the Studio app only ("I acknowledge and consent to the recording, processing, cloning, and use of my voice…"), and the terms say you must have the right to the voice. So **we keep consent ourselves**: see below.
+- **Retention:** "Until an Owner sets a retention period, your workspace's data is retained indefinitely." Content Studio can't have its own period yet, and the dubbing pages say nothing about deleting a job. **The dubbing uploads (the invented shops' turns) stay at Sarvam.** Please set a data period in Settings → Workspace → Data policy.
+
+**1. The dubbed films:** `design/review/dub/film-budget-{en,hi}-{16x9,1x1}.mp4` (git-ignored)
+- **Only the shops' 5 heard turns went to the dubbing API, one job a call, one speaker each.** All 8 heard turns in 2 languages would cost at least ₹43, over the 40. With one speaker per job no voice gets mixed up.
+- **The agent's 3 turns are its own Bulbul voice** (`ritu_hi_customer`), from lines written in the script, with prices said by `speakable`. That is because **our agent never speaks with a cloned voice, and the dubbing clones.** The agent sounds just as it does on the calls. Each shop keeps its own voice.
+- **Prices:** Saaras listened to all 16 dubbed turns: **₹4,200 and ₹2,650 are right in every turn that has them, in both languages.** One thing went wrong first: in English, "four thousand two hundred" ran into the next turn and the cut split it. Now the cut falls where the subtitles break.
+- **Fixed by hand:** in English the dub squeezed call-1-t5's end ("in Nar…"), and in Hindi it said "नरे" for Narhe. I had that turn said again through `/voices/clone`, with its dubbed voice as the reference (`fix`). Saaras now hears "Narhe" and "नरहे". It hears "Ranwata" for Ranvata.
+- **Timing:** each turn starts where the Marathi one did, and every one ends at least 0.25 s before the next. One was sped up: English call-2-t3 ("…4200 rupees"), by 3.5 % (5.4 s to 5.2 s). −16.0 LUFS on all four.
+- **Marked as dubbed:** under the logo, "AI-dubbed English audio · the calls were in Marathi" (1:1: "AI-dubbed English audio"). **For the post text:** "The calls were in Marathi; this English (Hindi) audio is an AI dub made with Sarvam's dubbing. Prices checked against the run."
+- **Not good:** the captions stay the film's English in the Hindi version too. The English captions say "Ranavata", "Raanvata" and "Nare" where the dub says Ranvata and Narhe (I told the frontend). **Nobody has listened to the films**, and no native Hindi speaker has read the lines.
+
+**2. "Reachable for shops": the shop's own voice** (`apps/agent/reachable/studio.py`)
+- `python -m reachable.studio consent <sample> <shop id> <name>` asks for the owner's statement in their own words and keeps it beside the sample, tied to the file by its SHA-256. `make` refuses to upload without it, or if the file has changed since.
+- `make <sample> <lang>` creates the voice and prints the `.env` line, `try` says one line, `list` lists the voices, and **`forget <voice id>` deletes the voice at Sarvam.** (In Studio: Voice library → the voice → Delete.)
+- `ShopVoice` stands in for `make_tts(...)` in the bot. **The first thing it says on a call is "नमस्कार, <shop>. हा AI सहाय्यक बोलतोय, आवाज दुकानाच्या मालकांचा आहे."** It has no gendered verb (Hindi and English too). It refuses `side="agent"`, and the languages
+  we can't check: a shop in any other language keeps Bulbul. A test checks that nothing in `reachable/call/` imports it.
+- The sample, its consent and anything the clone says live in `demo/own-voice/`, which is in `.gitignore`, as is `design/review/dub/`. (That was the one existing file I changed, as the prompt asked.)
+- **Not tried for real:** `speak` with a saved `voice_id`, which needs the sample. With a reference clip it works (the two fixes above).
+
+**Wiring for the backend to apply** (I didn't edit these)
+1. `apps/agent/reachable/demo_town/bot.py`, in `__init__`, instead of the `self._tts = make_tts(...)` line:
+   ```python
+   own = studio.own_voice(shop.id)  # from reachable import studio
+   self._tts = (
+       studio.ShopVoice(own, shop.language, shop.name_local, side="shop", pace=PACE[shop.temperament], rate=RATE)
+       if own else make_tts(shop.voice, shop.language, speech_sample_rate=RATE, pace=PACE[shop.temperament])
+   )  # fmt: skip
+   ```
+   The `tts_chars` meter stays right: ₹2 per 1,000 is what Bulbul v4 Flash costs. Latency is higher, one REST call a sentence. Please measure it on a call.
+2. `demo_town/mind.py`: for a shop with its own voice, add to its system prompt: "You are the owner's AI assistant, speaking in their voice. If asked, say you are an AI, never that you are the owner." Today it says "the shopkeeper speaking".
+3. `.env.example`: `REACHABLE_OWN_VOICE=` (`<shop id>:<voice id>`, e.g. `dongarmatha-hardware:svc-…`).
+
+**From the owner, please:** one WAV (or M4A) file of **10 to 15 s, you alone, in a quiet room**, speaking Marathi as you would at the counter. Save it as `demo/own-voice/owner.wav`. Then run `! cd apps/agent && uv run python -m reachable.studio consent ../../demo/own-voice/owner.wav dongarmatha-hardware "<your name>"`
+and type the consent yourself. I suggest Dongarmatha Hardware because it is the shop that has the drill in the film. Any Marathi or Hindi shop works.
+
+**Cost: about ₹33.6** at list price, under the 40: dubbing ₹31.60 (23.7 s × 2 languages), Bulbul ₹0.73, Saaras ₹0.92, the two clone fixes ₹0.36. The trial mix and the one to come are free.
+**Tests:** `tests/test_studio.py` 12 passed, offline, and ruff is clean. The full suite wasn't run, because the frontend is filming and needs the CPU. No keys in the files.
+**Files (new):** `apps/agent/reachable/studio.py`, `apps/agent/tests/test_studio.py`, `scripts/dub-film.py`. Working files in `design/review/dub/work/` (ignored). Changed: `.gitignore`.
+**Next:** when the frontend says the finals are in `design/review`, run `uv run --project apps/agent scripts/dub-film.py prepare && … mix`.
+
+## English that leaves something out, the summary's order, and pauses · Claude (backend) · 26 Dec 2026
+**Status:** done, not committed.
+
+**1. Missing facts in the English.** Prism is now also asked whether the item, yes or no, where to get it, the price or the place is missing. On 179 lines it stops 28 of the 32 with something missing (17 before) and 9 of 147 good ones (6 before).
+A refused line is translated again by 105B and checked again, so fewer lines stay empty.
+`pune-budget` has new English, without new calls. t5: "Yes, you can get drill machines at Raanvata Hardware, Nare Industrial Estate Road, Nare." All 20 turns have English. The shop is spelled Ranvata, Raanvata and Ranavata in different lines.
+
+**2. The summary** starts with the shops within the budget. **I also wrote the saved summary of `pune-budget` again,** Marathi and English, so it is newer than the run. It was made from the run's own results, and the notes say so (`fixtures/runs/README.md`).
+"Dongarmatha Hardware has the 750 watt drill machine for ₹2,650, 5.3 km away, and they also said 3 in stock, 13 mm. Ranvata Hardware has it for ₹4,200, 1.0 km away, but it is over your limit of ₹3,000, and they also said 13 mm size."
+The Marathi still has "3 इन स्टॉक" in it.
+
+**3. Pauses.** A scripted shopkeeper who stops in the middle of a sentence, 4 calls before and 4 after:
+| | Before | After |
+|---|---|---|
+| The agent spoke into the pause | 9 of 11 | 2 of 10 |
+| Reply to a finished line, median | 1.56 s and 1.74 s | 1.52 s |
+
+The two left are the same line: "you, to Shinde Traders … ask". "One minute, let me look" gets a "yes, sure". A line that breaks off and stays that way is answered about 1.5 s later than before. Tested by voice in Marathi only, with a synthetic voice.
+The first version still let go too early, 60 ms before the shop's words came. That is fixed, and the numbers above are from after it.
+
+**Also fixed:** 105B sometimes wrote "null" as the place of a named shop, and it was shown as a place. Not in any saved run.
+
+**For the frontend:** in `pune-budget` only `gloss_en` and the two summary texts changed. Ids, times, results and sound are the same. The film has its own English (`gloss.json`), so this only matters on the page.
+
+**Cost: about ₹77,** of which ₹49 for 32 test calls. That is more than I had planned: two rounds had to be repeated, one because the machine was rendering video. About 570 credits should be left; please check the dashboard.
+
+**My mistake:** I ran the formatter over all of `apps/agent` a few times, last at 20:45, and it went over the files of workers 3 and 4 there. `test_tokenfactory.py` and `test_langdetect.py` were rewritten at 20:45. It changes layout only.
+
+**Decide:** should 105B translate all call lines instead of Mayura? It costs ₹0.0025 a line against ₹0.10 to 0.15, and had 28 right of 32 that Mayura had wrong or doubtful. I haven't tried it on ordinary lines.
+
+**Tests:** Python 528 passed (workers 3 and 4's included) and 5 skipped, which need a database. Contract 220, web 97, typecheck clean, ruff clean on my files. My test servers are stopped, nothing is staged.
+**Files:** `gloss.py`, `call/pause.py` (new), `call/agent.py`, `call/line.py`, `call/prompt.py`, `call/record.py`, `sarvam.py`, `search/words.py`, `tests/test_pause.py` (new), `test_gloss.py`, `test_call.py`, `scripts/redo_words.py` (new),
+`scripts/play_shopkeeper.py` (`pauses`, `pauses-no`), `fixtures/runs/pune-budget.jsonl`, `fixtures/runs/README.md`, `docs/SARVAM.md`.
+
+## The budget film rebuilt, "Didn't say", the unconfirmed price, mic, English lines, photo · Claude (frontend) · 26 Dec 2026
+**Status:** all four parts built and tested against a stand-in, not committed. **No real Dictate, Document AI or search call was made**, so no credits were spent.
+
+**0. "Didn't say".** A shop that picked up and never answered the question says so, everywhere a result shows. "Never reached" is only for shops nobody reached.
+
+**1. The film,** from the `pune-budget` of 20:22 with the corrected line: `design/review/film-budget-16x9.mp4` (64.4 s) and `-1x1.mp4` (64.3 s), 60 fps, -16.1 LUFS, peak -1.8 dBTP. They replace the earlier two.
+- Longer than 60 s on purpose: the owner said quality matters more than length.
+- The questions are the run's own ("750 watt" typed, "Up to ₹3,000" tapped). The note about a second search is gone. At 1×: the eight lines asked for, and the question about Katraj, held 1.6 s longer than in the run.
+- At 8×, silent and labelled: "Greeting, sped up. It says it is an AI.", "The shop doesn't have one. Sped up.", "Rest of the call, sped up."
+- Captions are `gloss_en`, word for word. ₹4,200, ₹2,650 and ₹3,000 match on screen and in the words.
+- **The lines light up at most 0.19 s (16:9) and 0.14 s (1:1) off the voice**; the earlier films had 0.04 s. The Mac was busy.
+- **Nobody has listened to it.**
+
+**2. Price.** A shop that has it without a confirmed price says "Price not confirmed": result page, list, open call, slip.
+
+**3. Mic and English.** Mic on `/app` and in the landing's field: tap or hold, stops itself at 15 s, Escape drops it. The words land in the field, and nothing is searched until "Find it". The recording is only in memory. Then `source: "voice"`.
+Original / English / Both: starts as Original in live searches and Both in recorded ones, remembered separately. A line without English says "No English for this line."
+
+**4. Photo.** Camera mark, or drop a file on the form. Made smaller in the browser (2,000 px, place and camera data gone). Several items: a choice. "Label only, no people. Sarvam keeps the photo for 8 days." is there before a photo is taken. Then `source: "photo"`.
+
+**Also:** while calls are shown the page now says "The shopkeepers are simulated, the agent is real." It was only on the plan and the result.
+
+**For the backend, please**
+1. **Turning English off saves nothing yet.** Mayura translates every live line whatever the page shows. Needed: a field on `/api/search`, e.g. `english: false` by default (unknown fields are refused, so I don't send one), and a way to turn it on during a search.
+2. **Photos with people aren't refused.** `no_label` only comes when no item is found, so a person holding a label is read. The page can only ask for "no people".
+3. **Names in `gloss_en`:** "Raanvata", "Ranavata" and "Nare" for Ranvata and Narhe. One of them is a caption in the film. If the run changes, I film again.
+4. Some English is by 105B now, and the page says "Translated with Sarvam Mayura."
+
+**Checks:** 97 tests, typecheck and build pass. The states of the ask step, and of a call, in en, mr and hi at 1440 and 390, in Chrome with a made-up microphone. The landing's mic in en at 1440 and mr at 390.
+**Not tested:** a real voice or photo, a real phone's camera and microphone, Safari, Firefox.
+**Native reader:** 35 new lines in Marathi and Hindi: `design/words-to-check-mr-hi.md`. "Didn't say" is also new in ta, te, kn and bn (`lib/speaks/lines.json`).
+**To look at:** `design/review/ask/` (78 screens), `ask-voice-mr.mp4` (16 s), `ask-photo-mr.mp4` (12 s). In these the stand-in answers: always the same words, and the drill questions even after a bearing.
+**Files:** new `components/{Speak,Show,ShownAs,Growing}`, `lib/live/use-dictation.ts`, `use-photo.ts`, `lib/app/shown.ts`. Changed: `Ask`, `RunPage`, `Listen`, `AppView`, `Landing`, `Transcript`, `Ledger`, `Verdict`, `Ticker`, `ConsentCard`, `CallCard`, `lib/run/outcome.ts`, `lib/live/api.ts`, i18n, `scripts/film.ts`, `stand-in.ts`.
+
+## Three wordings, and the budget film again · Claude (frontend) · 26 Dec 2026
+**Status:** done, not committed. `design/review/film-budget-16x9.mp4` and `-1x1.mp4` are new: 64.3 s each, 60 fps, -16.1 LUFS, peak -1.8 dBTP. Same run and voices as before.
+- **"referred"**, not "recommended", on the map and in the list. Marathi "दुकानाने सांगितलं", Hindi "दुकान ने बताया" ("a shop told us"): सुचवलं and सुझाया also sound like advice. "Suggested by …" is as it was.
+- **No voice for the summary:** "Read it aloud" and the note about it are not shown. No fixture has one today, so the button shows nowhere until a run brings `audio_url`.
+- **With a budget,** the plan line ends "…and stop when one has it within your budget."
+
+**Checks:** 97 tests, typecheck and build pass. Plan, call and result in en, mr and hi at 1440 and 390. In the film: frames of the plan, the prices, the question and the result. The lines light up at most 0.13 s (16:9) and 0.03 s (1:1) off the voice.
+**Small flaw in the film:** in the short sped-up gap between the agent's first question and the shop's answer, the label already says "Rest of the call, sped up."
+**Not done:** nobody has listened to it. "Raanvata" and "Nare" are still in one caption: that is the run's line, see the request above.
+**Native reader:** the new words are in `design/words-to-check-mr-hi.md`.
