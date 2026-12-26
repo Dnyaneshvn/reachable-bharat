@@ -74,6 +74,8 @@ export interface RunStarted extends Envelope {
   type: "run.started";
   buyer_lang: Lang;
   origin: Place;
+  /** The shops in this run are simulated. Everything else about it is real. */
+  synthetic_shopkeeper?: boolean;
 }
 
 export interface BriefSet extends Envelope {

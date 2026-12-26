@@ -1,0 +1,18 @@
+name: Vedant Electric & Hardware
+name_local: वेदांत इलेक्ट्रिक अँड हार्डवेअर
+kind: electrical and hardware
+town: Phaltan
+place: {name: Sastewadi Road, lat: 18.0009, lng: 74.4345}
+road_km: 2.2
+phone_masked: "+91 86••• ••209"
+language: mr-IN
+voice: sumit_hi_conversational
+temperament: busy
+picks_up: 0.7
+stock:
+  - {id: led-tube, name: 20 वॅटची एलईडी ट्यूब, name_en: 20 watt LED tube light, price_inr: 260}
+  - {id: extension-board, name: एक्स्टेंशन बोर्ड, name_en: extension board with 4 sockets, price_inr: 420}
+  - {id: tap, name: पितळी नळ, name_en: brass tap, sizes: [half inch], price_inr: 380}
+  - {id: ceiling-fan, name: छताचा पंखा, name_en: ceiling fan, sizes: [48 inch], price_inr: 1900}
+refers:
+  - {to: shubhankar-appliance, for: गीझर आणि मिक्सरचे पार्ट, for_en: geyser and mixer parts}

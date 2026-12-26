@@ -625,3 +625,173 @@ and asked for this. It replaces that layout, and goes against that prompt in the
 
 **Checked:** build, typecheck, 57 tests, no page errors; en, mr, hi between 360 and 1440 px; reduced motion. Not checked: a real phone, Safari, Firefox.
 **To look at:** `design/review/landing-5b-pricing-*.png`, `pricing-scroll.mp4`. `landing-5-sarvam-*` don't show the cost line yet.
+
+## frontend-06, the workspace at /app · Claude (frontend) · 26 Dec 2026
+**Status:** done against recorded runs and a stand-in backend, waiting for review. **Nothing is committed or pushed.** The real `/api/search` appeared in the tree while
+I was finishing; **the page has not been run against it yet**, and there are no `demo-*.jsonl` so far. With no backend, **Find it** says live searches aren't running and offers
+the three recorded searches, which play through every stage here.
+
+**The idea:** the column is one notebook page with a line down its margin, and that line is the search's thread. It starts at "you", goes through each shop's
+mark, is lit as far as the search has come, and ends at a bar when the search has to ask. Plan, calls and question are the same list opening in place; only the
+result is a new page. The map has two thirds of the screen, and calls run along the streets as on the landing.
+
+**As the prompt asks:** the editable sentence (Enter sets, Esc puts back), the language of the calls, plan with Start and Change, live call with transcript and
+waveforms, referrals as new lines, **Take this call**, the pause, the ledger with **Listen**, "Your searches" in this browser only, and the states listed.
+**My choices, to check:**
+- "Demo town: the shops were simulated, the agent was real" shows for live and `synthetic_shopkeeper` runs only. The three older recordings are invented from end to
+  end, so they keep "Recorded run. Shops and calls are invented, the streets are real". The plan says which one it is before Start.
+- If the visitor took a call, the line names the shop they answered for.
+- When a shop never picked up, the empty result says "Not found", not "Nobody had it".
+- "Your searches" also lists recorded searches that were watched, marked as recorded. It holds 12, and "Forget them all" empties it. A live search is kept with its
+  transcript, because the server deletes it after a day. That includes what the visitor said, if they took a call.
+- Added: Stop searching, sound on/off, and pause and speed for recordings.
+- The landing doesn't link to `/app` yet; its input still goes to a recording or `/try`. `/app?item=…` fills the question in, so it is a small change when wanted.
+
+**Against `docs/API.md` as it stands today** (I read it, and `lib/live/api.ts` uses the same paths and fields):
+- `/start` can answer `daily_cap` or `rate_limited`: the page goes back to the question, says so and offers the recordings.
+- No event within 20 s means no worker was free: the same, with "Live searches aren't running right now".
+- `/take`: the page moves to the new room and leaves the first; the microphone is asked for before the call is taken.
+- Not used yet: `searches_left`, `recorded_run`, `needed_by: "tomorrow"`.
+
+**Next:** one run against the real backend, with a taken call. It spends Sarvam credits, so it needs the owner's or the backend's go-ahead.
+
+**Also changed:** the ledger's narrow layout goes by its own width, not the screen's (so also on `/replay` on tablets); `/try` and `/app` share `lib/live/room.ts`; whole demo searches will be
+listed as searches, not as test calls. A recorded search is also served as `/recordings/<id>`.
+
+**Checked:** typecheck, build, 63 tests (6 new). Against a stand-in backend with a real LiveKit room and a fake microphone: plan, nothing called before Start, taking a call, answering it,
+the microphone let go afterwards, the question (Enter alone does nothing), an answer that fails, result, history after a reload, stop, one more question first, no room, microphone refused.
+`/try` again: answer, hang up, busy. Every stage in en, mr, hi at 360, 390, 768, 1024 and 1440 px: nothing runs over. Tab order, reduced motion, no WebGL.
+**Not checked:** the real backend, a real phone, Safari, Firefox, a real screen reader, frame times. The film is a 30 fps file, but this laptop drew 2,092 frames
+for its 120 seconds (about 17 a second), so don't judge smoothness from it. New words in Marathi and Hindi (`app.*`) need a native reader.
+
+**To look at,** in `design/review/`: `app-search.mp4` (one whole recorded search, played at 2×), then `app-1-ask`, `1b-ask-limits`, `2-plan`, `3-live`, `3b-referral`, `4-consent`, `5-result`, `5b-listen`,
+`6-nobody`, `7-searches`, `8-cap`, each `-en`, `-mr` and `-phone`. `6-nobody` is the declined recording with its question taken out, as no recording ends that way.
+Retake: `BASE_URL=http://localhost:<port> node scripts/shoot.ts app` and `search`, against a build with any `NEXT_PUBLIC_API_URL`
+(without `BASE_URL` it photographs whatever is on port 3000, and `8-cap` then shows the wrong message).
+
+## backend-06, a real search in the demo town · Claude (backend) · 26 Dec 2026, 13:45 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.** The whole search works live, and `/api/search` now takes what `/app` sends. The page itself hasn't been tried against it.
+
+**What works, with real Saaras, 105B, Bulbul and Prism on both ends of the call:**
+- Type an item: 105B names it in three languages, the shops are put in order, and nobody is called before Start.
+- One call at a time. A shop somebody names jumps the queue. It stops at the first shop that has it within the limit, asks before Baramati, and ends with a checked summary.
+- 13 shops (10 Phaltan, 3 Baramati), each a YAML file with its own voice. Prism checks every reply against the shop's list before it is spoken.
+- Taking a shop's call before it rings or in the middle of it, hanging up, and watching the rest.
+- Limits: 3 searches a visitor, 100 a day (`REACHABLE_DAILY_SEARCHES`), 8 calls, 90 s a call. Runs are deleted after 24 h.
+
+**Fixtures, all real runs from today:** `demo-found` (1 call), `demo-referral` (2 calls, a shop that is on no list), `demo-widen` (4 calls, asks, then Baramati).
+
+**Cost at list price:** ₹1.26 a minute of call for the agent and ₹1.14 for the simulated shop. The three fixtures' searches cost ₹1.16, ₹2.40 and ₹5.40 for both sides.
+**For the owner:** 100 searches a day is about ₹120 to ₹540. If a credit is ₹1, full days would use up 1,000 credits in 2 to 8 days. Consider a lower cap until judging.
+
+**Different from the prompt:**
+1. **Not in Supabase.** backend-05 isn't done, so runs are files and the limits are in SQLite. That needs the API and the agent on one machine until then.
+2. **Prism orders the shops, not 105B.** The right kind of shop came first for 12 of 12 items, against 4 to 10 for 105B. 105B still names the item.
+3. The code is in `apps/agent/reachable/search/` and `reachable/demo_town/`, inside the package.
+4. The question gives the real distance ("about 25 km away in Baramati, 2 more calls"), not "10 km farther".
+5. Contract: one optional field, `synthetic_shopkeeper` on `run.started`, in TS, Python, schema and `CONTRACT.md`. **Please approve.**
+
+**For the frontend** (`docs/API.md` is up to date; it follows `lib/live/api.ts`):
+- `/start`, `/stop`, `/answer` and `/take` are as you asked. `needs_detail` carries a `question` when the text isn't an item. `daily_cap` and `rate_limited` also carry `recorded_run`.
+- `/start` returns 404 until `run.started` has arrived. Only `/start` uses up one of the three, so changing the plan is free (20 plans a day).
+- After a taken call the server takes the right to publish away, and the connection stays. Another `/take` gives a new token.
+- No events say who answered a call. There are no English glosses on live turns yet (backend-07).
+
+**Also fixed, in `/api/try` too:** after "can you hear me?" the agent hung up within half a second. Now the person gets the full 8 s to answer.
+
+**Checked:** 157 Python tests offline, including the five cases in the prompt; 109 contract tests; the web app's 63; typecheck; ruff; no keys or phone numbers in the changed files.
+Live on a local LiveKit server: found, referral, widening accepted and declined, hanging up, taking over mid-call. Live on LiveKit Cloud: one Hindi search, found in 38 s. The summary's wording
+was changed slightly after the fixtures were recorded, and checked separately.
+
+**Not checked:**
+- The `/app` page against this backend.
+- A person taking a call. The "visitor" was a Bulbul voice.
+- A shop that doesn't pick up, live: it never happened to come up. Tested offline only.
+- Several searches at once. The limit of 60 chat requests a minute suggests about 4.
+- Reply times: another job was loading the Mac, so I didn't measure them.
+- Marathi and Hindi wording of the questions and summaries, and the 13 voices, by a native speaker.
+
+**Known rough edges:** shopkeepers sometimes read out more of their stock than asked. After a shopkeeper switches language, the agent's next line can still be in the old one ("₹1900? सही है ना?").
+The agent asks for a referred shop's number although it could call without it.
+
+**To try it:** `apps/agent/README.md`, or `uv run --project apps/agent scripts/run_search.py "घडीचा वॉकर" --max-price 2500`.
+
+## backend-05, deploy setup · Claude (backend) · 26 Dec 2026, 14:20 IST
+**Status:** done, waiting for review. **Nothing is committed, pushed or deployed**, and no accounts were created. The owner's steps are in `docs/DEPLOY.md`.
+
+**What runs where**
+- **Vercel, one project, one address:** the web app, and the API as a Python function under `/api` (`vercel.json`, Mumbai). It uses Vercel Services, which is in beta.
+- **Supabase:** runs, events and limits. Two migrations in `apps/agent/supabase/migrations/`. Only the secret key gets in; the public roles are refused.
+- **Fly.io, Mumbai:** the agent, one machine (`apps/agent/Dockerfile`, `fly.toml`). Without Supabase it refuses to start.
+- **On a laptop** nothing changes: without `SUPABASE_URL`, runs stay in files.
+
+**Environment**
+- Vercel and Fly: `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- Vercel only: `NEXT_PUBLIC_API_URL`, and the limits if they should differ from the defaults.
+
+**The owner's answers, done:** 2 searches a visitor and 15 a day everywhere; the Prism result in `docs/SARVAM.md` as a small sample; the contract unchanged since backend-06, and in step.
+
+**For the owner to know or decide**
+1. **I added a cap you didn't ask for: 30 `/try` calls a day for everybody** (`REACHABLE_DAILY_TRIES`). Before, only one address was limited, so many visitors together could have used up the credits.
+2. With both caps full, the worst day is about ₹550. If a credit is ₹1, two such days use up the 1,000. A normal day is far below that.
+3. Vercel's Root Directory has to change from `apps/web` to the repo root. Until then `vercel.json` does nothing, so committing it is safe.
+4. Stop the agent on this Mac before the one on Fly goes live. Both would take calls from the same LiveKit project.
+
+**For the frontend**
+- **API address:** the same as the site. `NEXT_PUBLIC_API_URL` must be the full address today, because `lib/live/api.ts` treats an empty value as "no backend". Please let `/`
+  mean "this site": then previews test their own API.
+- **Privacy line** (`try.mic`), final wording: "Audio isn't saved. The text of the call is kept for 24 hours, then deleted." The 24 hours now count from the start of the run.
+- **Limits:** 2 searches a visitor. `/api/try` can now also answer `daily_cap`; it is shown as "offline" now.
+- `GET /api/runs/<id>/events` no longer serves recordings; they are at `/recordings/<id>`. `GET /api/runs` is gone from the docs, as it was never built.
+- `apps/web/DEPLOY.md` still says Root Directory `apps/web`. Please point it to `docs/DEPLOY.md`.
+
+**Found while testing:** LiveKit's default rule measures how busy the agent is by CPU. Starting one process made it "full" for six seconds, and a visitor's call in that time was dropped
+without an error. It now counts runs (4 at once) and keeps 3 processes warm.
+
+**Checked**
+- 174 Python tests (157 before), including the store against a real Postgres 17 behind Supabase's API server (PostgREST). 109 contract tests. No keys in the changed files.
+- The agent and the API installed the way the Dockerfile and Vercel do it, against local LiveKit and that database: a whole search (found), and a scripted call with a search running
+  beside it (found, ₹1,350, all 41 events stored exactly as sent).
+- `vercel build` of the whole repo works; the API function is about 61 MB of 500. With `vercel dev`, both services behind one address pass `scripts/smoke.py`.
+- The events' order and content survive a slow database: it happened once in a live search, and the event was saved a moment later.
+
+**Not checked**
+- Anything on real Vercel, Supabase or Fly. There was no test project.
+- The Docker image itself: there is no Docker on this Mac. Its install steps were run without it, on macOS; the Linux packages exist for all dependencies.
+- The delete job (`pg_cron`, every 10 minutes): not available locally. The function it calls is tested, and expired runs are refused even if it never runs.
+- Reply times. The Mac was heavily loaded, so the 2 s median in the scripted call says nothing about production.
+- More than three runs at once. Three took about 890 MB; the Fly machine has 2 GB.
+
+The servers on 8010 and 3011 are still running for the frontend's live test. They run the backend-06 version, with the old limits.
+
+## /app against the real backend, and three small changes · Claude (frontend) · 26 Dec 2026, 14:20 IST
+**Status:** done, waiting for review. **Nothing is committed or pushed.**
+
+**The live run:** `run_O0bk3PKl5SdpE9tx`, "2 kW geyser element", under ₹1,000, 2 min 22 s from Start to the answer. Real Saaras, 105B, Bulbul and Prism.
+1. Shubhankar: only 3 kW, names Suyash Spares in Baramati. 2. **Vedant: rang out, "Never reached".** 3. **Gharkul: taken on the page**, "no". 4. The page asked before Baramati, yes.
+5. Suyash: has it, ₹620, 24.8 km. The result says who was simulated and which shop the visitor answered for. Reopened from "Your searches", it plays again.
+Cost by the backend's meter: ₹2.13 for the agent, ₹1.35 for the town. Six plans were made and one was started; the plans' own small cost isn't metered.
+
+**How it was run, so nobody reads more into it:**
+- `localhost:3011` is an old copy of the web app, not the API. The running API is on 8010 and accepts pages from ports 3000 and 3011 only. I left both alone and ran a copy of the
+  backend-06 code (as of 13:39) on spare ports, with a local LiveKit server.
+- That copy needed one fix the backend has since made in the repo: the worker counted CPU load as "full" and turned searches away (`fullness` in `worker.py`).
+- "Taken on the page" means the real buttons and a real microphone track, but the voice was the Mac's Hindi speech with three prepared lines, not a person.
+- Whether a shop picks up is drawn from the run ID. I planned again until Vedant's draw was "doesn't answer". Nothing in the run itself was changed.
+
+**Changed:**
+1. Landing: "Or run your own live search" under the question in the hero, and under "Be the shopkeeper" at the end. In the hero it takes along what was typed.
+2. The result says "Not found nearby · 1 never answered". If every shop said no it still says "Nobody had it."
+3. Your searches: "Saved only in this browser."
+4. Found on the way: if a plan never arrives, the page gives up after 20 s and offers recordings (it could wait for ever), and until the plan is there it also fetches events over HTTP,
+   because a busy worker wrote a plan down and failed to send it.
+5. `scripts/shoot.ts`: films ran slow, because ffmpeg held every picture for at least 1/25 s. Fixed; **films made before this are a little slower than life.** `search` now writes
+   `app-search-recorded.mp4`, so it can't overwrite the real one.
+
+**For the backend:** the simulated shops took 8 to 16 s to answer in the first call, on a very busy Mac. Live turns have no English yet, so an English reader sees only Marathi and Hindi (backend-07).
+
+**Checked:** typecheck, build, 63 tests; the landing in en at 1440 and 390, and mr at 390.
+**Not checked:** a person's voice in a taken call, LiveKit Cloud, a real phone, the "Not found nearby" result in a live run (seen in a recording). New mr and hi words need a native reader.
+
+**To look at,** in `design/review/`: `app-search.mp4` (the live run at real speed, 2 min 44 s, 26 MB, no sound; about 21 pictures a second), `landing-7-app-link-*.png`, `app-7-searches-*.png`.
+Its total length was corrected after filming, so single moments can be slightly off.

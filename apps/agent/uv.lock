@@ -1081,18 +1081,24 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
-    { name = "livekit-agents", extra = ["sarvam"] },
     { name = "livekit-api" },
     { name = "pydantic" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
     { name = "uvicorn" },
+]
+
+[package.optional-dependencies]
+agent = [
+    { name = "livekit-agents", extra = ["sarvam"] },
+    { name = "numpy" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "numpy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "reachable-agent", extra = ["agent"] },
     { name = "ruff" },
 ]
 
@@ -1100,18 +1106,21 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = "==0.168.4" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "livekit-agents", extras = ["sarvam"], specifier = "==1.9.7" },
+    { name = "livekit-agents", extras = ["sarvam"], marker = "extra == 'agent'", specifier = "==1.9.7" },
     { name = "livekit-api", specifier = "==2.1.0" },
+    { name = "numpy", marker = "extra == 'agent'", specifier = ">=2" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "python-dotenv", specifier = ">=1.1" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
+provides-extras = ["agent"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "numpy", specifier = ">=2" },
     { name = "pytest", specifier = ">=9" },
     { name = "pytest-asyncio", specifier = ">=1.2" },
+    { name = "reachable-agent", extras = ["agent"] },
     { name = "ruff", specifier = ">=0.14" },
 ]
 

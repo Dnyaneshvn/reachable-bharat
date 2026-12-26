@@ -12,9 +12,10 @@ RUNS = sorted((ROOT / "fixtures" / "runs").glob("*.jsonl"))
 SCHEMA = json.loads((ROOT / "packages/run/schema/run-event.schema.json").read_text(encoding="utf-8"))
 
 
-def test_the_three_demo_runs_are_here() -> None:
-    demos = [p.stem for p in RUNS if not p.stem.startswith("live-")]
-    assert demos == ["phaltan-declined", "phaltan-net-found", "phaltan-widen"]
+def test_the_searches_are_here() -> None:
+    searches = [p.stem for p in RUNS if not p.stem.startswith("live-")]
+    assert searches == ["demo-found", "demo-referral", "demo-widen",
+                        "phaltan-declined", "phaltan-net-found", "phaltan-widen"]  # fmt: skip
 
 
 @pytest.mark.parametrize("path", RUNS, ids=lambda p: p.stem)
@@ -94,15 +95,30 @@ def test_every_type_in_the_contract_doc_has_a_model() -> None:
 
 
 def test_a_real_phone_number_is_rejected() -> None:
-    event = {"v": 1, "run": "r", "seq": 1, "at": "2026-12-25T06:00:00.000Z", "type": "referral.captured",
-             "call_id": "c", "from_lead_id": "l", "name": "n"}
+    event = {
+        "v": 1,
+        "run": "r",
+        "seq": 1,
+        "at": "2026-12-25T06:00:00.000Z",
+        "type": "referral.captured",
+        "call_id": "c",
+        "from_lead_id": "l",
+        "name": "n",
+    }
     parse_event(json.dumps(event | {"phone_masked": "+91 98••• ••210"}))
     with pytest.raises(ValidationError):
         parse_event(json.dumps(event | {"phone_masked": "+91 98000 00210"}))
 
 
 def test_an_unreached_verdict_keeps_its_null() -> None:
-    event = VerdictSet(run="r", seq=1, at="2026-12-25T06:00:00.000Z", lead_id="l", call_id="c",
-                       has_item="unknown", p_yes=None)
+    event = VerdictSet(
+        run="r",
+        seq=1,
+        at="2026-12-25T06:00:00.000Z",
+        lead_id="l",
+        call_id="c",
+        has_item="unknown",
+        p_yes=None,
+    )
     assert '"p_yes":null' in dump_event(event)
     assert "price_inr" not in dump_event(event)

@@ -1,0 +1,18 @@
+name: Varad Bedding House
+name_local: वरद बेडिंग हाऊस
+kind: bedding
+town: Phaltan
+place: {name: Ring Road, lat: 17.9854, lng: 74.4359}
+road_km: 1.3
+phone_masked: "+91 98••• ••142"
+language: mr-IN
+voice: aditya_hi_conversational
+temperament: helpful
+picks_up: 0.7
+stock:
+  - {id: mattress-single, name: सिंगल बेडची कापसाची गादी, name_en: single-bed cotton mattress, sizes: [3x6 feet], price_inr: 1800}
+  - {id: mattress-double, name: डबल बेडची फोमची गादी, name_en: double-bed foam mattress, sizes: [5x6 feet, 6x6 feet], price_inr: 6500}
+  - {id: pillow, name: उशी, name_en: pillow, price_inr: 250}
+  - {id: blanket, name: सोलापुरी चादर, name_en: Solapuri blanket, sizes: [single, double], price_inr: 450}
+refers:
+  - {to: shinde-traders, for: मच्छरदाणी, for_en: mosquito nets}

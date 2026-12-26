@@ -1,0 +1,15 @@
+name: Anvay Surgical
+name_local: अन्वय सर्जिकल
+kind: surgical supplies
+town: Baramati
+place: {name: "Bhigwan Chowk, Baramati", lat: 18.1501, lng: 74.5751}
+road_km: 25.2
+phone_masked: "+91 95••• ••874"
+language: mr-IN
+voice: tarun_hi_conversational
+temperament: helpful
+stock:
+  - {id: walker-folding, name: घडीचा ॲल्युमिनियमचा वॉकर, name_en: folding aluminium walker with adjustable height, price_inr: 1850, pieces: 2}
+  - {id: crutches, name: कुबड्यांची जोडी, name_en: pair of crutches, price_inr: 950}
+  - {id: wheelchair, name: घडीची व्हीलचेअर, name_en: folding wheelchair, price_inr: 6800}
+refers: []

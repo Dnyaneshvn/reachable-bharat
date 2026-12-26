@@ -207,7 +207,7 @@ class Shopkeeper:
         return time.monotonic() - self._talking[1]
 
 
-async def play(scenario: str, api: str) -> None:
+async def play(scenario: str, api: str) -> list[dict]:
     shopkeeper = Shopkeeper(scenario)
     started = await asyncio.to_thread(post, f"{api}/api/try", {"lang": "mr-IN"})
     print(f"{scenario}: {started['run_id']}")
@@ -230,6 +230,7 @@ async def play(scenario: str, api: str) -> None:
     ms = [delay * 1000 for _, delay in shopkeeper.replies() if delay is not None]
     if ms:
         print(f"{scenario}: last word to first sound: median {statistics.median(ms):.0f} ms of {len(ms)}")
+    return logged
 
 
 if __name__ == "__main__":

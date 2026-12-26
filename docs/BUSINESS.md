@@ -10,6 +10,19 @@ Planned prices; none are live and nothing is billed. Every assumption is marked.
 | LiveKit, servers, storage | 1–2 | **assumption** |
 | **Total** | **about 22–26** | |
 
+## Cost of one demo search (measured 26 Dec 2026, 7 searches)
+In the demo town we pay for both ends of the call, and there is no phone line. Sarvam at list prices; details in `SARVAM.md`.
+
+| Search | Our agent | The simulated shops | Together |
+|---|---|---|---|
+| 1 call, found | ₹0.64 | ₹0.52 | ₹1.16 |
+| 2 calls, found through a referral | ₹1.24 | ₹1.16 | ₹2.40 |
+| 4 calls, found in the next town | ₹2.78 | ₹2.62 | ₹5.40 |
+
+The daily cap is 15 searches until judging ends: about ₹17 to ₹81 a day, and ₹435 if every search used all 8 calls at full length.
+The agent's side is ₹1.26 per minute of call, so ₹12.60 for the 10 minutes above, close to the ₹14. How long a call with a real
+shop lasts is still an assumption: these took 32 seconds on average, because simulated shopkeepers answer at once.
+
 ## Pricing rule
 Price ≈ cost ÷ find rate ÷ (1 − target margin). Target gross margin 70–80%, as is usual for software.
 With cost ₹25, a find rate of 60% (**unknown**; measured on day 4) and 75% margin: about ₹165 per item found.

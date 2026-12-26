@@ -1,14 +1,17 @@
 """What the tools and the line turn into, as events."""
 
 import re
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 from conftest import Clock
 
+from reachable import settings
 from reachable.brief import DEMO
 from reachable.call import prompt
+from reachable.call.agent import ShopCaller
 from reachable.call.record import CallRecord
 from reachable.call.verdict import NOT_REACHED, Verdict, emit_verdict, judge, to_verdict
 from reachable.places import PHALTAN
@@ -186,6 +189,16 @@ async def test_nobody_answers(record: CallRecord) -> None:
     ]
 
 
+async def test_asking_if_they_are_there_leaves_time_to_answer() -> None:
+    async def say(_: str) -> None: ...
+
+    session = SimpleNamespace(say=say, agent_state="listening", user_state="listening")
+    caller = SimpleNamespace(session=session, router=SimpleNamespace(current="mr-IN"), _last_sound=0.0)
+    assert ShopCaller.quiet_for(caller) > settings.SILENCE_SECONDS
+    await ShopCaller.ask_if_there(caller)
+    assert ShopCaller.quiet_for(caller) < 1
+
+
 async def test_picked_up_but_silent_is_not_reached(record: CallRecord) -> None:
     connect(record)
     say(record, "agent", "तुमच्याकडे मच्छरदाणी आहे का?")
@@ -245,3 +258,12 @@ def test_the_log_reads_back_and_skips_a_half_written_line(record: CallRecord) ->
         file.write('{"v":1,"run":"run_te')
     assert read_events(record.log.path) == record.log.events
     assert [e.seq for e in record.log.events] == [1, 2, 3, 4]
+
+
+def test_the_worker_is_full_when_it_has_enough_calls_and_not_when_it_is_busy() -> None:
+    from reachable.call import worker
+
+    def load(jobs: int) -> float:
+        return worker.fullness(SimpleNamespace(active_jobs=[None] * jobs))
+
+    assert load(0) == 0 and load(settings.RUNS_AT_ONCE - 1) < 0.99 <= load(settings.RUNS_AT_ONCE)

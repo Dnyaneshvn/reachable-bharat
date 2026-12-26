@@ -32,8 +32,15 @@ class Turn:
 
 class CallRecord:
     def __init__(
-        self, log: RunLog, call_id: str, lead_id: str, *, clock: Callable[[], float] = time.monotonic
+        self,
+        log: RunLog,
+        call_id: str,
+        lead_id: str,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        on_referral: Callable[[Referral], None] | None = None,
     ) -> None:
+        """`on_referral` takes over what a referral leads to. Without it, each one becomes a new lead."""
         self.log, self.call_id, self.lead_id = log, call_id, lead_id
         self.has_item: Literal["yes", "no", "unknown"] = "unknown"
         self.price_inr: int | None = None
@@ -41,6 +48,7 @@ class CallRecord:
         self.referrals: dict[str, Referral] = {}  # by lead_id
         self.ended = False
         self._clock = clock
+        self._on_referral = on_referral
         self._connected_at: float | None = None
         self._turns: dict[str, Turn] = {}
         self._turn_count = 0
@@ -176,6 +184,9 @@ class CallRecord:
         if not known:
             self.log.emit("referral.captured", call_id=self.call_id, from_lead_id=self.lead_id, name=new.name,
                           place_hint=new.place_hint, phone_masked=masked)  # fmt: skip
+        if self._on_referral:
+            self._on_referral(new)
+            return
         # The same lead_id again, now with a number, replaces the lead.
         shop = {
             "id": lead_id.replace("lead", "shop"), "name": new.name, "name_local": new.name_local,

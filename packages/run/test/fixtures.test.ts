@@ -15,15 +15,15 @@ const validate = ajv.compile(schema);
 const seconds = (events: RunEvent[]) =>
   (Date.parse(events.at(-1)!.at) - Date.parse(events[0]!.at)) / 1000;
 
-// The demo runs are written by hand (scripts/make_fixtures.py). The `live-` ones are real calls, saved as they
-// happened, so they are held to the contract and the product rules but not to the script.
-const isLive = ([name]: [string, RunEvent[]]) => name.startsWith("live-");
-const demos = fixtures.filter((run) => !isLive(run));
+// The `phaltan-` runs are written by hand (scripts/make_fixtures.py). The others are real, saved as they happened,
+// so they are held to the contract and the product rules but not to the script: `live-` is one call, `demo-` a whole
+// search among the simulated shops of the demo town.
+const written = fixtures.filter(([name]) => name.startsWith("phaltan-"));
+const searches = fixtures.filter(([name]) => name.startsWith("demo-"));
 
-it("has the three demo runs", () => {
-  expect(demos.map(([name]) => name)).toEqual([
-    "phaltan-declined", "phaltan-net-found", "phaltan-widen",
-  ]);
+it("has the runs the web app shows", () => {
+  expect(written.map(([name]) => name)).toEqual(["phaltan-declined", "phaltan-net-found", "phaltan-widen"]);
+  expect(searches.map(([name]) => name)).toEqual(["demo-found", "demo-referral", "demo-widen"]);
 });
 
 describe.each(fixtures)("%s", (name, events) => {
@@ -75,7 +75,38 @@ describe.each(fixtures)("%s", (name, events) => {
   });
 });
 
-describe.each(demos)("%s, as written", (_, events) => {
+describe.each(searches)("%s, a real search", (_, events) => {
+  const at = (type: string) => events.findIndex((e) => e.type === type);
+
+  it("says that the shops are simulated", () => {
+    expect(events[0]).toMatchObject({ type: "run.started", synthetic_shopkeeper: true });
+  });
+
+  it("rings one shop at a time, each once, and at most eight", () => {
+    const line = events.filter((e) => e.type === "call.started" || e.type === "call.ended").map((e) => e.type);
+    expect(line).toEqual(line.map((_, i) => (i % 2 ? "call.ended" : "call.started")));
+    const rung = events.flatMap((e) => (e.type === "call.started" ? [e.lead_id] : []));
+    expect(new Set(rung).size).toBe(rung.length);
+    expect(rung.length).toBeLessThanOrEqual(8);
+  });
+
+  it("goes further away only once the buyer has agreed", () => {
+    const brief = events.find((e) => e.type === "brief.set")!;
+    const far = events.findIndex((e) => e.type === "lead.added" && e.road_km! > brief.area.radius_km);
+    if (far < 0) return;
+    expect(events[at("proposal.raised") + 1]).toMatchObject({ type: "proposal.answered", accepted: true });
+    expect(far).toBeGreaterThan(at("proposal.answered"));
+  });
+
+  it("ends with a shop that has it within the budget", () => {
+    expect(events.at(-2)?.type).toBe("summary.ready");
+    const { summary, brief } = reduceAll(events);
+    expect(events.at(-1)).toMatchObject({ reason: "found" });
+    expect(summary!.picks[0]!.price_inr).toBeLessThanOrEqual(brief!.budget_inr ?? Infinity);
+  });
+});
+
+describe.each(written)("%s, as written", (_, events) => {
   it("lasts 2 to 4 minutes", () => {
     expect(seconds(events)).toBeGreaterThanOrEqual(120);
     expect(seconds(events)).toBeLessThanOrEqual(240);

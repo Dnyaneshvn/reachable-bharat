@@ -29,7 +29,7 @@ anything.
 ## Events
 | `type` | Payload | Notes |
 |---|---|---|
-| `run.started` | `buyer_lang: Lang`, `origin: Place` | first event of every run |
+| `run.started` | `buyer_lang: Lang`, `origin: Place`, `synthetic_shopkeeper?: boolean` | first event of every run. `synthetic_shopkeeper: true`: the shops are simulated (the demo town), and the UI must say so |
 | `brief.set` | `item: string`, `item_en?: string`, `must_have: string[]`, `budget_inr?: number`, `area: Place & { radius_km: number }`, `source: "text" \| "voice" \| "photo"` | may be sent again if the buyer edits it |
 | `lead.added` | `lead_id`, `shop: Shop`, `source: "buyer" \| "map" \| "referral"`, `referred_by?: lead_id`, `road_km?: number` | |
 | `call.started` | `call_id`, `lead_id`, `attempt: number` | |

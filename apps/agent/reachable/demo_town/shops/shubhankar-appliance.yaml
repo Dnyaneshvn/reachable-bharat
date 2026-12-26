@@ -1,0 +1,18 @@
+name: Shubhankar Appliance Service
+name_local: शुभंकर अप्लायन्स सर्व्हिस
+kind: appliance repair and spares
+town: Phaltan
+place: {name: Jalmandir Road, lat: 17.9879, lng: 74.4331}
+road_km: 0.7
+phone_masked: "+91 73••• ••541"
+language: hi-IN
+voice: amit_hi_conversational
+temperament: helpful
+asks_who: true
+stock:
+  - {id: element-3kw, name: 3 किलोवाट का गीज़र एलिमेंट, name_en: 3 kW geyser heating element for 25 litre geysers, sizes: [3 kW], price_inr: 750}
+  - {id: mixer-jar, name: मिक्सर का जार, name_en: mixer grinder jar, sizes: [1 litre], price_inr: 480}
+  - {id: cooker-gasket, name: कुकर की रबर, name_en: pressure cooker gasket, sizes: [3 litre, 5 litre], price_inr: 80}
+  - {id: fan-capacitor, name: पंखे का कैपेसिटर, name_en: ceiling fan capacitor, sizes: [2.5 mfd], price_inr: 60}
+refers:
+  - {to: suyash-spares, for: 2 किलोवाट का गीज़र एलिमेंट, for_en: 2 kW geyser elements}

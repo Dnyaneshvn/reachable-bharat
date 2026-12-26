@@ -1,0 +1,19 @@
+name: Tanmay General Stores
+name_local: तन्मय जनरल स्टोअर्स
+kind: general store
+town: Phaltan
+place: {name: MSEB Colony, lat: 17.9879, lng: 74.4345}
+road_km: 1.0
+phone_masked: "+91 70••• ••618"
+language: mr-IN
+voice: ishita_mr_conversational
+temperament: helpful
+asks_who: true
+stock:
+  - {id: net-single, name: सिंगल बेडची मच्छरदाणी, name_en: single-bed mosquito net, sizes: [single], price_inr: 450}
+  - {id: led-bulb, name: 9 वॅटचा एलईडी बल्ब, name_en: 9 watt LED bulb, price_inr: 110}
+  - {id: umbrella, name: छत्री, name_en: umbrella, price_inr: 320}
+  - {id: water-bottle, name: एक लिटरची स्टीलची बाटली, name_en: 1 litre steel water bottle, price_inr: 380}
+  - {id: torch, name: चार्जिंगची टॉर्च, name_en: rechargeable torch, price_inr: 350}
+refers:
+  - {to: gharkul-home, for: स्वयंपाकघराची भांडी, for_en: kitchenware}

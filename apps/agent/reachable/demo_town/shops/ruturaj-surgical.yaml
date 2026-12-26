@@ -1,0 +1,19 @@
+name: Ruturaj Medical & Surgical
+name_local: ऋतुराज मेडिकल अँड सर्जिकल
+kind: surgical supplies
+town: Phaltan
+place: {name: Pandharpur Road, lat: 17.9976, lng: 74.4308}
+road_km: 1.0
+phone_masked: "+91 94••• ••726"
+language: mr-IN
+voice: mohit_hi_conversational
+temperament: helpful
+stock:
+  - {id: bp-machine, name: बीपी मशीन, name_en: digital blood pressure monitor, price_inr: 1700}
+  - {id: nebuliser, name: नेब्युलायझर, name_en: nebuliser, price_inr: 1900}
+  - {id: knee-cap, name: गुडघ्याचा पट्टा, name_en: knee support, sizes: [medium, large], price_inr: 350}
+  - {id: commode-chair, name: कमोड खुर्ची, name_en: commode chair, price_inr: 2400}
+sold_out:
+  - {name: घडीचा वॉकर, name_en: folding walker, back: पंधरा दिवसांनी, back_en: in about 15 days}
+refers:
+  - {to: anvay-surgical, for: वॉकर आणि व्हीलचेअर, for_en: walkers and wheelchairs}

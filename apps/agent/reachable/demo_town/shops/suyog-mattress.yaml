@@ -1,0 +1,17 @@
+name: Suyog Mattress
+name_local: सुयोग मॅट्रेस
+kind: bedding
+town: Phaltan
+place: {name: Jalmandir Road, lat: 17.9877, lng: 74.4334}
+road_km: 0.8
+phone_masked: "+91 94••• ••507"
+language: mr-IN
+voice: nilesh_mr_conversation
+temperament: helpful
+stock:
+  - {id: mattress-double, name: डबल बेडची गादी, name_en: double-bed mattress, sizes: [5x6 feet], price_inr: 5200}
+  - {id: pillow, name: उशी, name_en: pillow, price_inr: 200}
+  - {id: bed-cover, name: गादीचं कव्हर, name_en: mattress cover, sizes: [single, double], price_inr: 650}
+refers:
+  - {to: shinde-traders, for: मच्छरदाणी, for_en: mosquito nets}
+  - {to: haridas-cloth, for: बेडशीट आणि पडदे, for_en: bedsheets and curtains}

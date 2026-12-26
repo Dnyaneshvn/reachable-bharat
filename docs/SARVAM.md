@@ -19,7 +19,7 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 
 | Product | Model / endpoint | Notes | Status |
 |---|---|---|---|
-| Chat | `POST /v2/chat/completions`, `sarvam-105b` (128K, reasoning on, `low` by default) and `sarvam-105b-conversations` (32K, no reasoning, tuned for voice) | OpenAI-compatible with base URL `https://api.sarvam.ai/v2`. Streams SSE. Set `max_tokens` (v2 otherwise runs to the context limit). `tools` + `tool_choice` documented, and the v2 feature table covers both models; streamed tool calls worked 10 times out of 10 (question 1). 60 req/min on pay-as-you-go. | verified (2026-12-25) for `sarvam-105b-conversations`; `sarvam-105b` docs |
+| Chat | `POST /v2/chat/completions`, `sarvam-105b` (128K, reasoning on, `low` by default) and `sarvam-105b-conversations` (32K, no reasoning, tuned for voice) | OpenAI-compatible with base URL `https://api.sarvam.ai/v2`. Streams SSE. Set `max_tokens` (v2 otherwise runs to the context limit). `tools` + `tool_choice` documented, and the v2 feature table covers both models; streamed tool calls worked 10 times out of 10 (question 1). 60 req/min on pay-as-you-go. | verified: `sarvam-105b-conversations` 2026-12-25; `sarvam-105b` 2026-12-26, with one forced tool and `reasoning_effort: "none"` |
 | Prism | `POST /v2/systemone`, `sarvam-prism` | Question types: `noul` (yes/no, returns P(yes)), `choice`, `score`. ₹4 per 1M input tokens, 120 req/min. | verified (2026-12-25) for `noul`; `choice`, `score` docs |
 | Saaras v4 realtime | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `language_code=auto`, `mode=codemix`, `stream_type=balanced`, 8 or 16 kHz linear16, ~100 ms chunks (500 ms max). Events: `vad.speech_start/end`, `transcript.partial/final`. Up to 50 `keyterms`, but **don't pass the item name** (see "In a live call"). `silence_duration_ms` sets the end-of-speech wait. | verified (2026-12-25) for `auto`, `codemix`, `balanced`, 16 kHz, through the LiveKit plugin |
 | Bulbul v4 Flash | `wss://api.sarvam.ai/text-to-speech/ws?model=bulbul:v4-flash` for calls; `POST /text-to-speech/stream` (3,500 chars) when the full text is known | Config: `language_code`, `speaker` (persona ID), `pace` 0.5–2.0, `pitch` −0.5–0.5, `loudness` 0.1–2.5, `temperature` ≤ 1.0. **No SSML. No server-side cancel**: on barge-in, close and reconnect. Up to 2,500 characters per message; we keep them under ~500. | verified (2026-12-25) for WebSocket, HTTP stream and `pace`; `pitch`, `loudness` docs |
@@ -46,7 +46,7 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 
 ## Answers, measured 2026-12-25
 From `scripts/check_sarvam.py --tool-calls 10` (16 of 16 OK) and `scripts/measure_tts.py` (10 rounds), run from
-the owner's Mac. **Not run yet:** Document AI, Dictate, `sarvam-105b`.
+the owner's Mac. **Not run yet:** Document AI, Dictate.
 
 **1. Streamed tool calls: yes, for the simple case.** 10 of 10 returned `record_price({"price_inr": 1350})` from
 "तेराशे पन्नास", with the first token in 72–102 ms. In real calls with
@@ -106,3 +106,39 @@ so there was no accent, noise or phone line.
 - **Phone numbers:** 14 of 14 random ten-digit numbers, read out in Marathi, were right (realtime, straight to the API). A test
   number with five zeros in a row was right 6 of 6 there, but came back with a sixth zero in 3 of 6 readings during calls. The
   agent never saves a number that isn't ten digits, and reads the rest back.
+
+## In a search of the demo town, measured 2026-12-26
+The simulated shopkeepers use the same models as the agent: Saaras hears it, `sarvam-105b` answers, Bulbul speaks.
+
+- **`sarvam-105b` with `response_format: json_schema` can write blank lines until `max_tokens`:** 0 of 10 answers were valid. One tool with
+  `tool_choice` forcing it and `reasoning_effort: "none"` gave 10 of 10, in about 0.5 s. All our structured answers work that way (`ask_json`).
+- **Prism orders the shops, not 105B: 12 of 12 against 10 of 12, on a small sample.** Counted: how often the right kind of shop came first.
+  Prism answered "would this shop sell it?" for every shop; 105B gave every shop a score. Asked for a sorted list instead, 105B was
+  right 4 times of 12 (a mattress shop first, for a walker). Twelve items in one invented town are too few to call the 2 a real
+  difference. We use Prism because it is no worse, and one request for all shops costs ₹0.002.
+- **A Prism question needs its criteria spelled out.** "Does it claim to be human?" also fired on ordinary replies. With what counts
+  as yes and as no written out, it was right 8 times out of 8.
+- **105B playing a shopkeeper drifts from its list:** it read out all its stock and invented a piece count. Now Prism checks each
+  reply against the list, and a second failure falls back to a sentence built from the list.
+- **It writes notes in the shopkeeper's language** even when told English, so they are translated afterwards.
+- **16 Bulbul voices, in Marathi or Hindi,** were read back correctly by Saaras. Nobody has compared them by ear.
+- **The 60 requests a minute on chat are the ceiling.** Both sides of a call use it, so we expect about 4 searches at once. That is
+  estimated from the number of turns, not measured.
+- **Whether a note is worth telling took three tries to ask.** "Is it useful?" was right 7 times out of 11. "Would a buyer who already knows whether
+  the shop has it learn anything new?" together with "does it name another kind they have in its place?" was right 19 times out of 20.
+
+**What a demo search costs,** at list price, from the usage the models reported (7 searches, 17 calls, 9 minutes of calls):
+
+| | Our agent | The simulated shops | Together |
+|---|---|---|---|
+| Per minute of call | ₹1.26 | ₹1.14 | ₹2.40 |
+| Per call (32 s on average) | ₹0.68 | ₹0.61 | ₹1.29 |
+| Found at the first shop: 1 call | ₹0.64 | ₹0.52 | ₹1.16 |
+| Found through a referral: 2 calls | ₹1.24 | ₹1.16 | ₹2.40 |
+| Three shops, then another town: 4 calls | ₹2.78 | ₹2.62 | ₹5.40 |
+| The most one search can use: 8 calls of 90 s, **calculated** | ₹15 | ₹14 | ₹29 |
+
+- About half of the agent's side is Bulbul and 40% is Saaras. 105B is 7%, Prism under 1%.
+- Verdicts, notes and the summary are included. Planning isn't: about ₹0.02, estimated.
+- The agent's ₹1.26 a minute agrees with the ₹2.7 for two minutes worked out above.
+- These calls are short because simulated shopkeepers answer at once and to the point. Don't use 32 s for real shops.

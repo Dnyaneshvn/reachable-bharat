@@ -1,0 +1,16 @@
+name: Suyash Spares
+name_local: सुयश स्पेयर्स
+kind: appliance spares and hardware
+town: Baramati
+place: {name: "New Kacheri Road, Baramati", lat: 18.144, lng: 74.579}
+road_km: 24.8
+phone_masked: "+91 89••• ••402"
+language: hi-IN
+voice: kabir_hi_conversational
+temperament: curt
+picks_up: 0.7
+stock:
+  - {id: element-2kw, name: 2 किलोवाट का गीज़र एलिमेंट, name_en: 2 kW geyser heating element for 15 litre geysers, sizes: [2 kW], price_inr: 620, pieces: 3}
+  - {id: washing-pipe, name: वॉशिंग मशीन का पाइप, name_en: washing machine inlet pipe, sizes: [1.5 metre], price_inr: 240}
+  - {id: pump-1hp, name: 1 एचपी की पानी की मोटर, name_en: 1 HP water pump, sizes: [1 HP], price_inr: 3900}
+refers: []

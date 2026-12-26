@@ -1,7 +1,7 @@
 """A run's event log: the only way events leave the agent.
 
-Every event is validated, numbered, masked, appended to runs/<run_id>.jsonl and handed to `publish`, in that
-order, so what a late joiner reads from the file is exactly what the room was sent.
+Every event is validated, numbered, masked, appended to <directory>/<run_id>.jsonl if there is a directory,
+and handed to `publish`, in that order, so what a late joiner reads is exactly what the room was sent.
 """
 
 from collections.abc import Callable
@@ -21,13 +21,16 @@ def _now() -> str:
 
 
 class RunLog:
-    def __init__(self, run_id: str, directory: Path, publish: Callable[[str], None] | None = None) -> None:
+    def __init__(
+        self, run_id: str, directory: Path | None, publish: Callable[[str], None] | None = None
+    ) -> None:
         self.run_id = run_id
-        self.path = directory / f"{run_id}.jsonl"
+        self.path = directory / f"{run_id}.jsonl" if directory else None
         self.events: list[RunEvent] = []
         self._publish = publish
         self._mask_shop = NumberMask()
-        directory.mkdir(parents=True, exist_ok=True)
+        if directory:
+            directory.mkdir(parents=True, exist_ok=True)
 
     def emit(self, type_: str, **payload: Any) -> RunEvent:  # noqa: ANN401
         """Leave a field out, or pass None, when there is nothing to say. `p_yes=None` is kept."""
@@ -48,8 +51,9 @@ class RunLog:
         )
         line = dump_event(event)
         self.events.append(event)
-        with self.path.open("a", encoding="utf-8") as file:
-            file.write(line + "\n")
+        if self.path:
+            with self.path.open("a", encoding="utf-8") as file:
+                file.write(line + "\n")
         if self._publish:
             self._publish(line)
         return event

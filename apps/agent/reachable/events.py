@@ -93,6 +93,7 @@ class RunStarted(_Event):
     type: Literal["run.started"] = "run.started"
     buyer_lang: Lang
     origin: Place
+    synthetic_shopkeeper: bool | None = None
 
 
 class BriefSet(_Event):

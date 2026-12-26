@@ -77,6 +77,10 @@
         },
         "origin": {
           "$ref": "#/definitions/Place"
+        },
+        "synthetic_shopkeeper": {
+          "type": "boolean",
+          "description": "The shops in this run are simulated. Everything else about it is real."
         }
       },
       "required": [

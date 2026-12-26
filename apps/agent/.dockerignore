@@ -1,0 +1,5 @@
+*
+!pyproject.toml
+!uv.lock
+!reachable
+**/__pycache__

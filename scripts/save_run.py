@@ -1,4 +1,4 @@
-"""Keeps a real call as a fixture: `uv run --project apps/agent scripts/save_run.py run_abc live-found`.
+"""Keeps a real run as a fixture: `uv run --project apps/agent scripts/save_run.py run_abc demo-found`.
 
 Changes nothing but the run's ID, and refuses a run that isn't finished or that still holds a phone number.
 """
@@ -11,8 +11,8 @@ from reachable.runlog import dump_event, read_events
 
 
 def main(run_id: str, name: str) -> None:
-    if not re.fullmatch(r"live-[a-z-]+", name):
-        sys.exit("The name must look like live-found.")
+    if not re.fullmatch(r"(live|demo)-[a-z-]+", name):
+        sys.exit("The name must look like live-found (one call) or demo-found (a search in the demo town).")
     events = read_events(settings.RUNS / f"{run_id}.jsonl")
     if not events or events[-1].type != "run.ended":
         sys.exit("That run hasn't ended.")

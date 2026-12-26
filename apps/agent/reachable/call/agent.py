@@ -1,6 +1,7 @@
 """The voice on the phone: Saaras hears, Sarvam 105B thinks, Bulbul speaks."""
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import AsyncIterable, AsyncIterator
@@ -23,6 +24,7 @@ from livekit.agents import (
 from livekit.plugins import sarvam
 
 from reachable import settings
+from reachable.brief import Brief
 from reachable.call import prompt
 from reachable.call.language import LanguageRouter, whole_sentences
 from reachable.call.numbers import speakable
@@ -87,12 +89,12 @@ class Utterance:
 
 
 class ShopCaller(Agent):
-    def __init__(self, record: CallRecord, item: str, must_have: list[str], opening: Lang) -> None:
-        super().__init__(instructions=prompt.instructions(item, must_have))
+    def __init__(self, record: CallRecord, brief: Brief) -> None:
+        super().__init__(instructions=prompt.instructions(brief))
         self.record = record
-        self.router = LanguageRouter(opening)
+        self.router = LanguageRouter(brief.lang)
         self.hung_up = asyncio.Event()
-        self._item = item
+        self._item = brief.item
         self._last_sound = time.monotonic()
         self._utterance: Utterance | None = None
         self._goodbye: asyncio.Task[None] | None = None
@@ -115,6 +117,15 @@ class ShopCaller(Agent):
 
     async def ask_if_there(self) -> None:
         await self.session.say(prompt.still_there(self.router.current))
+        self._last_sound = time.monotonic()  # not noticed while it spoke; they get a full wait
+
+    async def say_goodbye(self) -> None:
+        """Out of time. Whatever it was saying gives way to a goodbye."""
+        if (speech := self.session.current_speech) and speech.allow_interruptions:
+            self.session.interrupt()
+        with contextlib.suppress(TimeoutError):
+            goodbye = self.session.say(prompt.thanks(self.router.current), allow_interruptions=False)
+            await asyncio.wait_for(goodbye.wait_for_playout(), 5)
 
     def quiet_for(self) -> float:
         """Seconds since either side made a sound, or the agent was working on a reply."""

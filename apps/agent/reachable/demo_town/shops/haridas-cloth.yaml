@@ -1,0 +1,16 @@
+name: Haridas Cloth Stores
+name_local: हरिदास क्लॉथ स्टोअर्स
+kind: cloth
+town: Phaltan
+place: {name: Pandharpur Road, lat: 17.9971, lng: 74.4326}
+road_km: 0.9
+phone_masked: "+91 99••• ••033"
+language: hi-IN
+voice: rahul_hi_conversational
+temperament: busy
+stock:
+  - {id: bedsheet-double, name: डबल बेड की कॉटन चादर, name_en: double-bed cotton bedsheet with two pillow covers, sizes: [double], price_inr: 850, pieces: 12}
+  - {id: bedsheet-single, name: सिंगल बेड की चादर, name_en: single-bed bedsheet, sizes: [single], price_inr: 400}
+  - {id: curtain, name: दरवाज़े का पर्दा, name_en: door curtain, sizes: [7 feet], price_inr: 550}
+  - {id: school-uniform, name: स्कूल यूनिफ़ॉर्म की सफ़ेद शर्ट, name_en: white school uniform shirt, sizes: [size 28, size 30, size 32], price_inr: 420}
+refers: []

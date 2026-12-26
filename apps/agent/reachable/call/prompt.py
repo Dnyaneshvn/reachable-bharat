@@ -1,5 +1,6 @@
 """What the agent says first, and how it is told to behave."""
 
+from reachable.brief import Brief, NeededBy
 from reachable.events import Lang
 
 # Said word for word, not generated: the first sentence of every call must say it is an AI (AGENTS.md rule 4).
@@ -37,8 +38,20 @@ def thanks(lang: Lang) -> str:
     return _pick(_THANKS, lang)
 
 
-def instructions(item: str, must_have: list[str]) -> str:
-    details = f" It must be: {', '.join(must_have)}." if must_have else ""
+_NEEDED_BY: dict[NeededBy, str] = {
+    "today": "today. If they don't have it now, that is a no",
+    "tomorrow": "tomorrow at the latest. If they will only have it later than that, that is a no",
+    "week": "within a week. If they are getting it in by then, that is a yes, with a note saying when",
+}
+
+
+def instructions(brief: Brief) -> str:
+    item = brief.item
+    details = f" It must be: {', '.join(brief.must_have)}." if brief.must_have else ""
+    if brief.also_called:
+        details += f" In other languages: {'; '.join(brief.also_called)}."
+    if brief.needed_by:
+        details += f" The customer needs it {_NEEDED_BY[brief.needed_by]}."
     return f"""\
 You are Reachable's AI assistant, a woman's voice on a phone call to a small shop in India. A \
 customer wants to buy something and you are finding out if this shop has it. You have already \

@@ -1,0 +1,25 @@
+# The agent on Fly.io: one small machine that is always on. Steps in docs/DEPLOY.md.
+# It only makes outgoing connections, to LiveKit, Sarvam and Supabase, so no port is opened.
+app = "reachable-agent"  # has to be unique on Fly: change it if it is taken
+primary_region = "bom"   # Mumbai, near the callers
+
+# A deploy lets calls that are going on finish. Five minutes is the most Fly allows, and longer than most searches.
+kill_signal = "SIGTERM"
+kill_timeout = 300
+
+[build]
+
+[deploy]
+  strategy = "rolling"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2gb"
+
+[checks.agent]  # 503 when it has lost LiveKit
+  type = "http"
+  port = 8081
+  path = "/"
+  interval = "30s"
+  timeout = "5s"
+  grace_period = "60s"

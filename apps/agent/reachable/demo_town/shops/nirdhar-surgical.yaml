@@ -1,0 +1,16 @@
+name: Nirdhar Surgical
+name_local: निर्धार सर्जिकल
+kind: surgical supplies
+town: Baramati
+place: {name: "Patas Road, Baramati", lat: 18.1534, lng: 74.5676}
+road_km: 25.0
+phone_masked: "+91 90••• ••318"
+language: mr-IN
+voice: shreya_hi_conversational
+temperament: busy
+stock:
+  - {id: walker-fixed, name: साधा वॉकर (घडी होत नाही), name_en: fixed walker that does not fold, price_inr: 1300}
+  - {id: wheelchair, name: घडीची व्हीलचेअर, name_en: folding wheelchair, price_inr: 7200}
+  - {id: air-mattress, name: एअर बेड, name_en: air mattress for bedsores, price_inr: 3200}
+refers:
+  - {to: anvay-surgical, for: घडीचा वॉकर, for_en: folding walkers}

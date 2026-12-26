@@ -1,0 +1,17 @@
+name: Anushka Medical
+name_local: अनुष्का मेडिकल
+kind: pharmacy
+town: Phaltan
+place: {name: Phaltan ST Stand Road, lat: 17.9911, lng: 74.4369}
+road_km: 0.9
+phone_masked: "+91 97••• ••485"
+language: mr-IN
+voice: kavya_hi_conversational
+temperament: curt
+stock:
+  - {id: walking-stick, name: आधाराची काठी, name_en: walking stick, price_inr: 350}
+  - {id: thermometer, name: डिजिटल थर्मामीटर, name_en: digital thermometer, price_inr: 180}
+  - {id: hot-bag, name: गरम पाण्याची पिशवी, name_en: hot water bag, price_inr: 280}
+  - {id: adult-diaper, name: मोठ्यांचे डायपर, name_en: adult diapers pack of 10, sizes: [medium, large], price_inr: 520}
+refers:
+  - {to: ruturaj-surgical, for: सर्जिकलचं सामान, for_en: "surgical supplies such as walkers and wheelchairs"}

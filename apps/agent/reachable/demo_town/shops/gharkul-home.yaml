@@ -1,0 +1,17 @@
+name: Gharkul Home Needs
+name_local: घरकुल होम नीड्स
+kind: home goods
+town: Phaltan
+place: {name: Dahiwadi Phaltan Road, lat: 17.9862, lng: 74.4392}
+road_km: 1.2
+phone_masked: "+91 88••• ••271"
+language: mr-IN
+voice: roopa_hi_conversational
+temperament: helpful
+stock:
+  - {id: cooker-3, name: तीन लिटरचा प्रेशर कुकर, name_en: 3 litre pressure cooker, sizes: [3 litre], price_inr: 1150}
+  - {id: cooker-5, name: पाच लिटरचा प्रेशर कुकर, name_en: 5 litre pressure cooker, sizes: [5 litre], price_inr: 1650, pieces: 2}
+  - {id: tawa, name: नॉनस्टिक तवा, name_en: nonstick tawa, price_inr: 600}
+  - {id: tiffin, name: स्टीलचा डबा, name_en: steel tiffin box, sizes: [3 tier], price_inr: 550}
+  - {id: gas-lighter, name: गॅस लायटर, name_en: gas lighter, price_inr: 90}
+refers: []

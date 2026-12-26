@@ -1,0 +1,18 @@
+name: Shinde Traders
+name_local: शिंदे ट्रेडर्स
+kind: home goods
+town: Phaltan
+place: {name: Phaltan ST Stand Road, lat: 17.9912, lng: 74.4372}
+road_km: 0.9
+phone_masked: "+91 98••• ••364"
+# On no map and in no list. The only way to it is another shopkeeper naming it.
+listed: false
+language: mr-IN
+voice: ashutosh_hi_conversational
+temperament: helpful
+stock:
+  - {id: net-double, name: डबल बेडची चेनवाली मच्छरदाणी, name_en: double-bed mosquito net with a zip that opens on both sides, sizes: [double], price_inr: 1350, pieces: 5}
+  - {id: net-single, name: सिंगल बेडची मच्छरदाणी, name_en: single-bed mosquito net, sizes: [single], price_inr: 700}
+  - {id: folding-cot, name: घडीची खाट, name_en: folding cot, price_inr: 2800}
+  - {id: tarpaulin, name: ताडपत्री, name_en: tarpaulin, sizes: [12x15 feet], price_inr: 1400}
+refers: []

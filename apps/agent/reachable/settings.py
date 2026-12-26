@@ -7,13 +7,16 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNS = ROOT / "apps" / "agent" / "runs"
-RECORDED = ROOT / "fixtures" / "runs"
+RECORDED = ROOT / "fixtures" / "runs"  # for scripts and tests; the web app serves them
 
 load_dotenv(ROOT / ".env")
+
+ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 SARVAM_URL = "https://api.sarvam.ai"
 STT_MODEL = os.environ.get("REACHABLE_STT_MODEL", "saaras:v4")
 CALL_LLM = os.environ.get("REACHABLE_CALL_LLM", "sarvam-105b-conversations")
+PLAN_LLM = os.environ.get("REACHABLE_PLAN_LLM", "sarvam-105b")
 TTS_MODEL = os.environ.get("REACHABLE_TTS_MODEL", "bulbul:v4-flash")
 TTS_SPEAKER = os.environ.get("REACHABLE_TTS_SPEAKER", "ritu_hi_customer")
 OPENING_LANGUAGE = os.environ.get("REACHABLE_OPENING_LANGUAGE", "mr-IN")
@@ -23,6 +26,18 @@ VISITOR = "visitor"
 RING_SECONDS = 20
 SILENCE_SECONDS = 8
 MAX_CALL_SECONDS = 180
+
+# A search. Every one spends credits, and anyone can start one. The daily limits are the owner's until judging
+# ends: 1,000 credits have to last through the demo video (2026-12-26).
+SEARCH_RING_SECONDS = 15
+SEARCH_CALL_SECONDS = 90
+CALLS_PER_SEARCH = 8
+SEARCHES_PER_VISITOR = int(os.environ.get("REACHABLE_VISITOR_SEARCHES", "2"))
+SEARCHES_PER_DAY = int(os.environ.get("REACHABLE_DAILY_SEARCHES", "15"))
+# On one agent machine. Sarvam allows 60 chat requests a minute, which is about four calls.
+RUNS_AT_ONCE = int(os.environ.get("REACHABLE_RUNS_AT_ONCE", "4"))
+# `/api/try`, where one call can last three minutes.
+TRIES_PER_DAY = int(os.environ.get("REACHABLE_DAILY_TRIES", "30"))
 
 
 def sarvam_key() -> str:

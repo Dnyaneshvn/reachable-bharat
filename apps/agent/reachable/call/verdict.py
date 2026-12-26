@@ -1,12 +1,16 @@
 """Has the shop got it? Asked of Prism after the call, because we want a probability and not prose."""
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import httpx
 
-from reachable import settings
 from reachable.call.record import CallRecord
+from reachable.sarvam import ask_prism
+from reachable.usage import Meter
+
+logger = logging.getLogger("reachable.call")
 
 ANSWERED = (
     "Did a shopkeeper pick up the phone and give an answer about whether they have the item? "
@@ -60,20 +64,26 @@ def question(item: str, transcript: str, note: str | None = None) -> dict[str, A
     return body
 
 
-async def judge(record: CallRecord, item: str, client: httpx.AsyncClient) -> Verdict:
+async def judge(
+    record: CallRecord, item: str, client: httpx.AsyncClient, meter: Meter | None = None
+) -> Verdict:
     if not record.reached:
         return NOT_REACHED
-    response = await client.post(
-        f"{settings.SARVAM_URL}/v2/systemone",
-        headers={"api-subscription-key": settings.sarvam_key()},
-        json=question(item, record.transcript(), record.note),
-        timeout=10,
-    )
-    response.raise_for_status()
-    answers = response.json()["answers"]
+    p = await ask_prism(client, question(item, record.transcript(), record.note), meter=meter)
     # 105B likes to fill `note` with what the customer wanted, or with "it's a good one".
-    note = record.note if record.note and answers["note_is_true"]["noul"] >= 0.5 else None
-    return to_verdict(answers["answered"]["noul"], answers["has_item"]["noul"], note)
+    note = record.note if record.note and p["note_is_true"] >= 0.5 else None
+    return to_verdict(p["answered"], p["has_item"], note)
+
+
+async def judge_twice(
+    record: CallRecord, item: str, client: httpx.AsyncClient, meter: Meter | None = None
+) -> Verdict:
+    for attempt in (1, 2):
+        try:
+            return await judge(record, item, client, meter)
+        except (httpx.HTTPError, KeyError, ValueError):
+            logger.warning("Prism failed, attempt %d", attempt, exc_info=True)
+    return NOT_REACHED
 
 
 def emit_verdict(record: CallRecord, verdict: Verdict) -> None:
