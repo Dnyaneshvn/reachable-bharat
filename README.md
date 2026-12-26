@@ -6,7 +6,7 @@
 [![Demo](https://img.shields.io/badge/Demo-a%20real%20search%2C%20with%20voices-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
 [![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)
 [![Sarvam](https://img.shields.io/badge/Sarvam-9%20products-111827?style=flat-square)](#built-on-sarvam)
-[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE.md)
 
 **Demo:** [a real search from Narhe, Pune](https://reachable-bharat.vercel.app/replay/pune-budget), played back
 with its voices: two questions, a referral, one shop over budget, the agent asks before going to Katraj, found
@@ -109,5 +109,5 @@ track **Stop Procrastinating**.
 
 ## License
 
-© 2026 Dnyanesh Nimbalkar. [PolyForm Noncommercial 1.0.0](LICENSE): free to read, run and change for non-commercial use.
+© 2026 Dnyanesh Nimbalkar. [PolyForm Noncommercial 1.0.0](LICENSE.md): free to read, run and change for non-commercial use.
 For commercial use, contact the author: dnyaneshvn01@gmail.com
