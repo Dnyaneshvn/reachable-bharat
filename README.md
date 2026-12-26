@@ -34,7 +34,18 @@ bill), Dictate (describe the item by voice).
 
 ## Status
 
-Day 1: plan, product context and architecture. No product code yet. See [docs/PLAN.md](docs/PLAN.md).
+Day 2 (26 Dec 2026).
+
+**Works now**
+- **A real call, end to end:** the voice agent (LiveKit Agents + Sarvam) phones you in the browser on `/try`, says
+  it's an AI first, asks for the item, reads the price back, records a referral with the number masked, and Sarvam
+  Prism gives the verdict with a probability. Tested on LiveKit Cloud with the real models.
+- **The web app:** landing page, recorded searches replayed on the real map of Phaltan, and the ledger, in English,
+  Marathi and Hindi. Live at https://reachable-bharat.vercel.app (live calls go up once the agent is deployed).
+- **Tests:** the event contract (TypeScript and Python), the agent, and the web app, all offline.
+
+**Next:** the agent deployed so `/try` calls from the live site; a search across several shops with referrals and
+the ask-before-going-farther step; a demo with simulated shops. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What was built when
 
