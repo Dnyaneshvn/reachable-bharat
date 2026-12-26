@@ -1,0 +1,6 @@
+.shown { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); font: 420 var(--text-small) / 1.5 var(--font); color: var(--ink-3); }
+.pick { position: relative; display: inline-flex; align-items: center; }
+.pick select { appearance: none; field-sizing: content; min-height: 40px; padding: 0 22px 0 0; border: 0; border-radius: 0; background: none; color: var(--ink-1); font: 560 1rem / 1.4 var(--font); text-decoration: underline 1px var(--sodium); text-underline-offset: 6px; cursor: pointer; }
+.pick select:hover { text-decoration-thickness: 2px; }
+.pick option { background: var(--ink-800); color: var(--ink-1); }
+.pick svg { position: absolute; right: 2px; width: 12px; fill: none; stroke: var(--sodium); stroke-width: 1.5; pointer-events: none; }

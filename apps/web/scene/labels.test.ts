@@ -65,3 +65,12 @@ test("a name keeps its spot through small camera moves", () => {
   for (let i = 1; i <= 6; i++) arrange({ ...layout, shops: layout.shops.map((s) => ({ ...s, x: s.x + i * 0.5 })) }, sizes, before);
   expect(before).toEqual(first);
 });
+
+test("a name steps further out when threads take every spot beside its mark", () => {
+  const shop = { ...tanmay, x: 700, y: 450 };
+  const across = (id: string, a: Point, b: Point) => ({ id, kind: "call" as const, points: line(a, b), drawn: true });
+  // Two streets past the mark, close above and close below it.
+  const streets = [across("above", { x: 300, y: 408 }, { x: 1100, y: 408 }), across("below", { x: 300, y: 492 }, { x: 1100, y: 492 }), across("through", { x: 300, y: 450 }, { x: 1100, y: 450 })];
+  const at = arrange({ ...layout, shops: [shop], threads: streets }, sizes, new Map()).get("tanmay")!;
+  for (const y of [408, 450, 492]) expect(Math.abs(at.y - y)).toBeGreaterThan(name.h / 2);
+});

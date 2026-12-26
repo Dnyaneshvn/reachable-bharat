@@ -1,0 +1,15 @@
+.logo { display: inline-flex; align-items: center; gap: 0.42em; color: var(--ink-1); font-weight: 520; letter-spacing: -0.02em; line-height: 1; text-transform: lowercase; }
+.logo > svg { flex: none; width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 0.058; overflow: visible; transition: rotate 700ms cubic-bezier(0.3, 0, 0.1, 1); }
+.logo .point { fill: currentColor; stroke: none; }
+/* The letters sit a little high in their box: this brings their middle to the point. */
+.logo > span { translate: 0 -0.04em; }
+
+/* Petal after petal, once, as the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .logo path { stroke-dasharray: 1; animation: petal 620ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(var(--i) * 85ms); }
+  .logo circle { animation: point 400ms linear 700ms both; }
+}
+@keyframes petal { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes point { from { opacity: 0; } }
+/* An eighth of a turn brings it back to itself. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { a:hover > .logo > svg, .logo:hover > svg { rotate: 45deg; } }

@@ -1,6 +1,7 @@
 import type { HasItem, Shop, VerdictSet } from "@reachable/run";
 import type { CSSProperties } from "react";
-import { rupees, translator, type Translate, type UiLang } from "@/lib/i18n/index.ts";
+import { rupees, verdictIn, type Translate } from "@/lib/i18n/index.ts";
+import type { Speaks } from "@/lib/speaks/index.ts";
 import { Mark } from "./Mark.tsx";
 import { ShopName } from "./ShopName.tsx";
 import css from "./Verdict.module.css";
@@ -25,29 +26,23 @@ export function VerdictRing({ seed, live, verdict }: { seed: string; live: boole
   );
 }
 
-/** The ring's answer, pressed onto a slip of ledger paper. */
-export function VerdictSlip({ seed, shop, verdict, lang, t }: { seed: string; shop: Shop; verdict: VerdictSet; lang: UiLang; t: Translate }) {
+/** How a call came out, in one line: the shop's answer in its own language, and the price. */
+export function VerdictSlip({ seed, shop, verdict, lang, t }: { seed: string; shop: Shop; verdict: VerdictSet; lang: Speaks; t: Translate }) {
+  const { has_item, price_inr, note } = verdict;
   return (
-    <div className={css.slip}>
-      <Stamp seed={seed} answer={verdict.has_item} price={verdict.price_inr} lang={lang} t={t} />
+    <div className={css.slip} data-verdict={has_item}>
+      <div className={css.sign}><Mark seed={seed} look={has_item} /></div>
       <div className={css.lines}>
+        <p className={css.answer}><Answer answer={has_item} lang={lang} t={t} /></p>
         <p className={css.shop}><ShopName shop={shop} lang={t.lang} /></p>
-        {verdict.note && <p lang="en">{verdict.note}</p>}
+        {note && <p lang="en" className={css.note}>{note}</p>}
       </div>
+      {price_inr !== undefined && <p className={css.price}>{rupees(price_inr)}</p>}
     </div>
   );
 }
 
-/** Cut in the language of the call (`lang`), with a small line for a reader of another one. */
-export function Stamp({ seed, answer, price, lang, t }: { seed: string; answer: HasItem; price?: number | undefined; lang: UiLang; t: Translate }) {
-  return (
-    <div className={css.stamp} data-verdict={answer}>
-      <div className={css.stampMark}><Mark seed={seed} look={answer} /></div>
-      <p>
-        <strong lang={lang}>{translator(lang)(`verdict.${answer}`)}</strong>
-        {lang !== t.lang && <small>{t(`verdict.${answer}`)}</small>}
-        {price !== undefined && <span>{rupees(price)}</span>}
-      </p>
-    </div>
-  );
+/** In the language of the call, with a small word for a reader of another one. */
+export function Answer({ answer, lang, t }: { answer: HasItem; lang: Speaks; t: Translate }) {
+  return <><span lang={lang}>{verdictIn(answer, lang)}</span>{lang !== t.lang && <small>{t(`verdict.${answer}`)}</small>}</>;
 }

@@ -1,25 +1,34 @@
 .invite { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: var(--space-6) var(--space-7); }
 .invite > * { max-width: 34rem; }
 .invite h1 { font: 400 var(--text-display) / var(--leading-display) var(--font-display); text-wrap: balance; }
-:global(html[lang="en"]) .invite h1 { font-family: var(--font); font-weight: 520; letter-spacing: -0.02em; }
 .line { margin-top: var(--space-3); font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
-.invite label { margin-top: var(--space-6); font-size: var(--text-small); color: var(--ink-300); }
+.invite label { margin-top: var(--space-6); font-size: var(--text-small); color: var(--ink-3); }
 .invite input { height: 52px; border-bottom: 2px solid var(--sodium); font-size: var(--text-line); caret-color: var(--sodium); outline: none; }
 .invite input:focus-visible { box-shadow: 0 2px var(--sodium); }
-.invite input::placeholder { color: var(--ink-300); opacity: 1; }
+.invite input::placeholder { color: var(--ink-3); opacity: 1; }
+.invite .speaks { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-6) 0 0; padding: 0; border: 0; }
+.speaks legend { padding: 0 0 var(--space-2); font-size: var(--text-small); color: var(--ink-3); }
+.invite .speaks label { position: relative; display: grid; place-items: center; min-height: 48px; min-width: 6.5rem; margin: 0; padding: 0 var(--space-4); border: 1px solid var(--ink-400); border-radius: var(--radius-cut); font-size: 1.0625rem; color: var(--ink-2); cursor: pointer; }
+.speaks label:hover { border-color: var(--ink-2); }
+.invite .speaks label:has(:checked) { border-color: var(--ink-1); box-shadow: inset 0 0 0 1px var(--ink-1); color: var(--ink-1); }
+.speaks label:has(:focus-visible) { outline: 2px solid var(--sodium); outline-offset: 3px; }
+.invite .speaks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.speaks:disabled label { opacity: 0.55; }
+.speaks p { flex-basis: 100%; font-size: var(--text-small); line-height: 1.5; }
 .act { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-5); }
 .act > :first-child { flex: none; min-width: 11rem; }
-.act p { font-size: var(--text-small); line-height: 1.5; color: var(--ink-300); }
+.act p { font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
 .trouble:not(:empty) { display: grid; justify-items: start; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--sodium); }
-.invite h2 { margin-top: var(--space-6); font-size: var(--text-small); font-weight: 420; color: var(--ink-300); }
-.invite li { padding: var(--space-2) 0; border-bottom: 1px solid var(--ink-700); }
+.invite h2 { margin-top: var(--space-6); font-size: var(--text-small); font-weight: 420; color: var(--ink-3); }
+.invite li { padding: var(--space-2) 0; border-bottom: 1px solid var(--hair); }
 .said { flex-basis: 100% !important; }
-.hint { flex-basis: 100% !important; font-size: var(--text-small); color: var(--ink-300); }
+.hint { flex-basis: 100% !important; font-size: var(--text-small); color: var(--ink-2); }
 .after { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
 
 @media (max-width: 759px) {
   .invite { justify-content: flex-start; padding: var(--space-5) var(--space-4) var(--space-6); }
-  .invite label { margin-top: var(--space-5); }
+  .invite label, .invite .speaks { margin-top: var(--space-5); }
+  .invite .speaks label { flex: 1 1 0; min-width: 0; }
   .act { flex-direction: column; align-items: stretch; gap: var(--space-2); margin-top: var(--space-4); }
   .invite h2 { margin-top: var(--space-5); }
 }

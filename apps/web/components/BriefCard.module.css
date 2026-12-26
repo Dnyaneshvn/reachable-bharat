@@ -1,7 +1,6 @@
 .brief { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: var(--space-6); }
-.kicker { color: var(--ink-300); font-size: var(--text-small); }
+.kicker { color: var(--ink-3); font-size: var(--text-small); }
 .brief h1 { margin: var(--space-2) 0 var(--space-5); font: 400 var(--text-display) / var(--leading-display) var(--font-display); text-wrap: balance; }
-:global(html[lang="en"]) .brief h1 { font-family: var(--font); font-weight: 520; letter-spacing: -0.02em; }
 .brief li { font-size: var(--text-line); line-height: var(--leading-line); }
 .brief ul { margin-bottom: var(--space-5); }
 .count { min-height: 1.6em; margin-top: var(--space-5); color: var(--sodium); }

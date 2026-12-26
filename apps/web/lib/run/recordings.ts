@@ -16,6 +16,8 @@ export interface RecordingInfo {
   test: Outcome | null;
   /** How a whole search went: who had it, or where the buyer didn't want to look. */
   search: { found: Shop; price: number | null } | { declined: string } | null;
+  /** From the plan to the answer, so the workspace can play it. */
+  whole: boolean;
   /** The shop to show beside it. */
   mark: { seed: string; look: HasItem } | null;
 }
@@ -33,7 +35,8 @@ export async function recordingList(): Promise<RecordingInfo[]> {
     const state = reduceAll(await recording(id));
     const { brief } = state;
     if (!brief) return [];
-    const test = isSynthetic(state.started) ? outcome(state) : null;
+    // A whole search through the demo town is a search, whoever answered. Test calls are single ones, without a summary.
+    const test = isSynthetic(state.started) && !state.summary ? outcome(state) : null;
     // The shop that has it, else the last one called.
     const picked = state.summary?.picks[0];
     const lead = state.leads.find((l) => l.lead_id === (picked?.lead_id ?? state.calls.at(-1)?.lead_id));
@@ -41,6 +44,7 @@ export async function recordingList(): Promise<RecordingInfo[]> {
     return [{
       id, item: brief.item, item_en: brief.item_en, test,
       search: test ? null : searchOutcome(state),
+      whole: state.summary !== null,
       mark: lead && look ? { seed: markSeed(lead.run, lead.shop.id), look } : null,
     }];
   }));

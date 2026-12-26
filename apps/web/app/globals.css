@@ -1,32 +1,58 @@
 @font-face { font-family: Anek; src: url(/fonts/anek-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
 @font-face { font-family: Anek; src: url(/fonts/anek-devanagari.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF; }
 @font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-devanagari-marathi.woff2) format("woff2"); font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF; }
+/* Only the four greetings on the landing, 1 to 6 KB each. */
+@font-face { font-family: Hello; src: url(/fonts/hello-tamil.woff2) format("woff2"); font-display: swap; unicode-range: U+0B80-0BFF; }
+@font-face { font-family: Hello; src: url(/fonts/hello-telugu.woff2) format("woff2"); font-display: swap; unicode-range: U+0C00-0C7F; }
+@font-face { font-family: Hello; src: url(/fonts/hello-kannada.woff2) format("woff2"); font-display: swap; unicode-range: U+0C80-0CFF; }
+@font-face { font-family: Hello; src: url(/fonts/hello-bangla.woff2) format("woff2"); font-display: swap; unicode-range: U+0980-09FF; }
+/* The other languages of the landing's examples. Only fetched when one of them is on the page. */
+@font-face { font-family: Anek; src: url(/fonts/anek-tamil.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0B80-0BFF; }
+@font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-tamil.woff2) format("woff2"); font-display: swap; unicode-range: U+0B80-0BFF; }
+@font-face { font-family: Anek; src: url(/fonts/anek-telugu.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0C00-0C7F; }
+@font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-telugu.woff2) format("woff2"); font-display: swap; unicode-range: U+0C00-0C7F; }
+@font-face { font-family: Anek; src: url(/fonts/anek-kannada.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0C80-0CFF; }
+@font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-kannada.woff2) format("woff2"); font-display: swap; unicode-range: U+0C80-0CFF; }
+@font-face { font-family: Anek; src: url(/fonts/anek-bangla.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+0980-09FF; }
+@font-face { font-family: "Tiro Marathi"; src: url(/fonts/tiro-bangla.woff2) format("woff2"); font-display: swap; unicode-range: U+0980-09FF; }
 @font-face { font-family: Plex; src: url(/fonts/plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
 @font-face { font-family: Plex; src: url(/fonts/plex-mono-500.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+2212; }
 @font-face { font-family: Plex; src: url(/fonts/plex-mono-400-rupee.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+20B9; }
 @font-face { font-family: Plex; src: url(/fonts/plex-mono-500-rupee.woff2) format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+20B9; }
+@font-face { font-family: Newsreader; src: url(/fonts/newsreader-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-02FF, U+2000-206F, U+20B9, U+2212; }
+/* Until Newsreader arrives: Georgia, narrowed to the same line breaks. */
+@font-face { font-family: "Newsreader Wait"; src: local("Georgia"), local("Noto Serif"); size-adjust: 89%; unicode-range: U+0000-02FF, U+2000-206F; }
 /* Until Tiro arrives: the phone's own Devanagari, narrowed so the question breaks into the same two lines. */
 @font-face { font-family: "Tiro Wait"; src: local("Noto Serif Devanagari"), local("Noto Sans Devanagari"), local("Kohinoor Devanagari"), local("KohinoorDevanagari-Regular"), local("Nirmala UI"), local("Devanagari MT"); size-adjust: 86%; ascent-override: 100%; descent-override: 40%; }
 
 :root {
   --font: Anek, sans-serif;
-  --font-display: "Tiro Marathi", "Tiro Wait", Anek, serif;
+  --font-display: Newsreader, "Newsreader Wait", "Tiro Marathi", "Tiro Wait", Anek, serif;
   --font-mono: Plex, Anek, monospace;
+  /* Headings, wherever they stand. Paper sets it to its own ink. */
+  --head: var(--ink-1);
+  /* The landing's page grid. */
+  --page: max(clamp(1.25rem, 6.7vw, 6.5rem), (100vw - 90rem) / 2);
+  --font-caption: var(--font-mono);
   color-scheme: dark;
 }
 
+/* Plex has no Devanagari, and its wide spaces pull Marathi words apart. */
+html:not([lang="en"]) { --font-caption: var(--font); }
+
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
-html { background: var(--ink-900); -webkit-text-size-adjust: 100%; }
+html { color: var(--ink-2); background: var(--ink-900); -webkit-text-size-adjust: 100%; }
 body {
   font: 420 var(--text-body) / var(--leading-body) var(--font);
-  color: var(--paper);
+  color: var(--ink-2);
   background: var(--ink-900);
   -webkit-font-smoothing: antialiased;
 }
 button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; border-radius: 0; }
 button { cursor: pointer; text-align: start; }
 a { color: inherit; }
+h1, h2, h3, h4, input { color: var(--head); }
 ul, ol { list-style: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--focus, var(--sodium)); outline-offset: 4px; }
 
@@ -44,4 +70,4 @@ ul, ol { list-style: none; padding: 0; }
 @keyframes said { from { opacity: 0.28; } }
 
 /* The shopkeeper is talking and their words are not settled yet. */
-[data-pending] { color: var(--ink-300); }
+[data-pending] { color: var(--ink-2); }

@@ -1,0 +1,27 @@
+/* Under everything: the map covers it, and it comes out on the other side. */
+.below { position: relative; isolation: isolate; }
+.thread { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.thread svg { display: block; }
+.thread path { fill: none; stroke-linejoin: round; }
+.road { stroke: var(--hair); stroke-width: 1.5; }
+.halo { stroke: var(--sodium); stroke-width: 9; opacity: 0.13; }
+.light { stroke: var(--sodium); stroke-width: 2; }
+.halo, .light, .head, .grain { transition: stroke var(--time-slow) linear, fill var(--time-slow) linear; }
+.head { fill: var(--ink-1); }
+.grain { fill: var(--sodium); }
+.thread[data-found] :is(.halo, .light) { stroke: var(--leaf); }
+
+.stop { position: absolute; width: 52px; height: 52px; margin: -26px; }
+.stop[data-on] { background: radial-gradient(closest-side, var(--ink-900) 88%, transparent); }
+.stop[data-look="yes"] { width: 68px; height: 68px; margin: -34px; }
+/* One ring, as when a phone starts to ring. */
+.stop i { position: absolute; inset: 0; border: 1.5px solid var(--sodium); border-radius: 50%; animation: ring 1.1s ease-out both; }
+.stop[data-look="yes"] i { border-color: var(--leaf); }
+@keyframes ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+
+@media (max-width: 759px) {
+  /* No margin wide enough for a mark. */
+  .stop, .stop[data-look="yes"] { display: none; }
+  .halo { stroke-width: 6; }
+}
+@media (prefers-reduced-motion: reduce) { .stop i { display: none; } }

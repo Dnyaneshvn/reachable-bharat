@@ -1,17 +1,24 @@
 /**
- * The night town (docs/DESIGN.md, "the calls lighting it up"). Plain three.js, loaded after first paint.
+ * The night town (docs/DESIGN.md, "the calls lighting it up"). Loaded after first paint, run by `host.tsx`.
  *
  * It draws only while something is happening: a ringing call, a voice, a spring still settling. With nothing
- * live the loop stops, so a paused run costs nothing and really is still.
+ * live it asks for no more frames, so a paused run costs nothing and really is still.
+ *
+ * As the landing's `hero` it can also start in orbit (`fall.ts`), and its calls run along the streets.
  */
-import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Mesh } from "three";
+import { Color, PerspectiveCamera, Scene, Vector3, type Mesh, type Object3D, type WebGLRenderer } from "three";
 import type { RegionData, TownData } from "@/lib/map/load.ts";
 import { DASH, mark, sample } from "@/lib/mark/index.ts";
 import { color, spring, type ColorToken } from "@/lib/tokens.ts";
-import { buildings, focus, highways, lights, MAX_LIGHTS, pool, streets } from "./ground.ts";
+import { between, FALL_S, fallPose, type Pose } from "./fall.ts";
+import type { Globe } from "./globe.ts";
+import { GLOW, Glow } from "./glow.ts";
+import { buildings, highways, lampLight, lights, MAX_LIGHTS, pool, rise, shown, streets, web } from "./ground.ts";
 import type { Layout } from "./labels.ts";
+import { focus, lampPower, lamps, lampSpots, pixels, Ripple, Stream } from "./lights.ts";
 import { Line, polyline, viewport, type Segment } from "./line.ts";
 import type { SceneModel, ShopView, ThreadView } from "./model.ts";
+import type { Roads, Spot } from "./route.ts";
 import { Follow } from "./spring.ts";
 
 /** Where the story sits on screen, as fractions of the canvas: left, top, right, bottom. */
@@ -27,6 +34,9 @@ export interface Shot {
   /** The camera's drift: part of the way towards this point. Small, so the rest of the search stays in view. */
   lean?: { x: number; z: number } | undefined;
 }
+
+/** Lets the page answer a key or a click. */
+const breathe = () => new Promise((done) => setTimeout(done));
 
 const FOV = 28;
 const PITCH = (50 * Math.PI) / 180;
@@ -44,7 +54,7 @@ const STATE = {
   connected: { mark: LIVE, light: 1, width: 1.4 },
   yes: { mark: tone("leaf"), light: 0.95, width: 1.8 },
   no: { mark: tone("ink-400"), light: 0, width: 0.9 },
-  unknown: { mark: tone("ink-300"), light: 0, width: 1.7 },
+  unknown: { mark: tone("ink-2"), light: 0, width: 1.7 },
   unreached: { mark: tone("ink-400"), light: 0, width: 1 },
 } as const;
 
@@ -54,6 +64,7 @@ class ShopLight {
   readonly draw = new Follow(0, { omega: 2.6, damping: 1 });
   readonly light = new Follow(0, spring.data);
   readonly tint: Color;
+  private strength = 1;
 
   constructor(public view: ShopView, lift: number) {
     const m = mark(view.seed);
@@ -85,7 +96,7 @@ class ShopLight {
     u.uHalf.value = view.state === "unknown" ? 1 : 0;
     // In periods: each stroke has its own, so that it starts and ends on a dash.
     u.uDash.value.set(DASH, view.state === "unknown" ? 1 - DASH : 0);
-    u.uOpacity.value = (view.state === "no" ? 0.8 : 1) * (view.approx ? SOFT : 1);
+    this.strength = (view.state === "no" ? 0.8 : 1) * (view.approx ? SOFT : 1);
     u.uWidth.value = look.width;
   }
 
@@ -100,9 +111,11 @@ class ShopLight {
     return recolouring || drawing || lighting;
   }
 
-  apply() {
+  /** `near`: 0 while the town is too far below for a mark to mean anything. */
+  apply(near: number) {
     this.line.u.uDraw.value = this.draw.value;
-    this.line.visible = this.draw.value > 0.001;
+    this.line.u.uOpacity.value = this.strength * near;
+    this.line.visible = this.draw.value > 0.001 && near > 0.01;
     this.line.u.uColor.value.copy(this.tint);
     this.pool.material.uniforms.uColor!.value.copy(this.tint);
     this.pool.material.uniforms.uPower!.value = this.light.value;
@@ -112,14 +125,28 @@ class ShopLight {
 
 class Thread {
   readonly line: Line;
-  readonly draw = new Follow(0, { omega: 5, damping: 1 });
+  readonly draw: Follow;
+  private stream: Stream | null = null;
+  private power = new Follow(0, { omega: 5, damping: 1 });
   readonly glow = new Follow(0, spring.data);
   private phase = 0;
   private span: number;
 
   readonly points: Vector3[];
 
-  constructor(public view: ThreadView, from: { x: number; z: number }, to: { x: number; z: number }) {
+  /** `way`: the streets it follows. Without one it is an arc through the air. */
+  constructor(public view: ThreadView, from: Spot, to: Spot, way: Spot[] | null, private hero: boolean) {
+    this.draw = new Follow(0, { omega: way ? 3.4 : 5, damping: 1 });
+    this.draw.target = 1;
+    if (way) {
+      const path = way.map((p) => new Vector3(p.x, 3, p.z));
+      this.span = path.slice(1).reduce((sum, p, i) => sum + p.distanceTo(path[i]!), 0);
+      this.points = evenly(path, this.span);
+      this.line = new Line(polyline(path.map((p) => [p.x, p.y, p.z])), LIVE, { width: 2, order: 14 });
+      this.line.layers.enable(GLOW);
+      this.stream = new Stream(path, LIVE);
+      return;
+    }
     const span = this.span = Math.hypot(to.x - from.x, to.z - from.z);
     const rise = Math.min(span * (view.kind === "referral" ? 0.34 : 0.2), 2600) + 10;
     const points = Array.from({ length: 49 }, (_, i) => {
@@ -128,7 +155,10 @@ class Thread {
     });
     this.points = points.map(([x, y, z]) => new Vector3(x, y, z));
     this.line = new Line(polyline(points), LIVE, { width: 1.8, halo: true, order: view.kind === "referral" ? 12 : 14 });
-    this.draw.target = 1;
+  }
+
+  get parts() {
+    return this.stream ? [this.line, this.stream] : [this.line];
   }
 
   aim(view: ThreadView, speaking: SceneModel["speaking"]) {
@@ -137,8 +167,9 @@ class Thread {
     const { state } = view;
     const live = state === "dialing" || state === "connected";
     if (view.kind === "referral") {
-      u.uColor.value.copy(tone("paper"));
-      this.glow.target = 0.62;
+      u.uColor.value.copy(tone("ink-1"));
+      // One from another town crosses the whole picture.
+      this.glow.target = this.span > 6000 && this.hero ? 0.26 : 0.62;
       return;
     }
     u.uColor.value.copy(live ? LIVE : STATE[state].mark);
@@ -157,21 +188,62 @@ class Thread {
 
   step(dt: number, speaking: SceneModel["speaking"], calm: boolean): boolean {
     const flow = calm ? 0 : this.flowing(speaking);
-    this.line.u.uPulse.value = flow;
-    if (flow > 0) this.phase += dt * (this.view.state === "dialing" ? 1.05 : 0.8);
+    if (this.stream) {
+      // Grains run out to the shop, and back while the shopkeeper talks.
+      this.phase += dt * flow * 0.62 * this.line.u.uFlow.value;
+      this.power.target = flow > 0 ? 0.55 + 0.45 * flow : 0;
+      this.line.u.uPulse.value = 0;
+    } else {
+      this.line.u.uPulse.value = flow;
+      if (flow > 0) this.phase += dt * (this.view.state === "dialing" ? 1.05 : 0.8);
+    }
+    const c = this.power.step(dt);
     const a = this.draw.step(dt);
     const b = this.glow.step(dt);
-    return a || b || flow > 0;
+    return a || b || c || flow > 0;
   }
 
   /** `reach` is a mark's radius in metres: threads meet the mark's edge and leave its lines clear. */
-  apply(reach: number) {
+  apply(reach: number, near: number, metresPerPx: number) {
     const trim = Math.min(0.4, (reach * 0.92) / this.span);
     this.line.u.uTrim.value.set(this.view.kind === "referral" ? trim : 0, this.view.state !== "dialing" ? trim : this.view.approx ? trim * 0.45 : 0);
     this.line.u.uDraw.value = this.draw.value;
-    this.line.u.uOpacity.value = this.glow.value;
-    this.line.u.uPhase.value = this.phase % 1000;
+    // Under the grains the line itself steps back.
+    this.line.u.uOpacity.value = this.glow.value * near * (this.stream ? 1 - 0.55 * this.power.value : 1);
+    this.line.visible = near > 0.01;
+    if (!this.stream) {
+      this.line.u.uPhase.value = this.phase % 1000;
+      return;
+    }
+    this.stream.visible = this.power.value * near > 0.01;
+    if (!this.stream.visible) return;
+    this.stream.material.uniforms.uPower!.value = this.power.value * near;
+    this.stream.place(this.phase, 0, Math.min(this.draw.value, 1 - this.line.u.uTrim.value.y), metresPerPx);
   }
+
+  settle() {
+    this.draw.jump();
+    this.glow.jump();
+    this.power.jump();
+  }
+
+  dispose() {
+    this.line.dispose();
+    this.stream?.dispose();
+  }
+}
+
+/** The same way in equal steps, for the names to steer clear of. */
+function evenly(path: Vector3[], length: number, steps = 64): Vector3[] {
+  const out: Vector3[] = [];
+  let run = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
+    const len = a.distanceTo(b);
+    while (out.length <= steps && (out.length * length) / steps <= run + len + 1e-6) out.push(a.clone().lerp(b, Math.min(1, ((out.length * length) / steps - run) / len)));
+    run += len;
+  }
+  return out;
 }
 
 export interface TownOptions {
@@ -182,13 +254,18 @@ export interface TownOptions {
   calm: boolean;
   /** Light runs along a ringing thread. Off when scrolling drives the run: then the scene rests when the hand does. */
   flow: boolean;
+  /** The landing: lamps in the streets, calls along them, and soft light round both. `lite`: for phones. */
+  hero?: { lite: boolean; roads: Roads } | undefined;
   /** Called after every frame, so the names can follow. */
   onLayout(layout: Layout): void;
+  /** Frames are coming late. */
+  onSlow?(): void;
+  /** The camera has come down from orbit. */
+  onArrive?(): void;
 }
 
 export class Town {
-  private renderer: WebGLRenderer;
-  private scene = new Scene();
+  readonly scene = new Scene();
   private camera = new PerspectiveCamera(FOV, 1, 1, 10);
   private shops = new Map<string, ShopLight>();
   private threads = new Map<string, Thread>();
@@ -196,19 +273,40 @@ export class Town {
   private model: SceneModel | null = null;
   private shot: Shot | null = null;
   private size = { w: 1, h: 1 };
-  private raf = 0;
+  private going = false;
   private last = 0;
-  private held = false;
+  /** Until `ready`. */
+  private held = true;
   private placed = false;
   private synced = false;
   private view;
   /** Extra height while crossing open country, so the road between the towns stays in sight. */
   private climb = new Follow(0, { omega: 3, damping: 1 }, 2);
   private places: RegionData["places"] = [];
+  private gone = false;
+  /** What there is no point in drawing from further than this, in metres to the point looked at. */
+  private upTo: { part: Object3D; far: number }[] = [];
+  /** How long frames have been taking lately, in seconds, and how many of them say so. */
+  private slow = { mean: 1 / 60, frames: 0 };
+  /** Seconds into the fall, or null once down. */
+  private falling: number | null = null;
+  private pace = 1;
+  private globe: Globe | null = null;
+  private glow: Glow | null = null;
+  private web: Line[] = [];
+  private farRoads: Roads | null = null;
+  private ringing: Ripple | null = null;
+  private here: Ripple | null = null;
+  private beat = 0;
+  /** The mouse, -1 to 1 from the middle. Very lazy: the town leans, it doesn't swing. */
+  private tilt = { x: new Follow(0, { omega: 1.8, damping: 1 }, 4e-3), y: new Follow(0, { omega: 1.8, damping: 1 }, 4e-3) };
+  /** 0 to 1: how far the page has been scrolled away, which lifts the camera again. */
+  private rising = new Follow(0, { omega: 7, damping: 1 }, 2e-3);
   /** Frames drawn so far. Tests read it to prove the consent gate is really still. */
   frames = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private options: TownOptions) {
+  /** `ask` asks for one more frame. */
+  constructor(private renderer: WebGLRenderer, private ask: () => void, private options: TownOptions) {
     // Behind a scrolling hand the camera has to keep up.
     const glide = options.flow ? spring.camera : { omega: 4, damping: 1 };
     this.view = {
@@ -220,29 +318,103 @@ export class Town {
       ox: new Follow(0, glide, 0.15),
       oy: new Follow(0, glide, 0.15),
     };
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
-    this.renderer.setClearColor(new Color(color["ink-900"]));
-    this.addTown(options.town);
+    renderer.setClearColor(new Color(color["ink-900"]));
+    renderer.autoClear = false;
+    if (options.hero) {
+      this.glow = new Glow(!options.hero.lite);
+      this.ringing = new Ripple(LIVE, 3);
+      this.here = new Ripple(tone("marigold"), 2);
+      this.scene.add(this.ringing, this.here);
+    }
   }
 
-  addTown(town: TownData) {
-    this.scene.add(streets(town), buildings(town, this.options.detail));
+  /** In pieces, so that no part of it holds up the page for long. */
+  async addTown(town: TownData) {
+    const { hero, detail } = this.options;
+    const add = async (...parts: Object3D[]) => {
+      if (this.gone) return;
+      this.scene.add(...parts);
+      if (hero) this.upTo.push(...parts.map((part) => ({ part, far: part.userData.far ?? 75_000 })));
+      await breathe();
+    };
+    const spots = hero && lampSpots(town);
+    await add(streets(town));
+    if (spots) await add(...lamps(spots, hero!.lite));
+    const lamp = spots && !hero!.lite ? lampLight(spots) : undefined;
+    for (let i = 0; i < detail && !this.gone; i += 1400) await add(buildings(town, i, Math.min(detail, i + 1400), lamp, hero?.lite));
     this.wake();
   }
 
   addRegion(region: RegionData) {
     this.places = region.places;
-    this.roads = highways(region);
+    // The hero has the wide roads already.
+    this.roads = this.web.length ? [] : highways(region);
     if (this.roads.length) this.scene.add(...this.roads);
+    this.wake();
+  }
+
+  /** The Earth to fall from, and the roads that its lights turn into. */
+  addSky(globe: Globe, roads: { unit: number; roads: number[][] }) {
+    this.globe = globe;
+    this.web = web(roads);
+    this.scene.add(...this.web);
+    this.wake();
+  }
+
+  /** For calls that leave the town. */
+  addFarRoads(roads: Roads) {
+    this.farRoads = roads;
+  }
+
+  /**
+   * Gets everything onto the graphics card in small steps, so that the page can be typed in meanwhile. Done in one go
+   * with the first frame it took a second (Intel i7, Radeon Pro 450, 25 Dec 2026).
+   */
+  async ready() {
+    const { renderer: gl, camera, globe } = this;
+    await this.addTown(this.options.town);
+    for (const texture of globe?.textures ?? []) {
+      gl.initTexture(texture);
+      await breathe();
+    }
+    for (const scene of globe ? [globe.scene, this.scene] : [this.scene]) {
+      await gl.compileAsync(scene, camera);
+      if (this.glow) await this.glow.compile(gl, scene, camera);
+    }
+    if (this.gone) return;
+    this.held = false;
+    this.wake();
+  }
+
+  /** Back to orbit, and down. With `at`, holds there: the same number always gives the same picture. */
+  fall(at?: number) {
+    this.falling = at ?? 0;
+    this.pace = at === undefined ? 1 : 0;
+    this.beat = at ?? 0;
+    this.wake();
+  }
+
+  /** The visitor has something to do: be there at once, but without a cut. */
+  skip() {
+    if (this.falling !== null && this.pace === 1) this.pace = Math.max(1, (FALL_S - this.falling) / 0.45);
+  }
+
+  lean(x: number, y: number) {
+    if (this.options.calm) return;
+    this.tilt.x.target = x;
+    this.tilt.y.target = y;
+    this.wake();
+  }
+
+  lift(part: number) {
+    if (this.options.calm) return;
+    this.rising.target = part;
     this.wake();
   }
 
   resize(w: number, h: number) {
     if (w === 0 || h === 0) return;
     this.size = { w, h };
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(w, h, false);
-    viewport.value.set(w / 2, h / 2);
     this.camera.aspect = w / h;
     if (this.shot) this.look(this.shot);
     for (const f of Object.values(this.view)) f.jump();
@@ -262,8 +434,8 @@ export class Town {
     }
     for (const [id, thread] of this.threads) {
       if (lines.has(id)) continue;
-      this.scene.remove(thread.line);
-      thread.line.dispose();
+      this.scene.remove(...thread.parts);
+      thread.dispose();
       this.threads.delete(id);
     }
     for (const view of model.shops) {
@@ -281,15 +453,23 @@ export class Town {
       let thread = this.threads.get(view.id);
       if (!thread) {
         const to = this.shops.get(view.to)!.view;
-        thread = new Thread(view, view.from ? this.shops.get(view.from)!.view : model.origin, to);
+        const from = view.from ? this.shops.get(view.from)!.view : model.origin;
+        // A call goes by the streets. A name passed on goes from mouth to mouth, over the roofs.
+        thread = new Thread(view, from, to, view.kind === "call" ? this.way(from, to) : null, Boolean(this.options.hero));
         this.threads.set(view.id, thread);
-        this.scene.add(thread.line);
+        this.scene.add(...thread.parts);
       }
       thread.aim(view, model.speaking);
     }
     if (this.options.calm || !this.synced) this.settle();
     this.synced = true;
     this.wake();
+  }
+
+  private way(from: Spot, to: Spot): Spot[] | null {
+    const { hero } = this.options;
+    if (!hero) return null;
+    return (Math.hypot(to.x - from.x, to.z - from.z) > 6000 ? this.farRoads : hero.roads)?.route(from, to) ?? null;
   }
 
   /** Cuts to the opening shot: the one the poster was taken from, so the canvas fades in over itself. */
@@ -331,8 +511,7 @@ export class Town {
       // One last frame, settled, so a half-drawn mark isn't what stays on screen.
       this.settle();
       for (const f of Object.values(this.view)) f.jump(f.value);
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
+      this.going = false;
       this.draw(0, true);
     }
     this.held = held;
@@ -340,13 +519,14 @@ export class Town {
   }
 
   dispose() {
-    cancelAnimationFrame(this.raf);
+    this.held = this.gone = true;
+    this.glow?.dispose();
+    this.globe?.dispose();
     this.scene.traverse((o) => {
       const mesh = o as Mesh;
       mesh.geometry?.dispose();
       if (mesh.material && !Array.isArray(mesh.material)) mesh.material.dispose();
     });
-    this.renderer.dispose();
   }
 
   private settle() {
@@ -356,54 +536,118 @@ export class Town {
       shop.tint.copy(STATE[shop.view.state].mark);
     }
     for (const thread of this.threads.values()) {
-      thread.draw.jump();
-      thread.glow.jump();
+      thread.settle();
     }
   }
 
-  private wake() {
-    if (this.raf || this.held) return;
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
+  wake() {
+    if (this.held) return;
+    if (!this.going) this.last = performance.now();
+    this.going = true;
+    this.ask();
   }
 
-  private tick = (now: number) => {
-    this.raf = 0;
-    const dt = Math.min(0.1, Math.max(0, now - this.last) / 1000);
+  /** One frame, if one is due. Called by the page's render loop. */
+  tick(now: number) {
+    if (!this.going || this.held) return;
+    const dt = Math.min(0.25, Math.max(0, now - this.last) / 1000);
     this.last = now;
-    if (this.draw(dt, false)) this.raf = requestAnimationFrame(this.tick);
-  };
+    this.pacing(dt);
+    this.going = this.draw(dt, false);
+    if (this.going) this.ask();
+  }
+
+  /** A device that can't keep up gets a coarser picture, a step at a time, and not a jerky one. */
+  private pacing(dt: number) {
+    const { onSlow } = this.options;
+    // The first frame after a rest, or one held up by the page, says nothing about the graphics card.
+    if (!onSlow || dt < 0.004 || dt > 0.12) return;
+    const { slow } = this;
+    slow.mean += (dt - slow.mean) * 0.12;
+    slow.frames += 1;
+    if (slow.frames < 24 || slow.mean < 0.0215) return;
+    this.slow = { mean: 1 / 60, frames: 0 };
+    onSlow();
+  }
+
+  /** Puts a camera where the pose says. `unit`: metres in one of the scene's own. */
+  private aim({ x, z, distance, pitch, yaw, ox, oy }: Pose, unit: number) {
+    const { camera } = this;
+    const { w, h } = this.size;
+    const [far, tx, tz] = [distance / unit, x / unit, z / unit];
+    const back = far * Math.cos(pitch);
+    camera.position.set(tx + back * Math.sin(yaw), far * Math.sin(pitch), tz + back * Math.cos(yaw));
+    camera.lookAt(tx, 0, tz);
+    camera.near = far * 0.15;
+    camera.far = far * 6;
+    camera.setViewOffset(w, h, -ox * w, -oy * h, w, h);
+    camera.updateMatrixWorld();
+  }
+
+  /** The Earth first, while it can be seen, and the town over it. */
+  private paint(pose: Pose, globe: Globe | null) {
+    const { renderer: gl, camera } = this;
+    gl.clear();
+    if (globe) {
+      this.aim(pose, 1000);
+      gl.render(globe.scene, camera);
+      gl.clearDepth();
+    }
+    this.aim(pose, 1);
+    gl.render(this.scene, camera);
+  }
 
   private draw(dt: number, still: boolean): boolean {
     if (!this.model || !this.shot) return false;
+    const { calm, flow, hero } = this.options;
     const speaking = this.model.speaking;
     let moving = false;
     for (const f of Object.values(this.view)) moving = f.step(dt) || moving;
     for (const s of this.shops.values()) moving = s.step(dt) || moving;
-    for (const t of this.threads.values()) moving = t.step(dt, speaking, this.options.calm || !this.options.flow || still) || moving;
+    // Nothing is called until the camera is down.
+    const quiet = calm || !flow || still;
+    for (const t of this.threads.values()) moving = t.step(dt, speaking, quiet) || moving;
+    for (const f of [this.tilt.x, this.tilt.y, this.rising]) moving = f.step(dt) || moving;
 
     const { w, h } = this.size;
     const { x, z, far, ox, oy } = this.view;
     this.climb.target = Math.max(0, Math.hypot(x.target - x.value, z.target - z.value) - 2000) * 1.1;
-    if (this.options.calm || still) this.climb.jump(0);
+    if (calm || still) this.climb.jump(0);
     moving = this.climb.step(dt) || moving;
-    const distance = Math.exp(far.value) + this.climb.value;
-    const { camera } = this;
-    const back = distance * Math.cos(PITCH);
-    camera.position.set(x.value + back * Math.sin(YAW), distance * Math.sin(PITCH), z.value + back * Math.cos(YAW));
-    camera.lookAt(x.value, 0, z.value);
-    camera.near = distance * 0.15;
-    camera.far = distance * 6;
-    camera.setViewOffset(w, h, -ox.value, -oy.value, w, h);
-    camera.updateMatrixWorld();
+    const rest = Math.exp(far.value);
+    let pose: Pose = { x: x.value, z: z.value, distance: rest + this.climb.value, pitch: PITCH, yaw: YAW, ox: ox.value / w, oy: oy.value / h };
+    if (this.falling !== null) {
+      this.falling += dt * this.pace;
+      pose = fallPose(this.falling, pose, w / h);
+      moving = this.pace > 0 || moving;
+    }
+    pose.distance *= 1 + 2.4 * this.rising.value ** 1.4;
+    pose.yaw += this.tilt.x.value * 0.045;
+    pose.pitch += this.tilt.y.value * 0.026;
+    const { distance } = pose;
 
     // The drawn part of the town grows with the view, and widens enough to cover an off-centre shot.
-    focus.value.set(x.value, z.value, distance * 0.82);
-    const wide = Math.min(1, Math.max(0, (distance - 5000) / 7000));
+    focus.value.set(pose.x, pose.z, distance * 0.82);
+    const wide = hero?.lite ? between(distance, 12_000, 26_000) : Math.min(1, Math.max(0, (distance - 5000) / 7000));
     for (const line of this.roads) {
       line.u.uOpacity.value = wide;
       line.visible = wide > 0;
     }
+    // From orbit to the street, each thing hands over to the next (metres to the point looked at).
+    const near = hero ? between(distance / rest, 5, 1.7) : 1;
+    shown.value = hero ? between(distance, 75_000, 24_000) : 1;
+    rise.value = hero ? between(distance, 24_000, 7000) : 1;
+    lampPower.value = hero ? between(distance, 95_000, 30_000) * (0.55 + 0.45 * between(distance / rest, 1.3, 4)) : 0;
+    const webbed = wide * between(distance, 420_000, 110_000);
+    for (const line of this.web) {
+      line.u.uOpacity.value = webbed * 0.85;
+      line.visible = webbed > 0.01;
+    }
+    const orbit = between(distance, 20_000, 120_000);
+    const globe = orbit > 0.004 ? this.globe : null;
+    globe?.set(orbit, between(distance, 3.6e6, 8e5), between(distance, 3e6, 4.5e5), between(distance, 3e5, 1.8e6));
+
+    for (const { part, far } of this.upTo) part.visible = distance < far;
 
     // A mark keeps its size on screen however far the camera is, so it stays readable.
     const metresPerPx = (2 * distance * Math.tan((FOV * Math.PI) / 360)) / h;
@@ -411,18 +655,35 @@ export class Town {
     const lit = [...this.shops.values()].sort((a, b) => b.light.value - a.light.value);
     for (const shop of this.shops.values()) {
       shop.line.scale.setScalar(markPx * metresPerPx);
-      shop.apply();
+      shop.apply(near);
     }
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const shop = lit[i];
       lights.at.value[i]!.set(shop?.view.x ?? 0, 7, shop?.view.z ?? 0, shop?.light.value ?? 0);
       if (shop) lights.color.value[i]!.set(shop.tint.r, shop.tint.g, shop.tint.b);
     }
-    for (const t of this.threads.values()) t.apply(markPx * metresPerPx);
+    for (const t of this.threads.values()) t.apply(markPx * metresPerPx, near, metresPerPx);
+    moving = this.ripple(dt, near, metresPerPx, quiet) || moving;
 
-    this.renderer.render(this.scene, camera);
+    // Shared by all the maps on the page, so set for every frame.
+    const gl = this.renderer;
+    const dpr = gl.getPixelRatio();
+    viewport.value.set(w / 2, h / 2);
+    pixels.value = dpr;
+    this.paint(pose, globe);
+    const { camera } = this;
+    this.glow?.render(gl, this.frames % 97, () => {
+      camera.layers.set(GLOW);
+      globe?.glow(true);
+      pixels.value = dpr / 3;
+      // A line is thinner than a pixel of the small picture: twice as wide, it still counts.
+      viewport.value.set(w / 4, h / 4);
+      this.paint(pose, globe);
+      globe?.glow(false);
+      camera.layers.set(0);
+    });
     this.frames += 1;
-    this.canvas.dataset.frames = String(this.frames);
+    gl.domElement.dataset.frames = String(this.frames);
 
     const at = new Vector3();
     const place = (x: number, z: number, y = 0) => {
@@ -430,6 +691,10 @@ export class Town {
       return { x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, behind: at.z > 1 };
     };
     const seen = ({ x, y }: { x: number; y: number }) => x > -80 && x < w + 80 && y > -80 && y < h + 80;
+    if (this.falling !== null && this.falling >= FALL_S && this.pace > 0) {
+      this.falling = null;
+      this.options.onArrive?.();
+    }
     this.options.onLayout({
       w, h,
       mark: { rx: markPx, ry: markPx * Math.sin(PITCH) },
@@ -438,11 +703,26 @@ export class Town {
       // The word arrives with the thread, once the light has passed the middle.
       threads: [...this.threads.values()].map((t) => ({
         id: t.view.id, kind: t.view.kind, // The far end of a long thread can be behind the camera, where a projected point means nothing.
-        points: t.points.map((p) => place(p.x, p.z, p.y)).filter((p) => !p.behind), drawn: t.draw.value > 0.5,
+        points: t.points.map((p) => place(p.x, p.z, p.y)).filter((p) => !p.behind), drawn: t.draw.value > 0.5 && near > 0.5,
       })),
       // Towns and the villages on the way: only once the view is wide enough for them to mean anything.
       places: wide > 0.5 ? this.places.map((p, i) => ({ id: `place-${i}`, town: Boolean(p.town), ...place(p.x, -p.y) })).filter(seen) : [],
     });
     return moving && !still;
+  }
+
+  /** Rings where a phone rings, and a slow pulse where the buyer is until somebody talks. */
+  private ripple(dt: number, near: number, metresPerPx: number, quiet: boolean): boolean {
+    if (!this.ringing || !this.here || !this.model) return false;
+    const call = this.model.threads.find((t) => t.kind === "call" && t.state === "dialing");
+    const shop = call?.status === "ringing" ? this.shops.get(call.to)?.view : undefined;
+    const waiting = !this.model.threads.some((t) => t.state === "connected" || t.state === "yes");
+    const on = !quiet && near > 0;
+    if (on && (shop || waiting)) this.beat += dt;
+    if (shop) this.ringing.position.set(shop.x, 1, shop.z);
+    this.ringing.set(shop && on ? near * 0.6 : 0, this.beat * 0.55, 74 * metresPerPx);
+    this.here.position.set(this.model.origin.x, 1, this.model.origin.z);
+    this.here.set(on && waiting ? near * 0.6 : 0, this.beat * 0.4, 46 * metresPerPx);
+    return on && (Boolean(shop) || waiting);
   }
 }

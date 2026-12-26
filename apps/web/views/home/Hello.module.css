@@ -1,0 +1,157 @@
+/* `--eye`: where the thread's light is on the screen (EYE in Thread.tsx). The greeting to answer in is level with it. */
+.hello { --eye: 66; --pitch: clamp(76px, 12.4vh, 124px); height: 215dvh; }
+.stage { position: sticky; top: 0; height: 100dvh; min-height: 34rem; overflow: clip; }
+/* The point that rings is a place on it (`--fx`, `--fy`: how far across and down the screen). */
+.land { --fx: 0.62; --fy: 0.66; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 900ms linear; }
+.land[data-drawn] { opacity: 1; }
+.place { position: absolute; top: 66%; left: 62%; padding: 0.65rem 0 0 0.75rem; font: 500 0.875rem / 1.4 var(--font); color: var(--ink-1); text-shadow: 0 0 2px var(--ink-900), 0 0 3px var(--ink-900), 0 0 5px var(--ink-900), 0 0 9px var(--ink-900); }
+/* No map, no place. */
+.land:not([data-drawn]) ~ .place { visibility: hidden; }
+.place span { display: block; animation: next 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.stage header { position: absolute; z-index: 1; inset: 0 var(--page) auto; padding-top: clamp(1.75rem, 7vh, 5rem); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 1.5rem; align-items: end; }
+.title { grid-column: 1 / 8; font: 400 var(--text-display) / var(--leading-display) var(--font-display); letter-spacing: -0.016em; text-wrap: balance; }
+/* Level with the answer under it, clear of the rings. */
+.stage header p { grid-column: 9 / -1; margin-left: calc(69.5vw - var(--page) - (100vw - 2 * var(--page) + 1.5rem) * 2 / 3); }
+
+/* Seven greetings on a drum. `--d` is how far each is from the front. */
+.wheel { --turn: 0; position: absolute; inset: 31% 41% 0 var(--page); perspective: 900px; mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
+.word {
+  --d: calc(var(--i) - var(--turn)); --far: max(var(--d), -1 * var(--d));
+  position: absolute; left: 0; top: calc((var(--eye) - 31) / 69 * 100%); display: flex; align-items: center; gap: var(--space-5); height: var(--pitch); margin-top: calc(var(--pitch) / -2);
+  transform-origin: left center; cursor: pointer; white-space: nowrap;
+  transform: translateY(calc(var(--d) * var(--pitch) * (1 - 0.055 * var(--far)))) rotateX(calc(var(--d) * -20deg)) scale(calc(1 - 0.2 * min(var(--far), 1) - 0.05 * var(--far)));
+  opacity: calc(1 - 0.27 * var(--far));
+}
+.word input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.word span { font: 400 clamp(3.25rem, 7.4vw, 7rem) / 1.25 "Tiro Wait", serif; color: var(--ink-3); transition: color var(--time-base) linear; }
+.word span:lang(en) { font-family: var(--font-display); letter-spacing: -0.02em; }
+.word span:is(:lang(mr), :lang(hi)) { font-family: "Tiro Marathi", "Tiro Wait", serif; }
+.word span:is(:lang(ta), :lang(te), :lang(kn), :lang(bn)) { font-family: Hello, serif; font-size: clamp(2.875rem, 6vw, 5.75rem); }
+.word small { font: 420 var(--text-small) / 1.4 var(--font); color: var(--ink-3); opacity: 0; transition: opacity var(--time-base) linear; }
+.word[data-level] span { color: var(--ink-1); }
+.word[data-level] small { opacity: 1; }
+.word:hover span { color: var(--ink-1); }
+.word:has(:focus-visible) { outline: 2px solid var(--sodium); outline-offset: -6px; }
+
+/* The call, waiting. */
+.wire { position: absolute; top: calc(var(--eye) * 1%); left: 44%; right: 38%; height: 0; border-top: 1.5px dashed var(--ink-400); }
+.wire::after { content: ""; position: absolute; inset: -1.75px 0 auto; height: 2px; background: var(--sodium); transform: scaleX(0); transform-origin: right; transition: transform 420ms cubic-bezier(0.3, 0, 0.2, 1); }
+.node { position: absolute; top: calc(var(--eye) * 1%); left: 62%; }
+.node::before { content: ""; position: absolute; width: 13px; height: 13px; margin: -6.5px; border-radius: 50%; background: var(--sodium); }
+.node i { position: absolute; width: 150px; height: 150px; margin: -75px; border: 1.5px solid var(--sodium); border-radius: 50%; opacity: 0; animation: ring 2.4s ease-out infinite; }
+/* Two rings close together and a pause: a phone here rings in pairs. */
+.node i:nth-child(2) { animation-delay: 320ms; }
+.node i:nth-child(3) { animation-delay: 640ms; }
+@keyframes ring { 0% { transform: scale(0.08); opacity: 0.95; } 55%, 100% { transform: scale(1); opacity: 0; } }
+
+.answer { position: absolute; top: calc(var(--eye) * 1%); left: 69.5%; right: var(--page); color: var(--ink-1); }
+.answer:has(.go) { translate: 0 -5.1rem; }
+.kicker { margin-bottom: var(--space-4); font-size: var(--text-small); color: var(--ink-3); }
+.kicker b { font-weight: 420; color: var(--sodium); animation: wait 1.2s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: 0.45; } }
+.go { position: relative; width: 100%; min-height: 84px; padding: var(--space-3) var(--space-5); border-radius: var(--radius-cut); background: var(--sodium); color: var(--ink-900); font-size: clamp(1.125rem, 1.5vw, 1.4375rem); font-weight: 600; line-height: 1.25; text-align: center; overflow: clip; animation: call 2.4s ease-out infinite, dip 4.8s ease-in-out infinite; }
+.stage:not([data-quiet]) .go:hover { background: var(--marigold); }
+.go span { display: block; animation: next 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes next { from { opacity: 0; transform: translateY(0.7em); } }
+.press { position: relative; }
+/* One press to every two pairs of rings. */
+.hand { position: absolute; z-index: 1; left: 79%; top: 56%; width: 30px; pointer-events: none; transform-origin: 4px 2px; animation: reach 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite; }
+.hand svg { display: block; width: 100%; }
+.hand path { fill: var(--ink-1); stroke: var(--ink-900); stroke-width: 1.6; stroke-linejoin: round; }
+@keyframes reach {
+  0%, 6% { opacity: 0; transform: translate(-9rem, 6.5rem); }
+  16% { opacity: 1; }
+  40%, 45% { transform: none; }
+  48% { transform: scale(0.8); }
+  53%, 68% { opacity: 1; transform: none; }
+  84%, 100% { opacity: 0; transform: translate(2rem, 3.5rem); }
+}
+.tap { position: absolute; left: calc(79% + 4px); top: calc(56% + 2px); width: 13rem; height: 13rem; margin: -6.5rem; border-radius: 50%; background: var(--ink-900); opacity: 0; animation: tap 4.8s ease-out infinite; }
+@keyframes tap { 0%, 46.9% { opacity: 0; transform: scale(0); } 47% { opacity: 0.34; transform: scale(0); } 64%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes dip { 0%, 45%, 53%, 100% { transform: none; } 48% { transform: scale(0.965); } }
+/* The reader's own pointer is there: no need for this one. */
+.press:is(:hover, :focus-within) :is(.hand, .tap) { animation: none; opacity: 0; }
+@media (hover: none) {
+  .hand { width: 34px; height: 34px; margin: -15px 0 0 -13px; transform-origin: center; border: 2px solid var(--ink-900); border-radius: 50%; background: color-mix(in srgb, var(--ink-1) 82%, transparent); }
+  .hand svg { display: none; }
+}
+/* In step with the rings. */
+@keyframes call { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sodium) 55%, transparent); } 45%, 100% { box-shadow: 0 0 0 16px transparent; } }
+
+/* Answered in another one: no ringing, but any greeting can still be answered. */
+.stage[data-quiet] .node i { animation: none; }
+.stage[data-quiet] .go { animation: none; background: none; border: 1.5px solid var(--sodium); color: var(--sodium); }
+/* A finger leaves its hover behind. */
+@media (hover: hover) { .stage[data-quiet] .go:hover { background: var(--sodium); color: var(--ink-900); } }
+.stage[data-quiet] .word:has(:checked) span { color: var(--sodium); }
+
+/* Answered: the line is up, the other greetings step back, and the rings stop. */
+.stage[data-answered] .wire::after { transform: none; }
+.stage[data-answered] .node i { animation: ring 700ms ease-out 1 both; }
+.stage[data-answered] .word { opacity: calc(0.34 - 0.09 * var(--far)); transition: opacity var(--time-slow) linear; }
+.stage[data-answered] .word:has(:checked) { opacity: 1; }
+.stage[data-answered] .word:has(:checked) span { color: var(--sodium); }
+.stage[data-answered] .answer { top: auto; bottom: calc((100 - var(--eye)) * 1% - 8.5rem); animation: up 420ms cubic-bezier(0.2, 0.7, 0.2, 1) 260ms both; }
+@keyframes up { from { opacity: 0; transform: translateY(18px); } }
+.line { margin-top: var(--space-4); font-size: calc(var(--text-quote) * 0.78); overflow-wrap: anywhere; }
+.line:not(:lang(en)) { font-size: calc(var(--text-quote) * 0.64); }
+.gloss { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
+.source { margin-top: var(--space-2); font-size: var(--text-small); color: var(--ink-3); }
+.then { margin-top: var(--space-4); }
+
+/* The question has its answer: the room is for that. */
+@media (min-width: 760px) {
+  .stage header p { transition: opacity var(--time-base) linear; }
+  .stage[data-answered] header p { opacity: 0; }
+  /* The longest word of the Tamil line has to fit the column whole. */
+  .line:not(:lang(en)) { font-size: clamp(1rem, 1.5vw, calc(var(--text-quote) * 0.64)); }
+}
+@media (min-width: 760px) and (max-width: 1100px) { .wire { left: 51%; } .word { gap: var(--space-3); } .place { left: auto; right: 38%; padding: 0.65rem 0.75rem 0 0; } }
+
+@media (max-width: 759px) {
+  .hello { --eye: 56; --pitch: 68px; }
+  .stage header { padding-top: 3.25rem; }
+  .title, .stage header p { grid-column: 1 / -1; }
+  .stage header p { margin-left: 0; margin-top: var(--space-3); font-size: 1rem; line-height: 1.45; }
+  .wheel { inset: 31dvh 0 auto calc(var(--page) + 1.5rem); height: calc(69dvh - 9rem); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+  .word { top: calc((var(--eye) - 31) * 1dvh); gap: var(--space-4); }
+  .word span { font-size: 3.25rem; }
+  .word span:is(:lang(ta), :lang(te), :lang(kn), :lang(bn)) { font-size: 2.75rem; }
+  .node { top: calc(var(--eye) * 1dvh); left: calc(var(--page) * 0.35); }
+  .node i { width: 110px; height: 110px; margin: -55px; }
+  .land { --fx: 0.76; --fy: 0.41; height: 100dvh; }
+  .place { top: 41dvh; left: 76%; font-size: 0.8125rem; padding: 0.5rem 0 0 0.6rem; }
+  .wire { top: calc(var(--eye) * 1dvh); left: calc(var(--page) * 0.35); right: auto; width: calc(var(--page) * 0.65 + 0.9rem); }
+  .wire::after { transform-origin: left; }
+  .answer, .stage[data-answered] .answer { top: auto; bottom: var(--space-5); left: var(--page); }
+  .answer:has(.go) { translate: none; }
+  .kicker { margin-bottom: var(--space-3); }
+  .go { min-height: 64px; font-size: 1.1875rem; }
+  /* The answer needs the room under the greeting. Turning brings the others back. */
+  .stage[data-answered] .word:not(:has(:checked)) { opacity: 0; pointer-events: none; }
+  .stage[data-answered] .answer { top: calc(var(--eye) * 1dvh + 3rem); bottom: auto; left: calc(var(--page) + 1.5rem); }
+  .then { margin-top: var(--space-3); }
+}
+/* A short phone: the words before the picture of them. */
+@media (max-width: 759px) and (max-height: 780px) {
+  .stage[data-answered] .answer :is(.kicker, [role="status"] > svg) { display: none; }
+  .line { margin-top: 0; }
+  .gloss { margin-top: var(--space-2); }
+}
+
+/* No wheel to turn: the greetings are a list, all of them in sight. */
+@media (prefers-reduced-motion: reduce) {
+  .hello { height: auto; }
+  .stage { position: relative; height: auto; min-height: 0; padding-bottom: var(--space-7); }
+  .stage header { position: relative; inset: auto; padding-inline: var(--page); }
+  .wheel { position: relative; inset: auto; width: 52%; margin: var(--space-6) 0 0 var(--page); mask-image: none; perspective: none; }
+  .word, .stage[data-answered] .word:not(:has(:checked)) { position: relative; top: auto; margin: 0; transform: none; opacity: 1; pointer-events: auto; }
+  .word small, .word[data-level] small { opacity: 1; }
+  .word[data-level] span { color: var(--ink-3); }
+  .wire, .node, .press, .place { display: none; }
+  .answer, .stage[data-answered] .answer { top: 38%; bottom: auto; padding: 0; animation: none; }
+  @media (max-width: 759px) {
+    .wheel { width: auto; margin-right: var(--page); }
+    .answer, .stage[data-answered] .answer { position: relative; top: auto; left: auto; right: auto; margin: var(--space-5) var(--page) 0; }
+  }
+}

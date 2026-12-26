@@ -43,8 +43,8 @@ export function ReplayView({ events, others }: { events: RunEvent[]; others: Rec
 
   const search = others.find((o) => o.id === "phaltan-net-found");
   const more = (
-    <nav className={css.more} data-on={state.summary ? "paper" : "dark"} aria-label={t("replay.more")}>
-      <LinkButton href="/try" look="main" on={state.summary ? "paper" : "dark"}>{t("replay.try")}</LinkButton>
+    <nav className={css.more} aria-label={t("replay.more")}>
+      <LinkButton href="/try" look="main">{t("replay.try")}</LinkButton>
       <p>{t("replay.more")}</p>
       <ul>
         {others.filter((o) => !o.test).map((o) => (

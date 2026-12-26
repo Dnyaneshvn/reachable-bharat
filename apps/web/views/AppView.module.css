@@ -1,0 +1,31 @@
+.app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(26rem, 1fr); }
+.map { position: relative; min-width: 0; overflow: hidden; }
+.top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.brand { font-size: 1.3125rem; text-decoration: none; }
+.credit { left: var(--space-5); bottom: var(--space-3); }
+
+/* A page of the notebook: a line down the margin, numbers and marks on it, everything written to its right. */
+.column { --number: 14px; --rail: 50px; --text: 86px; --right: var(--space-6); position: relative; display: flex; flex-direction: column; min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-400) transparent; border-left: 1px solid var(--hair); background: linear-gradient(var(--hair), var(--hair)) var(--rail) 0 / 1px 100% no-repeat local, var(--ink-800); outline: none; }
+.app[data-stage="result"] .column { background: var(--ink-800); }
+.bar { position: sticky; top: 0; z-index: 2; flex: none; display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--right) 0 var(--text); background: linear-gradient(var(--hair), var(--hair)) calc(var(--rail)) 0 / 1px 100% no-repeat, var(--ink-800); font-size: var(--text-small); }
+.app[data-stage="result"] .bar { padding-left: var(--right); background: var(--ink-800); }
+.bar button { min-height: 44px; color: var(--ink-2); }
+.bar button:hover { color: var(--ink-1); text-decoration: underline; text-underline-offset: 4px; }
+
+.player { position: sticky; bottom: 0; z-index: 2; flex: none; display: flex; align-items: center; gap: var(--space-3); margin-top: auto; padding: 0 var(--right) 0 var(--text); background: var(--ink-900); border-top: 1px solid var(--hair); font-size: var(--text-small); }
+.player p { margin-right: auto; color: var(--ink-3); }
+.player button { min-width: 36px; height: 44px; text-align: center; font-family: var(--font-mono); color: var(--ink-3); }
+.player button[aria-pressed="true"] { color: var(--ink-1); box-shadow: inset 0 -2px var(--ink-1); }
+.player .play { display: grid; place-items: center; color: var(--sodium); }
+.play svg { width: 20px; fill: currentColor; }
+
+@media (max-width: 1080px) and (min-width: 760px) { .app { grid-template-columns: minmax(0, 1fr) minmax(24rem, 1fr); } .column { --right: var(--space-5); } }
+@media (max-width: 759px) {
+  .app { grid-template: 40% minmax(0, 1fr) / minmax(0, 1fr); }
+  .top { padding: 5px var(--space-4) var(--space-3); background: linear-gradient(color-mix(in srgb, var(--ink-900) 88%, transparent) 55%, transparent); }
+  .brand { font-size: 1.1875rem; }
+  .credit { left: var(--space-4); bottom: var(--space-1); font-size: 0.625rem; }
+  .column { --number: 9px; --rail: 36px; --text: 62px; --right: var(--space-4); border-left: 0; border-top: 1px solid var(--hair); }
+  .bar { padding-top: 0; }
+  .player { padding-left: var(--space-4); }
+}

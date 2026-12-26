@@ -19,8 +19,9 @@ export const viewport = { value: new Vector2(1, 1) };
 const vertex = /* glsl */ `
   attribute vec3 a; attribute vec3 b; attribute vec3 span; attribute vec2 dist;
   uniform vec2 uView; uniform float uWidth; uniform float uCore;
-  varying float vT; varying float vAcross; varying float vHalf; varying float vDist;
+  varying float vT; varying float vAcross; varying float vHalf; varying float vDist; varying float vFar;
   void main() {
+    vFar = length(mix(a, b, position.x).xz);
     vec4 pa = projectionMatrix * modelViewMatrix * vec4(a, 1.0);
     vec4 pb = projectionMatrix * modelViewMatrix * vec4(b, 1.0);
     vec2 dir = pb.xy / pb.w * uView - pa.xy / pa.w * uView;
@@ -40,8 +41,8 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   uniform vec3 uColor; uniform float uOpacity; uniform float uDraw; uniform float uCore;
-  uniform vec2 uDash; uniform float uHalf; uniform float uPulse; uniform float uPhase; uniform float uFlow; uniform vec2 uTrim;
-  varying float vT; varying float vAcross; varying float vHalf; varying float vDist;
+  uniform vec2 uDash; uniform float uHalf; uniform float uPulse; uniform float uPhase; uniform float uFlow; uniform vec2 uTrim; uniform float uReach;
+  varying float vT; varying float vAcross; varying float vHalf; varying float vDist; varying float vFar;
   void main() {
     if (vT < uTrim.x || vT > 1.0 - uTrim.y) discard;
     if (vT > uDraw || uHalf * vHalf > 1.5) discard;
@@ -53,7 +54,7 @@ const fragment = /* glsl */ `
     float along = fract((uFlow >= 0.0 ? vT : 1.0 - vT) * 1.6 - uPhase);
     float packet = smoothstep(0.55, 0.97, along) * (1.0 - smoothstep(0.97, 1.0, along));
     float light = mix(1.0, 0.22 + 1.1 * packet, uPulse);
-    gl_FragColor = vec4(uColor, (body + halo) * uOpacity * light * mix(1.0, 0.34, uHalf * vHalf));
+    gl_FragColor = vec4(uColor, (body + halo) * uOpacity * light * mix(1.0, 0.34, uHalf * vHalf) * (uReach > 0.0 ? 1.0 - smoothstep(0.35, 1.0, vFar / uReach) : 1.0));
     #include <colorspace_fragment>
   }
 `;
@@ -103,6 +104,8 @@ export class Line extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
         uPhase: { value: 0 },
         uFlow: { value: 1 },
         uTrim: { value: new Vector2() },
+        /** Metres from the middle of the map at which it is gone. 0: never. */
+        uReach: { value: 0 },
       },
     }));
     // The instances aren't in the base geometry's bounds, so three would cull lines that are on screen.
@@ -112,7 +115,7 @@ export class Line extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
 
   get u() {
     return this.material.uniforms as Record<
-      "uWidth" | "uOpacity" | "uDraw" | "uHalf" | "uPulse" | "uPhase" | "uFlow", { value: number }
+      "uWidth" | "uOpacity" | "uDraw" | "uHalf" | "uPulse" | "uPhase" | "uFlow" | "uReach", { value: number }
     > & { uColor: { value: Color }; uTrim: { value: Vector2 }; uDash: { value: Vector2 } };
   }
 

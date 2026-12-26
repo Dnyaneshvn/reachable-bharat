@@ -2,51 +2,39 @@
 .ring svg { display: block; width: 100%; height: 100%; }
 .track { fill: none; stroke: var(--ink-700); stroke-width: 0.035; }
 .fill {
-  fill: none; stroke: var(--ink-300); stroke-width: 0.06;
+  fill: none; stroke: var(--ink-2); stroke-width: 0.06;
   stroke-dashoffset: var(--rest);
   animation: fill var(--spring-data-time) var(--spring-data) both;
 }
 .ring[data-verdict="yes"] .fill { stroke: var(--leaf); }
 /* Never reached: a hollow, broken ring. There is nothing to fill it with. */
-.ring[data-verdict="unknown"] .track { stroke: var(--ink-300); stroke-dasharray: 0.12 0.1; }
+.ring[data-verdict="unknown"] .track { stroke: var(--ink-2); stroke-dasharray: 0.12 0.1; }
 @keyframes fill { from { stroke-dashoffset: var(--full); } }
 .inside { position: absolute; inset: 13%; }
 
+/* The line under a finished call, in the colour of its answer. It is drawn from the left, like the last stroke of a sum. */
 .slip {
-  --focus: var(--carbon);
-  display: flex; align-items: center; gap: var(--space-5);
-  padding: var(--slip-pad);
-  color: var(--carbon);
-  background: var(--paper) linear-gradient(var(--paper-line), var(--paper-line)) 0 calc(100% - 14px) / 100% 1px no-repeat;
-  animation: slide var(--spring-ui-time) var(--spring-ui) 650ms both;
+  --tone: var(--ink-2);
+  position: relative; display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4);
+  padding: var(--slip-pad, var(--space-4) 0);
+  animation: appear var(--time-slow) linear 500ms both;
 }
-@keyframes slide { from { opacity: 0; transform: translateY(24px); } }
+.slip[data-verdict="yes"] { --tone: var(--leaf); }
+.slip::before { content: ""; position: absolute; inset: 0 0 auto; height: 1.5px; background: var(--tone); transform-origin: left; animation: line 700ms cubic-bezier(0.3, 0, 0.2, 1) 500ms both; }
+.slip[data-verdict="unknown"]::before { height: 0; border-top: 1.5px dashed var(--tone); background: none; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes line { from { transform: scaleX(0); } }
+.sign { width: 60px; }
 .lines { min-width: 0; font-size: var(--text-small); line-height: var(--leading-small); }
-.shop { font-size: var(--text-body); font-weight: 600; font-stretch: 105%; }
-
-.stamp {
-  flex: none; display: flex; align-items: center; gap: var(--space-3);
-  padding: 7px 14px 7px 8px;
-  border: 2px solid; border-radius: var(--radius-cut);
-  outline: 1px solid; outline-offset: 2px;
-  rotate: -3deg; mix-blend-mode: multiply;
-  animation: press var(--spring-stamp-time) var(--spring-stamp) 900ms both;
-}
-@keyframes press { from { opacity: 0; scale: 1.35; } }
-.stamp[data-verdict="yes"] { color: var(--leaf-ink); }
-/* "No" is an answer, not an alarm: one thin line, faded ink. */
-.stamp[data-verdict="no"] { color: var(--kumkum-ink); border-width: 1px; outline: 0; }
-.stamp[data-verdict="no"] .stampMark svg { stroke-width: 0.9px; }
-.stamp[data-verdict="unknown"] { color: var(--ink-400); border-style: dashed; outline-style: dashed; }
-.stampMark { width: 48px; height: 48px; }
-.stampMark svg { color: inherit; stroke-width: 1.4px; }
-.stamp p { display: grid; line-height: 1.1; }
-.stamp strong { white-space: nowrap; font: 400 1.5rem / 1.15 var(--font-display); }
-.stamp small { font: 460 0.8125rem / 1.25 var(--font); font-stretch: 92%; white-space: nowrap; }
-.stamp span { font: 500 1.0625rem / 1.3 var(--font-mono); }
+.answer { font: 400 1.875rem / 1.2 var(--font-display); color: var(--tone); }
+.answer small { margin-left: 0.6em; font: 460 var(--text-small) / 1.2 var(--font); white-space: nowrap; }
+.shop { font-size: var(--text-body); font-weight: 560; color: var(--ink-1); }
+.shop small { display: inline; margin-left: 0.5em; color: var(--ink-3); }
+.note { color: var(--ink-2); }
+.price { font: 500 2rem / 1 var(--font-mono); letter-spacing: -0.03em; color: var(--ink-1); }
 @media (max-width: 759px) {
-  .stampMark { width: 38px; height: 38px; }
-  .stamp { gap: var(--space-2); padding-right: 10px; }
-  .stamp strong { font-size: 1.1875rem; }
-  .stamp span { font-size: 0.9375rem; }
+  .slip { grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-3); }
+  .sign { width: 44px; }
+  .answer { font-size: 1.5rem; }
+  .price { font-size: 1.5rem; }
 }

@@ -1,0 +1,9 @@
+.pausing svg { display: block; width: 15rem; height: 2.75rem; overflow: visible; fill: none; stroke: var(--sodium); stroke-width: 1.5; }
+.pausing rect { fill: var(--marigold); stroke: none; }
+.pausing .way { stroke: var(--ink-400); stroke-dasharray: 2 5; }
+.thread, .mark { stroke-dasharray: 1 1; animation: out 3.6s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
+.mark { stroke-width: 1.2; animation-name: half; }
+.pausing p { margin-top: var(--space-2); }
+@keyframes out { 0% { stroke-dashoffset: 1; opacity: 1; } 35%, 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes half { 0%, 32% { stroke-dashoffset: 1; opacity: 1; } 62%, 82% { stroke-dashoffset: 0.4; opacity: 1; } 100% { stroke-dashoffset: 0.4; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .thread, .mark { animation: none; stroke-dashoffset: 0; } .mark { stroke-dashoffset: 0.4; } }

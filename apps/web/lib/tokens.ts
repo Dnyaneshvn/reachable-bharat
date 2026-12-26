@@ -7,21 +7,20 @@ export const color = {
   "ink-900": "#14110F",
   "ink-800": "#1D1916",
   "ink-700": "#2A2420",
+  /** 3.0:1 on `ink-900`, below WCAG AA: for strokes only. */
   "ink-400": "#6B5F55",
-  /** Added: secondary text on dark. `ink-400` is 3.0:1 on `ink-900`, below WCAG AA, so it is for strokes. */
-  "ink-300": "#A8998A",
+  /** The three inks for words on the dark ground. Headlines and quoted speech. */
+  "ink-1": "#ECE4D6",
+  /** Body text. */
+  "ink-2": "#B9AE9C",
+  /** Labels, captions, credits. The brief said about #7D7466, which is 4.1:1 on `ink-900`; this passes AA. */
+  "ink-3": "#8F8576",
+  /** Hairlines on dark: `ink-1` at 12%. */
+  hair: "#ECE4D61F",
   sodium: "#FFB547",
   marigold: "#F28C28",
   leaf: "#7CC47F",
-  /** Added: `leaf` as stamp ink. On `paper`, `leaf` itself is 1.8:1. */
-  "leaf-ink": "#2F6B3A",
   kumkum: "#D9483B",
-  /** Added: `kumkum` as an old, faded stamp ink. For "no", which is an answer and not an alarm. */
-  "kumkum-ink": "#8F4A40",
-  paper: "#F3ECDF",
-  /** Added: ruled lines on paper. */
-  "paper-line": "#D5C9B4",
-  carbon: "#1F3A5F",
 } as const;
 export type ColorToken = keyof typeof color;
 
@@ -32,8 +31,11 @@ export const type = {
   body: [16, 17, 1.5],
   line: [19, 22, 1.42],
   title: [24, 32, 1.15],
-  heading: [29, 46, 1.14],
-  display: [38, 68, 1.12],
+  /** The landing below its first screen: running text, quoted speech, and one very large headline a section. */
+  read: [18, 20, 1.55],
+  quote: [26, 40, 1.24],
+  display: [38, 68, 1.08],
+  mega: [46, 104, 1],
 } as const;
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 72 } as const;
@@ -52,8 +54,6 @@ export const spring = {
   ui: { omega: 22, damping: 1 },
   data: { omega: 9, damping: 1 },
   camera: { omega: 1.7, damping: 1 },
-  /** The rubber stamp coming down is the one thing that lands with weight. */
-  stamp: { omega: 26, damping: 0.72 },
 } as const satisfies Record<string, SpringSpec>;
 
 /** Position at `t` seconds of a spring going from 0 to 1. */

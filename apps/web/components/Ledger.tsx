@@ -1,72 +1,106 @@
 "use client";
 
 import { ranked, type LeadView, type RunState } from "@reachable/run";
-import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { runLang, shopName, townName, type Translate, type UiLang } from "@/lib/i18n/index.ts";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
+import { rupees, runLang, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
+import type { Speaks } from "@/lib/speaks/index.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Button } from "./Button.tsx";
 import css from "./Ledger.module.css";
+import { Mark } from "./Mark.tsx";
 import { ShopName } from "./ShopName.tsx";
-import { Stamp } from "./Verdict.tsx";
+import { Answer, VerdictRing } from "./Verdict.tsx";
 
 /**
- * The answer, written up as a page of the shop ledger. `children` goes under the page's last line.
- * `top` shows only the first rows and no summary: a corner of the page, for the landing.
+ * What the search came to. The shop to go to is most of it: its mark with how sure we are around it, the name, the price.
+ * Everyone else who was called is a line each. `children` goes under the last line. `top` is a short one, for the landing.
+ * `under` goes with each shop: its call, to play back.
  */
-export function Ledger({ state, t, top, children }: { state: RunState; t: Translate; top?: number; children?: ReactNode }) {
+export function Ledger({ state, t, top, under, children }: { state: RunState; t: Translate; top?: number; under?(lead: LeadView): ReactNode; children?: ReactNode }) {
   const { summary, brief, started } = state;
   if (!summary) return null;
   const all = ranked(state);
   const picks = new Set(summary.picks.map((p) => p.lead_id));
   const called = all.filter((l) => l.verdict);
+  const [found, rest] = [called.filter((l) => picks.has(l.lead_id)), called.filter((l) => !picks.has(l.lead_id))];
   const skipped = all.filter((l) => !l.verdict);
   const date = new Date(started?.at ?? summary.at).toLocaleDateString(`${t.lang}-IN-u-nu-latn`, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
-  const Title = top ? "h4" : "h1";
+  const [Title, Name] = top ? ["h4", "h5"] as const : ["h1", "h2"] as const;
   const inBuyersWords = t.lang !== "en";
+  const lang = runLang(state);
   return (
-    <article className={css.page} data-top={top ? "" : undefined} aria-labelledby="ledger-title">
+    <article className={css.result} data-top={top ? "" : undefined} aria-labelledby="ledger-title">
       <header className={css.head}>
-        <p>{t("ledger.title")}</p>
+        <Title id="ledger-title">{t.lang === "en" ? brief?.item_en ?? brief?.item : brief?.item}</Title>
         <p>{townName(brief?.area.name ?? "", t.lang)}, {date}</p>
       </header>
-      <Title id="ledger-title" className={css.title}>{t.lang === "en" ? brief?.item_en ?? brief?.item : brief?.item}</Title>
+      {found.map((lead) => <Pick key={lead.lead_id} lead={lead} lang={lang} Name={Name} t={t}>{under?.(lead)}</Pick>)}
       {!top && <div className={css.summary}>
         <p lang={inBuyersWords ? summary.lang : "en"}>{inBuyersWords ? summary.text : summary.text_en}</p>
         {inBuyersWords && <p lang="en" className={css.gloss}>{summary.text_en}</p>}
+        <ReadAloud url={summary.audio_url} t={t} />
       </div>}
-      {!top && <ReadAloud url={summary.audio_url} t={t} />}
-      <table className={css.rows}>
+      {rest.length > 0 && <table className={css.rows}>
         <thead>
-          <tr><th scope="col">{t("ledger.shop")}</th><th scope="col">{t("ledger.distance")}</th><th scope="col"><HowSure t={t} /></th></tr>
+          <tr>
+            <th scope="col">{t(found.length > 0 ? "ledger.others" : "ledger.called")}</th>
+            <th scope="col"><span className="sr-only">{t("ledger.title")}</span></th>
+            <th scope="col">{t("ledger.distance")}</th><th scope="col"><HowSure t={t} /></th>
+          </tr>
         </thead>
-        <tbody>
-          {called.slice(0, top).map((lead, i) => <Row key={lead.lead_id} lead={lead} lang={runLang(state)} picked={picks.has(lead.lead_id)} i={i} t={t} />)}
-        </tbody>
-      </table>
+        <tbody>{rest.slice(0, top).map((lead) => {
+          const more = under?.(lead);
+          return <Fragment key={lead.lead_id}><Row lead={lead} t={t} />{more && <tr className={css.under}><td colSpan={4}>{more}</td></tr>}</Fragment>;
+        })}</tbody>
+      </table>}
       {!top && skipped.length > 0 && (
         <p className={css.skipped}>{t.count("ledger.notcalled", skipped.length, { shops: skipped.map((l) => shopName(l.shop, t.lang)).join(", ") })}</p>
       )}
-      {children}
+      {children && <div className={css.after}>{children}</div>}
     </article>
   );
 }
 
-function Row({ lead, lang, picked, i, t }: { lead: LeadView; lang: UiLang; picked: boolean; i: number; t: Translate }) {
+const km = (lead: LeadView) => (lead.road_km === undefined ? "" : `${lead.road_km} km`);
+
+function Pick({ lead, lang, Name, children, t }: { lead: LeadView; lang: Speaks; Name: "h2" | "h5"; children?: ReactNode; t: Translate }) {
   const verdict = lead.verdict!;
   const { has_item, p_yes, price_inr, note } = verdict;
   return (
-    <tr data-picked={picked || undefined} style={{ "--i": i } as CSSProperties}>
+    <section className={css.pick} data-verdict={has_item}>
+      <div className={css.ring}><VerdictRing seed={markSeed(lead.run, lead.shop.id)} live={false} verdict={verdict} /></div>
+      <div className={css.who}>
+        <p className={css.answer}><Answer answer={has_item} lang={lang} t={t} /></p>
+        <Name className={css.shop}><ShopName shop={lead.shop} lang={t.lang} /></Name>
+        <p>{lead.shop.place.name}</p>
+        {note && <p lang="en">{note}</p>}
+      </div>
+      {price_inr !== undefined && <p className={css.price}>{rupees(price_inr)}</p>}
+      <dl>
+        {lead.road_km !== undefined && <div><dt>{t("ledger.distance")}</dt><dd>{km(lead)}</dd></div>}
+        {p_yes !== null && <div className={css.sure}><dt><HowSure t={t} /></dt><dd>{Math.round(sure(has_item, p_yes) * 100)}%</dd></div>}
+      </dl>
+      {children && <div className={css.play}>{children}</div>}
+    </section>
+  );
+}
+
+function Row({ lead, t }: { lead: LeadView; t: Translate }) {
+  const { has_item, p_yes, price_inr, note } = lead.verdict!;
+  return (
+    <tr data-verdict={has_item}>
       <th scope="row">
         <div className={css.entry}>
-          <div className={css.stamp}><Stamp seed={markSeed(lead.run, lead.shop.id)} answer={has_item} price={price_inr} lang={lang} t={t} /></div>
+          <Mark small seed={markSeed(lead.run, lead.shop.id)} look={has_item} />
           <div>
-            <p className={css.shop}><ShopName shop={lead.shop} lang={t.lang} /></p>
+            <p className={css.name}><ShopName shop={lead.shop} lang={t.lang} /></p>
             <p className={css.where}>{lead.shop.place.name}</p>
             {note && <p lang="en" className={css.where}>{note}</p>}
           </div>
         </div>
       </th>
-      <td data-label={t("ledger.distance")}>{lead.road_km === undefined ? "" : `${lead.road_km} km`}</td>
+      <td className={css.word}>{t(`verdict.${has_item}`)}{price_inr !== undefined && <span>{rupees(price_inr)}</span>}</td>
+      <td data-label={t("ledger.distance")}>{km(lead)}</td>
       <td className={css.sure}>
         <span className={css.label}><HowSure t={t} /></span>
         {p_yes === null ? <span className={css.unsure}>{t("ledger.notsure")}</span> : `${Math.round(sure(has_item, p_yes) * 100)}%`}</td>
@@ -105,7 +139,7 @@ function ReadAloud({ url, t }: { url: string | undefined; t: Translate }) {
   };
   return (
     <div className={css.read}>
-      <Button on="paper" look="plain" disabled={!url} onClick={toggle} aria-describedby={url ? undefined : "no-audio"}>
+      <Button look="plain" disabled={!url} onClick={toggle} aria-describedby={url ? undefined : "no-audio"}>
         {t(reading ? "ledger.stopReading" : "ledger.read")}
       </Button>
       {url

@@ -7,13 +7,13 @@ import { LiveClock } from "@/lib/run/clock.ts";
 import { LevelTape } from "@/lib/run/levels.ts";
 import { ApiProblem, runEvents, startTry } from "./api.ts";
 import { Meter } from "./meter.ts";
+import { askForMic, micProblem, openRoom, speakInto } from "./room.ts";
 
 export type TryStatus = "idle" | "asking" | "connecting" | "ringing" | "live" | "judging" | "done";
 export type TryProblem =
   | { kind: "mic" | "nomic" | "offline" | "silent" | "lost" }
   | { kind: "busy"; minutes: number };
 
-const TOPIC = "run-events";
 /** The agent should ring within this of us joining the room. */
 const RING_WITHIN_MS = 20_000;
 /** After hanging up, how long the verdict gets to arrive. */
@@ -123,11 +123,7 @@ export function useTryCall() {
     try {
       if (!navigator.mediaDevices?.getUserMedia) return stop(s, "idle", { kind: "nomic" });
       s.meter = new Meter(tape, () => time.now());
-      const [{ Room, RoomEvent, Track }, stream] = await Promise.all([
-        import("livekit-client"),
-        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
-      ]);
-      const mic = stream.getAudioTracks()[0] ?? null;
+      const [mic] = await Promise.all([askForMic(), import("livekit-client")]);
       s.mic = mic;
       if (!s.open || !mic) {
         mic?.stop();
@@ -138,37 +134,27 @@ export function useTryCall() {
       if (!s.open) return;
       s.runId = made.run_id;
 
-      const room = new Room();
-      s.room = room;
-      room
-        .on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
-          if (topic !== TOPIC) return;
-          try {
-            take([JSON.parse(new TextDecoder().decode(payload)) as RunEvent]);
-          } catch (error) {
-            console.error("An event could not be read.", error);
-          }
-        })
-        .on(RoomEvent.TrackSubscribed, (track) => {
-          if (track.kind !== Track.Kind.Audio) return;
-          const el = track.attach();
-          el.hidden = true;
-          document.body.append(el);
+      const room = await openRoom({
+        event: (event) => take([event]),
+        audio(track, _who, el) {
           s.audio.push(el);
-          s.meter?.listen("agent", track.mediaStreamTrack);
-        })
-        .on(RoomEvent.AudioPlaybackStatusChanged, () => setMuffled(!room.canPlaybackAudio))
-        .on(RoomEvent.Reconnected, () => void catchUp().catch(() => {}))
-        .on(RoomEvent.Disconnected, () => {
+          s.meter?.listen("agent", track);
+        },
+        muffled: setMuffled,
+        back: () => void catchUp().catch(() => {}),
+        gone(from) {
           // Ours if `room` was already let go.
-          if (!s.open || s.room !== room) return;
+          if (!s.open || s.room !== from) return;
           s.leave();
           void readEnding();
-        });
+        },
+      });
+      if (!s.open) return;
+      s.room = room;
       s.ring = setTimeout(() => stop(s, "idle", { kind: "silent" }), RING_WITHIN_MS);
       await room.connect(made.live.url, made.live.token);
       if (!s.open || s.room !== room) return;
-      s.pickUp = () => room.localParticipant.publishTrack(mic, { source: Track.Source.Microphone });
+      s.pickUp = () => speakInto(room, mic);
       setStatus((now) => (now === "connecting" ? "ringing" : now));
       // Listening first, then the backlog: nothing falls in between, and the reducer drops duplicates.
       await catchUp().catch(() => {});
@@ -210,9 +196,7 @@ function explain(error: unknown): TryProblem {
   if (error instanceof ApiProblem) {
     return error.kind === "busy" ? { kind: "busy", minutes: Math.max(1, Math.ceil(error.retryAfterS / 60)) } : { kind: "offline" };
   }
-  if (error instanceof DOMException) {
-    if (error.name === "NotAllowedError" || error.name === "SecurityError") return { kind: "mic" };
-    if (error.name === "NotFoundError" || error.name === "NotReadableError") return { kind: "nomic" };
-  }
+  const mic = micProblem(error);
+  if (mic) return { kind: mic };
   return { kind: "offline" };
 }

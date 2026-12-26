@@ -1,14 +1,21 @@
 /**
  * Photographs the site in the installed Chrome, against a running server (`npm run start` or `npm run dev`).
  *
- *   node scripts/shoot.ts poster    public/map/poster*.webp: the empty town the page shows before WebGL loads
+ *   node scripts/shoot.ts poster    public/map/{night,poster}*.webp: what the landing shows before WebGL loads, or instead of it
  *   node scripts/shoot.ts review    design/review/*.png, for the design gate
  *   node scripts/shoot.ts landing   design/review/landing-*.png: every section, desktop and phone, English and Marathi
+ *   node scripts/shoot.ts pricing   only the price, design/review/landing-5b-*.png and pricing-scroll.mp4 (needs ffmpeg)
+ *   node scripts/shoot.ts work      public/map/work*.webp: the same for /app
+ *   node scripts/shoot.ts app       design/review/app-*.png: every state of /app. Build with any NEXT_PUBLIC_API_URL: the calls
+ *                                   to it are answered here
+ *   node scripts/shoot.ts search    design/review/app-search-recorded.mp4: one recorded search from the question to the answer (needs ffmpeg)
  *   node scripts/shoot.ts og        app/opengraph-image.png, the picture in link previews
+ *   node scripts/shoot.ts descent   design/review/descent-*: the flight down, still by still, and filmed (needs ffmpeg)
+ *   node scripts/shoot.ts scroll    only the pass down the page, design/review/descent-scroll.mp4 (needs ffmpeg)
  *   node scripts/shoot.ts film      design/review/01-landing.mp4 (needs ffmpeg)
  */
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,20 +30,28 @@ const SIZES = {
 
 async function open(browser: Browser, size: keyof typeof SIZES, path: string, settle = 1200): Promise<Page> {
   const page = await (await browser.newContext(SIZES[size])).newPage();
+  return visit(page, size, path, settle);
+}
+
+async function visit(page: Page, size: keyof typeof SIZES, path: string, settle: number): Promise<Page> {
   page.on("pageerror", (e) => console.error(`${size} ${path}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") console.error(`${size} ${path}: ${m.text()}`); });
   await page.goto(BASE + path);
-  await page.waitForSelector("[data-ready] canvas[data-frames]", { timeout: 45_000 });
+  // On the ground, unless the flight was asked to hold somewhere.
+  await page.waitForSelector(`[data-ready]${path.includes("fall=") ? "" : ":not([data-falling])"} canvas[data-frames]`, { timeout: 45_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(settle);
   return page;
 }
 
-async function poster(browser: Browser, size: keyof typeof SIZES, name: string) {
-  // Event 7 is the last shop found before the first call: the whole search in view, nothing lit yet.
-  const page = await open(browser, size, "/lab?frame=1&still=1&at=7");
+async function poster(browser: Browser, size: keyof typeof SIZES, name: string, query: string) {
+  const page = await open(browser, size, `/lab?frame=1&still=1&${query}`);
   await page.addStyleTag({ content: "[data-hero] > :not(:first-child), [data-hero] ul { display: none !important }" });
-  const png = (await page.screenshot()).toString("base64");
+  await webp(page, await page.screenshot(), name);
+}
+
+async function webp(page: Page, shot: Buffer, name: string) {
+  const png = shot.toString("base64");
   const webp = await page.evaluate(async (data) => {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
@@ -55,6 +70,11 @@ async function poster(browser: Browser, size: keyof typeof SIZES, name: string) 
 async function film(browser: Browser, query: string, seconds: number, path: string) {
   const page = await open(browser, "desktop", `/lab?${query}`, 0);
   await page.addStyleTag({ content: "nav { display: none !important }" });
+  await roll(page, path, () => page.waitForTimeout(seconds * 1000));
+}
+
+/** Films the page while `act` runs. */
+async function roll(page: Page, path: string, act: () => Promise<unknown>) {
   const cdp = await page.context().newCDPSession(page);
   const dir = await mkdtemp(join(tmpdir(), "film-"));
   const shots: { name: string; at: number }[] = [];
@@ -68,16 +88,73 @@ async function film(browser: Browser, query: string, seconds: number, path: stri
     void cdp.send("Page.screencastFrameAck", { sessionId });
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92 });
-  await page.waitForTimeout(seconds * 1000);
+  await act();
   // Frames still in flight would land in the folder while it is being deleted.
   rolling = false;
   await cdp.send("Page.stopScreencast");
   await Promise.all(writes);
-  const list = shots.map((s, i) => `file '${s.name}'\nduration ${Math.max(0.001, (shots[i + 1]?.at ?? s.at + 0.04) - s.at).toFixed(4)}`);
+  // Without its own frame rate each picture lasts at least 1/25 s, and the film runs slow.
+  const list = shots.map((s, i) => `file '${s.name}'\noption framerate 1000\nduration ${Math.max(0.001, (shots[i + 1]?.at ?? s.at + 0.04) - s.at).toFixed(4)}`);
   await writeFile(join(dir, "list.txt"), list.join("\n"));
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-i", join(dir, "list.txt"), "-vf", "fps=30,format=yuv420p,crop=trunc(iw/2)*2:trunc(ih/2)*2", "-crf", "21", "-movflags", "+faststart", path]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"), "-vf", "fps=30,format=yuv420p,crop=trunc(iw/2)*2:trunc(ih/2)*2", "-crf", "21", "-movflags", "+faststart", path]);
   await rm(dir, { recursive: true });
   console.log(`${path}: ${shots.length} frames`);
+}
+
+/** The flight as a visitor gets it, from the first paint; then a pass down the page behind the thread. */
+async function descent(browser: Browser, out: string) {
+  const page = await (await browser.newContext(SIZES.desktop)).newPage();
+  await roll(page, `${out}/descent.mp4`, async () => {
+    await page.goto(`${BASE}/?lang=${lang}`);
+    await page.waitForSelector("[data-ready]:not([data-falling])", { timeout: 30_000 });
+    await page.waitForTimeout(15_000);
+  });
+  await page.context().close();
+  await scroll(browser, out);
+}
+
+async function scroll(browser: Browser, out: string) {
+  const page = await open(browser, "desktop", `/?lang=${lang}`);
+  await roll(page, `${out}/descent-scroll.mp4`, () => page.evaluate(() => new Promise<void>((done) => {
+    const pace = (document.documentElement.scrollHeight - innerHeight) / 24_000;
+    const hello = document.querySelector("[data-way=hello]")!;
+    let last = performance.now();
+    let wait = 0;
+    let answered = false;
+    const step = (now: number) => {
+      const dt = now - last;
+      last = now;
+      const top = hello.getBoundingClientRect().top;
+      const turning = !answered && top <= 0;
+      // The wheel is turned at a reader's pace. Level with Tamil it rings a little longer, and somebody answers.
+      if (turning && top < -0.46 * innerHeight && wait === 0) {
+        wait = now + 1400;
+        setTimeout(() => { hello.querySelector("button")!.click(); answered = true; wait = performance.now() + 3200; }, 1300);
+      }
+      if (now > wait) scrollBy({ top: dt * (turning ? Math.min(pace, innerHeight / 4500) : pace), behavior: "instant" });
+      if (scrollY + innerHeight < document.documentElement.scrollHeight - 2) requestAnimationFrame(step);
+      else setTimeout(done, 1500);
+    };
+    requestAnimationFrame(step);
+  })));
+  await page.context().close();
+}
+
+async function stills(browser: Browser, size: keyof typeof SIZES, out: string) {
+  const end = size === "phone" ? "-phone" : "";
+  for (const at of ["0", "1.5", "3", "4.5", "6"]) {
+    const page = await open(browser, size, `/lab?frame=1&still=1&lang=${lang}&fall=${at}`, 700);
+    await page.screenshot({ path: `${out}/descent-${at}s${end}.png` });
+    await page.context().close();
+  }
+  const page = await (await browser.newContext(SIZES[size])).newPage();
+  await page.goto(`${BASE}/?lang=${lang}`);
+  await page.waitForSelector("[data-ready]:not([data-falling])", { timeout: 30_000 });
+  await page.waitForTimeout(4600);
+  await page.screenshot({ path: `${out}/descent-live-ringing${end}.png` });
+  await page.waitForTimeout(12_000);
+  await page.screenshot({ path: `${out}/descent-live-talking${end}.png` });
+  await page.context().close();
 }
 
 /** The empty town again, with the name and one line on it. The site's own fonts, so no second copy of them here. */
@@ -86,14 +163,16 @@ async function preview(browser: Browser) {
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.addStyleTag({ content: `
     [data-hero] > :not(:first-child), [data-hero] ul li:not(:has(button)), nav { display: none !important }
-    #og { position: fixed; inset: auto 64px 56px; z-index: 9; color: #F3ECDF; }
+    #og { position: fixed; inset: auto 64px 56px; z-index: 9; color: #ECE4D6; }
     #og::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(75deg, #171310 18%, transparent 62%); }
-    #og b { font: 640 92px/1 var(--font); font-stretch: 122%; letter-spacing: -0.02em; }
-    #og p { max-width: 15em; margin-top: 22px; font: 460 36px/1.3 var(--font); }` });
+    #og [data-logo] { font-size: 88px; }
+    #og [data-logo] * { animation: none !important; }
+    #og p { max-width: 15em; margin-top: 22px; font: 400 38px/1.2 var(--font-display); }` });
   await page.evaluate(() => {
     const og = document.createElement("div");
     og.id = "og";
-    og.innerHTML = "<b>Reachable</b><p>It phones the shops near you and asks for what you need.</p>";
+    og.innerHTML = "<p>It phones the shops near you and asks for what you need.</p>";
+    og.prepend(document.querySelector("[data-logo]")!.cloneNode(true));
     document.body.append(og);
   });
   await page.waitForTimeout(1500);
@@ -114,8 +193,26 @@ const REVIEW: [name: string, path: string][] = [
 ];
 
 /** One pass down the landing, as a reader would go: sections in full, and the map at the end of each step. */
+/** The three plans, all lit. */
+async function pricing(page: Page, path: string) {
+  // Taller, so that the whole section and the light are in one picture: a picture of the element alone would scroll away from it.
+  const { width, height } = page.viewportSize()!;
+  const wide = width >= 760;
+  if (wide) await page.setViewportSize({ width, height: 1300 });
+  for (let k = 0; k < 6; k++) {
+    // More than once: the page above can still change height as it comes past.
+    await page.evaluate(() => scrollBy({ top: document.querySelector("[data-way=plans]")!.getBoundingClientRect().bottom - innerHeight * (innerWidth < 760 ? 0.6 : 0.86), behavior: "instant" }));
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(3200);
+  if (wide) await page.screenshot({ path });
+  else await page.locator("section:has(> [data-way=plans])").screenshot({ path });
+  await page.setViewportSize({ width, height });
+}
+
 async function landing(browser: Browser, size: keyof typeof SIZES, lang: string, out: string) {
-  const page = await open(browser, size, `/?lang=${lang}`);
+  // As a reader leaves it: the English page with the calls in Tamil, the Marathi page in Marathi.
+  const page = await open(browser, size, `/?lang=${lang}&speaks=${lang === "en" ? "ta" : lang}`);
   const save = (name: string) => `${out}/landing-${name}-${lang}${size === "phone" ? "-phone" : ""}.png`;
   await page.screenshot({ path: save("1-hero") });
   const section = async (name: string, css: string) => {
@@ -124,7 +221,16 @@ async function landing(browser: Browser, size: keyof typeof SIZES, lang: string,
     await page.waitForTimeout(1900);
     await el.screenshot({ path: save(name) });
   };
-  await section("2-problem", "main > section:nth-of-type(1)");
+  await page.evaluate(() => {
+    const r = document.querySelector("[data-way=hello]")!.getBoundingClientRect();
+    const all = [...document.querySelectorAll<HTMLInputElement>("[data-way=hello] input")];
+    scrollBy({ top: r.top + (all.findIndex((i) => i.checked) / (all.length - 1)) * (r.height - innerHeight), behavior: "instant" });
+  });
+  await page.waitForSelector("[data-way=hello] canvas[data-drawn]", { timeout: 20_000 });
+  await page.waitForTimeout(2600);
+  await page.screenshot({ path: save("1b-hello-answered") });
+  await section("2-problem", "main > div:last-of-type > section:nth-of-type(2)");
+  await section("3-how-0-title", "#how > header");
   for (const [i, step] of ["near", "refer", "ask", "ledger"].entries()) {
     // In two moves, so that the second map is there and the camera has somewhere to come from.
     for (const part of [0.2, 0.74]) {
@@ -138,10 +244,106 @@ async function landing(browser: Browser, size: keyof typeof SIZES, lang: string,
     }
     await page.screenshot({ path: save(`3-how-${i + 1}`) });
   }
-  await section("4-hard", "main > section:nth-of-type(3)");
-  await section("5-sarvam", "main > section:nth-of-type(4)");
-  await section("6-watch", "main > section:nth-of-type(5)");
+  await section("4-hard", "main > div:last-of-type > section:nth-of-type(4)");
+  await section("5-sarvam", "main > div:last-of-type > section:nth-of-type(5)");
+  await pricing(page, save("5b-pricing"));
+  await section("6-watch", "main > div:last-of-type > section:nth-of-type(7)");
   await section("7-footer", "footer");
+  await page.context().close();
+}
+
+/** Before anybody has answered: the wheel ringing, level with Hindi, and the pointer on the button. */
+async function ringing(browser: Browser, size: keyof typeof SIZES, lang: string, out: string) {
+  const page = await open(browser, size, `/?lang=${lang}`);
+  await page.evaluate(() => scrollBy({ top: document.querySelector("[data-way=hello]")!.getBoundingClientRect().top + (innerHeight * 1.15) / 6, behavior: "instant" }));
+  await page.waitForSelector("[data-way=hello] canvas[data-drawn]", { timeout: 20_000 });
+  await page.waitForTimeout(1200);
+  // The same moment of every animation: the press.
+  await page.evaluate(() => { for (const a of document.querySelector("[data-way=hello]")!.getAnimations({ subtree: true })) if (a.effect!.getComputedTiming().iterations === Infinity) { a.pause(); a.currentTime = 2600; } });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}/landing-1b-hello-ringing-${lang}${size === "phone" ? "-phone" : ""}.png` });
+  await page.context().close();
+}
+
+const EVENTS = file("../../../fixtures/runs/");
+const read = async (id: string) => (await readFile(join(EVENTS, `${id}.jsonl`), "utf8")).trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+
+/** Every state of the workspace. */
+const APP: [name: string, path: string, act?: (page: Page) => Promise<unknown>][] = [
+  ["1-ask", "/app?"],
+  ["1b-ask-limits", "/app?item=mosquito net", (p) => p.locator("[data-part=price]").click()],
+  ["2-plan", "/app?watch=phaltan-net-found"],
+  ["3-live", "/app?watch=phaltan-net-found&at=62"],
+  ["3b-referral", "/app?watch=phaltan-net-found&at=46"],
+  ["4-consent", "/app?watch=phaltan-widen&at=46"],
+  ["5-result", "/app?watch=phaltan-net-found&at=88"],
+  ["5b-listen", "/app?watch=phaltan-net-found&at=88", async (p) => {
+    await p.locator("article section [aria-expanded=false]", { hasText: /^(Listen|ऐका)$/ }).click();
+    await p.waitForTimeout(16_000);
+    await p.locator("article canvas").first().scrollIntoViewIfNeeded();
+  }],
+  ["6-nobody", "/app?watch=phaltan-declined&at=60"],
+  ["7-searches", "/app?", (p) => p.locator("nav button").last().click()],
+  ["8-cap", "/app?item=mosquito net", async (p) => {
+    await p.locator("button[type=submit]").click();
+    await p.locator("[role=alert]:not(:empty)").waitFor();
+  }],
+];
+
+async function app(browser: Browser, size: keyof typeof SIZES, lang: string, out: string, only?: string) {
+  const context = await browser.newContext(SIZES[size]);
+  await context.route("**/api/search", (r) => r.fulfill({
+    status: r.request().method() === "OPTIONS" ? 200 : 429, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    body: JSON.stringify({ error: { code: "daily_cap", message: "", retry_after_s: 3600 } }),
+  }));
+  // No recording ends with every shop tried and nothing left to ask, so this one's question is taken out.
+  await context.route("**/recordings/phaltan-declined", async (r) => {
+    const events = (await read("phaltan-declined")).filter((e) => !String(e.type).startsWith("proposal."));
+    r.fulfill({ json: events.map((e) => (e.type === "run.ended" ? { ...e, reason: "exhausted" } : e.type === "summary.ready" ? { ...e,
+      text: "फलटण की तीनों दुकानों से बात हुई, 2 kW का एलिमेंट किसी के पास नहीं है।", text_en: "We spoke to all three shops in Phaltan, and none has the 2 kW element." } : e)) });
+  });
+  const kept = [["phaltan-net-found", "found", 40], ["phaltan-widen", "found", 190], ["phaltan-declined", "declined", 1500]] as const;
+  const list = await Promise.all(kept.map(async ([id, outcome, ago]) => {
+    const brief = (await read(id)).find((e) => e.type === "brief.set")!;
+    return { id, at: Date.now() - ago * 60_000, text: brief.item, limits: { price: brief.budget_inr, by: "any", km: 5 }, speaks: "mr", item: brief.item, item_en: brief.item_en, outcome, recording: id };
+  }));
+  for (const [name, path, act] of APP) {
+    if (only && !only.split(",").includes(name.split("-")[0]!)) continue;
+    const page = await context.newPage();
+    await page.addInitScript((all) => localStorage.setItem("reachable.searches", all), JSON.stringify(name === "7-searches" ? list : []));
+    await visit(page, size, `${path}&lang=${lang}`, 2600);
+    await act?.(page);
+    await page.mouse.move(2, 400);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${out}/app-${name}-${lang}${size === "phone" ? "-phone" : ""}.png` });
+    await page.close();
+  }
+  await context.close();
+}
+
+/** One whole recorded search, the way a visitor would run it: typed, planned, watched, asked and answered. */
+async function search(browser: Browser, out: string) {
+  const page = await open(browser, "desktop", `/app?lang=${lang}`);
+  await page.context().route("**/api/search", (r) => r.abort());
+  await roll(page, `${out}/app-search-recorded.mp4`, async () => {
+    await page.waitForTimeout(1200);
+    await page.locator("#need").pressSequentially("walker for an elderly person", { delay: 70 });
+    await page.locator("[data-part=price]").click();
+    await page.keyboard.type("2500", { delay: 120 });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(700);
+    await page.locator("button[type=submit]").click();
+    await page.waitForTimeout(2200);
+    await page.locator("form ul button").first().click();
+    await page.waitForTimeout(3200);
+    await page.locator("section [data-focus]").click();
+    await page.getByRole("button", { name: "2×" }).click();
+    await page.locator("[role=alertdialog]").waitFor({ timeout: 240_000 });
+    await page.waitForTimeout(6000);
+    await page.locator("[role=alertdialog] button").first().click();
+    await page.locator("article h1").waitFor({ timeout: 240_000 });
+    await page.waitForTimeout(6000);
+  });
   await page.context().close();
 }
 
@@ -151,12 +353,59 @@ const out = process.env.OUT ?? file("../../../design/review");
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] });
 try {
   if (mode === "poster") {
-    await Promise.all([poster(browser, "desktop", "poster"), poster(browser, "phone", "poster-phone")]);
+    // The start of the flight; and the end, for whoever asked for less motion or has no WebGL. Event 7 is the last shop
+    // found before the first call: the whole search in view, nothing lit yet.
+    await Promise.all([["night", "fall=0"], ["poster", "at=7"]].flatMap(([name, query]) => [
+      poster(browser, "desktop", name!, query!), poster(browser, "phone", `${name}-phone`, query!),
+    ]));
+  } else if (mode === "work") {
+    await Promise.all((["desktop", "phone"] as const).map(async (size) => {
+      const page = await open(browser, size, "/app");
+      await page.addStyleTag({ content: "main section > header, main section > p, main section ul, main section picture { display: none !important }" });
+      await webp(page, await page.locator("main > section").screenshot(), size === "phone" ? "work-phone" : "work");
+    }));
+  } else if (mode === "app") {
+    await mkdir(out, { recursive: true });
+    await Promise.all((["desktop", "phone"] as const).flatMap((size) => ["en", "mr"].map((l) => app(browser, size, l, out, process.argv[3]))));
+  } else if (mode === "search") {
+    await search(browser, out);
+  } else if (mode === "scroll") {
+    await scroll(browser, out);
+  } else if (mode === "descent") {
+    await mkdir(out, { recursive: true });
+    await Promise.all([stills(browser, "desktop", out), stills(browser, "phone", out)]);
+    // On its own: other pages would take frames from it.
+    await descent(browser, out);
   } else if (mode === "og") {
     await preview(browser);
   } else if (mode === "landing") {
     await mkdir(out, { recursive: true });
     await Promise.all((["desktop", "phone"] as const).flatMap((size) => ["en", "mr"].map((l) => landing(browser, size, l, out))));
+    await Promise.all((["desktop", "phone"] as const).map((size) => ringing(browser, size, lang, out)));
+  } else if (mode === "pricing") {
+    await mkdir(out, { recursive: true });
+    await Promise.all((["desktop", "phone"] as const).flatMap((size) => ["en", "mr"].map(async (l) => {
+      const page = await open(browser, size, `/?lang=${l}&speaks=${l === "en" ? "ta" : l}`);
+      await pricing(page, `${out}/landing-5b-pricing-${l}${size === "phone" ? "-phone" : ""}.png`);
+      await page.context().close();
+    })));
+    const page = await open(browser, "desktop", `/?lang=${lang}&speaks=ta`);
+    await page.evaluate(() => scrollBy({ top: document.querySelector("[data-label='5']")!.getBoundingClientRect().top - innerHeight * 0.62, behavior: "instant" }));
+    await page.waitForTimeout(900);
+    await roll(page, `${out}/pricing-scroll.mp4`, () => page.evaluate(() => new Promise<void>((done) => {
+      const plans = document.querySelector("[data-way=plans]")!;
+      let last = performance.now();
+      let y = scrollY;
+      const step = (now: number) => {
+        y += Math.min(100, now - last) * 0.12;
+        last = now;
+        scrollTo({ top: y, behavior: "instant" });
+        if (plans.getBoundingClientRect().bottom > innerHeight * 0.72) requestAnimationFrame(step);
+        else setTimeout(done, 1500);
+      };
+      requestAnimationFrame(step);
+    })));
+    await page.context().close();
   } else if (mode === "film") {
     await mkdir(out, { recursive: true });
     await film(browser, process.env.QUERY ?? `frame=1&speed=3&lang=${lang}`, 15, `${out}/${process.env.NAME ?? "01-landing"}.mp4`);

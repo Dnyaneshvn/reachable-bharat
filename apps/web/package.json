@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@reachable/run": "0.1.0",
+    "@react-three/fiber": "^9.8.2",
     "livekit-client": "^2.26.3",
     "next": "^16.5.3",
     "react": "^19.3.1",

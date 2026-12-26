@@ -4,6 +4,7 @@ import type { RunEvent } from "@reachable/run";
 import { useEffect, useMemo, useState } from "react";
 import { isUiLang, LANG_NAME, translator, UI_LANGS, type UiLang } from "@/lib/i18n/index.ts";
 import { callMoment, gateMoment, landingMoment } from "@/lib/run/moments.ts";
+import { inLanguage } from "@/lib/speaks/index.ts";
 import { useReplay } from "@/lib/run/use-replay.ts";
 import { Landing } from "@/views/Landing.tsx";
 import { RunStage } from "@/views/RunStage.tsx";
@@ -24,8 +25,12 @@ export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) 
   const asking = Number(query.get("speed"));
   const speed = asking > 0 && asking <= 8 ? asking : 1;
   const at = Number(query.get("at")) || null;
+  // `&fall=1.5` holds the landing's flight there; `&fall` alone plays it.
+  const down = query.get("fall");
+  const fall = down === null ? false : down === "" || Number(down);
 
-  const events = frame === "gate" ? widen : found;
+  // The landing shows its run in the language of the page.
+  const events = useMemo(() => (frame === "gate" ? widen : frame === "landing" ? inLanguage(found, lang) : found), [frame, found, widen, lang]);
   const moment = useMemo(() => {
     const chosen = { landing: landingMoment, call: callMoment, gate: gateMoment }[frame](events);
     const best = at === null ? -1 : events.findIndex((e) => e.seq === at);
@@ -46,8 +51,8 @@ export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) 
   return (
     <Stage
       // A frame is its own recording and its own scene.
-      key={`${frame}-${still}-${at}-${restarts}`}
-      {...{ frame, still, lang, speed, events, moment }}
+      key={`${frame}-${still}-${at}-${down}-${restarts}`}
+      {...{ frame, still, fall, lang, speed, events, moment }}
       setLang={(l) => setQuery({ lang: l })}
       setFrame={(f) => setQuery({ frame: String(FRAMES.indexOf(f) + 1) })}
       setSpeed={(s) => setQuery({ speed: String(s) })}
@@ -59,6 +64,7 @@ export function Lab({ found, widen }: { found: RunEvent[]; widen: RunEvent[] }) 
 interface StageProps {
   frame: Frame;
   still: boolean;
+  fall: boolean | number;
   lang: UiLang;
   setLang(lang: UiLang): void;
   speed: number;
@@ -69,14 +75,14 @@ interface StageProps {
   restart(): void;
 }
 
-function Stage({ frame, still, lang, setLang, speed, events, moment, setFrame, setSpeed, restart }: StageProps) {
+function Stage({ frame, still, fall, lang, setLang, speed, events, moment, setFrame, setSpeed, restart }: StageProps) {
   const replay = useReplay(events, { moment, speed, still, loop: frame !== "gate" });
   const t = useMemo(() => translator(lang), [lang]);
   return (
     <div className={css.lab} data-still={still || undefined} data-paused={!still && !replay.playing ? "" : undefined}>
       <div className={css.stage}>
         {frame === "landing"
-          ? <main><Landing {...{ replay, still, lang, setLang }} /></main>
+          ? <main><Landing {...{ replay, still, fall, lang, setLang }} arrived={fall === false} /></main>
           : <RunStage {...replay} {...{ still, lang, setLang }} wide={frame === "gate"} />}
       </div>
       {!still && (

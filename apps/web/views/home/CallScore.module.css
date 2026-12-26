@@ -1,0 +1,47 @@
+.score { --names: 21rem; --lane: 104px; grid-column: 1 / -1; position: relative; margin-top: var(--space-7); }
+.score dl { border-top: 1px solid var(--ink-400); }
+.score dl > div { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); grid-template-rows: auto 1fr; height: var(--lane); padding: var(--space-3) 0; border-bottom: 1px solid var(--hair); }
+.score dt { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; color: var(--ink-1); }
+.score dd { margin: 0; padding-right: var(--space-5); font-size: var(--text-small); line-height: 1.4; text-wrap: pretty; }
+.score .lane { grid-area: 1 / 2 / 3 / 3; position: relative; padding: 0; color: var(--ink-1); }
+[data-who="hears"] .lane { color: var(--sodium); }
+[data-who="judges"] .lane { color: var(--leaf); }
+.lane::before { content: ""; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--hair); }
+.lane svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lane path { fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.all { opacity: 0.26; }
+.done { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+/* Something being worked out, with no sound to it. */
+.lane i { position: absolute; top: 22%; bottom: 22%; min-width: 5px; background: currentColor; opacity: 0.26; transition: opacity var(--time-base) linear; }
+.lane i[data-done] { opacity: 1; }
+
+.over { position: absolute; top: 0; left: var(--names); right: 0; height: calc(var(--lane) * 4 + 1px); }
+.over input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; cursor: ew-resize; touch-action: pan-y; }
+.over input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; background: none; }
+.over input::-moz-range-thumb { width: 1px; height: 100%; border: 0; background: none; }
+.head { position: absolute; top: -10px; bottom: 0; left: var(--at); width: 1.5px; background: var(--sodium); }
+.head b { position: absolute; bottom: 100%; left: 0; translate: -50% -4px; font: 500 var(--text-small) / 1.3 var(--font-mono); color: var(--sodium); }
+
+.axis { position: relative; height: 1.5rem; margin: var(--space-2) 0 0 var(--names); font: 400 0.8125rem / 1.5 var(--font-caption); color: var(--ink-3); }
+.axis span { position: absolute; white-space: nowrap; }
+.axis [data-end] { translate: -50% 0; }
+
+/* Room for the longest line, so the page below doesn't move as the words change. */
+.words { min-height: 12rem; margin: var(--space-5) 0 0 var(--names); }
+.speaker { font-size: var(--text-small); color: var(--ink-3); }
+[data-speaker="shop"] > .speaker { color: var(--sodium); }
+.gloss { margin-top: var(--space-1); }
+.verdict { display: grid; grid-template-columns: 108px auto; justify-content: start; align-items: center; gap: var(--space-5); }
+.verdict b { display: block; font: 500 2.5rem / 1.1 var(--font-mono); letter-spacing: -0.03em; color: var(--leaf); }
+
+@media (max-width: 1080px) { .score { --names: 15rem; --lane: 128px; } }
+@media (max-width: 759px) {
+  .score { --names: 0px; --lane: 136px; margin-top: var(--space-6); }
+  .score dl > div { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr 56px; }
+  .score dd { padding-right: 0; }
+  .score .lane { grid-area: 3 / 1; }
+  /* The words stand over each line here, so the playhead crosses only the lines. */
+  .head { width: 0; }
+  .lane::after { content: ""; position: absolute; inset-block: -4px; left: var(--at); width: 1.5px; background: var(--sodium); }
+  .words { min-height: 13.5rem; }
+}

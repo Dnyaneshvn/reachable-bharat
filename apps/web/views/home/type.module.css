@@ -1,0 +1,10 @@
+/* The landing's type below the first screen. Four sizes, far apart. */
+.label { font: 400 0.8125rem / 1.5 var(--font-caption); color: var(--ink-3); }
+.label span { font-family: var(--font-mono); }
+.mega { font: 400 var(--text-mega) / var(--leading-mega) var(--font-display); letter-spacing: -0.022em; text-wrap: balance; white-space: pre-line; }
+.quote { font: 400 var(--text-quote) / var(--leading-quote) var(--font-display); letter-spacing: -0.008em; color: var(--ink-1); text-wrap: pretty; }
+.read { font: 400 var(--text-read) / var(--leading-read) var(--font-display); text-wrap: pretty; }
+/* Tiro is larger on the body than Newsreader and needs room for the marks above and below the line. */
+:global(html:not([lang="en"])) .mega { font-size: calc(var(--text-mega) * 0.8); line-height: 1.22; letter-spacing: 0; }
+:global(html:not([lang="en"])) .read { font-size: calc(var(--text-read) * 0.98); line-height: 1.65; }
+.quote:not(:lang(en)) { line-height: 1.4; letter-spacing: 0; }

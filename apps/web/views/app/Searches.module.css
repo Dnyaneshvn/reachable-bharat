@@ -1,0 +1,8 @@
+.searches { padding: var(--space-5) var(--right) var(--space-6) var(--text); }
+.searches h1 { font: 400 2rem / 1.2 var(--font-display); outline: none; }
+.searches > p { margin: var(--space-2) 0 var(--space-4); font-size: var(--text-small); line-height: 1.5; }
+.searches ul { border-top: 1px solid var(--hair); }
+.searches .end { display: inline; font-size: inherit; color: var(--ink-1); }
+.searches .end[data-outcome="found"] { color: var(--leaf); }
+.forget { min-height: 44px; margin-top: var(--space-4); font-size: var(--text-small); text-decoration: underline; text-underline-offset: 4px; }
+.forget:hover { color: var(--ink-1); }

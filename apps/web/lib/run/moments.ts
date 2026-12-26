@@ -26,6 +26,13 @@ export function landingMoment(events: readonly RunEvent[]): Moment {
   return { from, best: events.indexOf(said[1] ?? said[0]!) };
 }
 
+/** Opens just before call number `n`, counted from 0, with everything up to it already on the map. */
+export function beforeCall(events: readonly RunEvent[], n: number): Moment {
+  let from = -1;
+  for (let i = 0; i <= n; i++) from = find(events, `call ${i + 1}`, (e) => e.type === "call.started", from + 1);
+  return { from, best: from };
+}
+
 /** Opens on the call where the shopkeeper can't hear, and holds on its verdict. */
 export function callMoment(events: readonly RunEvent[]): Moment {
   const tone = events[find(events, "repair turn", (e) => e.type === "tone.applied" && e.style === "repair")]!;

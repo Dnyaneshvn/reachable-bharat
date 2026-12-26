@@ -22,11 +22,10 @@ function read(): UiLang {
   } catch {
     // Storage can be blocked. The choice then lasts until the tab closes.
   }
-  const [reads] = navigator.language.toLowerCase().split("-");
-  return reads === "mr" || reads === "hi" ? reads : "en";
+  return "en";
 }
 
-/** The interface language: a click, then `?lang=`, then last time's choice, then the browser's, then English. */
+/** The interface language: a click, then `?lang=`, then last time's choice, then English, whatever the browser says. */
 export function useLang(): [UiLang, (lang: UiLang) => void] {
   const lang = useSyncExternalStore(subscribe, read, () => "en" as const);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);

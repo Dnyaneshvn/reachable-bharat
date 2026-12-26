@@ -1,5 +1,5 @@
-.waves { display: grid; grid-template: 1fr 1fr / 5.5rem 1fr; align-items: center; height: 104px; font-size: var(--text-small); font-stretch: 88%; }
+.waves { display: grid; grid-template: 1fr 1fr / var(--who-col, 5.5rem) minmax(0, 1fr); align-items: center; height: 104px; font-size: var(--text-small); font-stretch: 88%; }
 .waves canvas { grid-area: 1 / 2 / 3 / 3; width: 100%; height: 100%; min-width: 0; }
-.agent { color: var(--paper); }
+.agent { color: var(--ink-1); }
 .shop { color: var(--sodium); }
 @media (max-width: 759px) { .waves { height: 76px; } }

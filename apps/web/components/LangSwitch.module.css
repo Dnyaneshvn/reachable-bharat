@@ -1,5 +1,5 @@
 .switch { display: flex; gap: var(--space-4); font-size: var(--text-small); }
-.switch button { padding: 6px 0; color: var(--ink-300); white-space: nowrap; }
-.switch button:hover { color: var(--paper); }
-.switch button[aria-pressed="true"] { color: var(--paper); box-shadow: inset 0 -2px var(--sodium); }
+.switch button { padding: 6px 0; color: var(--ink-3); white-space: nowrap; }
+.switch button:hover { color: var(--ink-1); }
+.switch button[aria-pressed="true"] { color: var(--ink-1); box-shadow: inset 0 -2px var(--ink-1); }
 @media (max-width: 759px) { .switch { gap: var(--space-3); } .switch button { padding: 10px 0; } }

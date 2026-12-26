@@ -3,15 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { Logo } from "@/components/Logo.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
+import { ConsentCard } from "@/components/ConsentCard.tsx";
 import { Ticker } from "@/components/Ticker.tsx";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
-import { messages, townName, translator, UI_LANGS, type UiLang } from "@/lib/i18n/index.ts";
+import { VerdictSlip } from "@/components/Verdict.tsx";
+import { runLang, townName, translator, type UiLang } from "@/lib/i18n/index.ts";
 import { MAX_ITEM } from "@/lib/live/api.ts";
+import { phase } from "@/lib/run/phase.ts";
 import type { Replay } from "@/lib/run/use-replay.ts";
 import { useSpeaking } from "@/lib/run/use-speaking.ts";
+import { markSeed } from "@/scene/model.ts";
 import css from "./Landing.module.css";
-import { landingShot } from "./shots.ts";
+import { heroShot } from "./shots.ts";
 
 interface Props {
   replay: Replay;
@@ -20,10 +25,21 @@ interface Props {
   setLang(lang: UiLang): void;
   /** Scrolled away. */
   asleep?: boolean;
+  /** Start from orbit (`TownView`). Until the camera is down only the question is there. */
+  fall?: boolean | number;
+  arrived?: boolean;
+  onArrive?(): void;
+  /** The visitor asked for something. Without this it goes to /try. */
+  onAsk?(text: string): void;
+  /** What was done with it. */
+  note?: string | null;
+  /** The camera is in Baramati, or on its way. */
+  visit?: boolean;
+  wide?: boolean;
 }
 
 /** The question, in front of a recorded search that is really running. */
-export function Landing({ replay, still = false, lang, setLang, asleep = false }: Props) {
+export function Landing({ replay, still = false, lang, setLang, asleep = false, fall = false, arrived = true, onArrive, onAsk, note, visit = false, wide = false }: Props) {
   const { state, clock } = replay;
   const t = useMemo(() => translator(lang), [lang]);
   const speaking = useSpeaking(state, clock);
@@ -39,15 +55,25 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false }
   const ask = (e: FormEvent) => {
     e.preventDefault();
     const item = need.trim();
+    if (item && onAsk) return onAsk(item);
     router.push(item ? `/try?${new URLSearchParams({ item })}` : "/try");
   };
+  const frame = useMemo(() => heroShot(visit, wide), [visit, wide]);
+  const now = phase(state);
+  const to = townName(state.proposals.at(-1)?.to_area?.name ?? "", lang);
+  const call = state.calls.at(-1);
+  const lead = state.leads.find((l) => l.lead_id === call?.lead_id);
+  const verdict = lead && state.verdicts[lead.lead_id];
+  const found = verdict?.has_item === "yes" && verdict.call_id === call?.call_id && verdict;
   return (
-    <section data-hero className={css.landing}>
-      <TownView state={state} speaking={speaking} frame={landingShot} still={still} asleep={asleep} poster t={t} />
+    <section data-hero data-phase={now} className={css.landing}>
+      <TownView state={state} speaking={speaking} frame={frame} held={now === "gate" || now === "stopped"} still={still} asleep={asleep} wide={wide} hero fall={fall} {...(onArrive && { onArrive })} t={t} />
       <div className={css.shade} aria-hidden="true" />
+      <div className={css.lintel} data-wait={arrived ? undefined : ""} aria-hidden="true" />
       <header data-over-map className={css.top}>
-        <p className={css.brand}>{t("brand")}</p>
-        <LangSwitch setLang={setLang} t={t} />
+        <p className={css.brand}><Logo name={t("brand")} /></p>
+        {/* All in one language here. The way to another is right below, and in the footer. */}
+        {lang !== "en" && <LangSwitch setLang={setLang} t={t} />}
       </header>
       <form data-over-map className={css.ask} onSubmit={ask}>
         <p className={css.line}>{t("ask.line")}</p>
@@ -61,18 +87,20 @@ export function Landing({ replay, still = false, lang, setLang, asleep = false }
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H20M13 5l7 7-7 7" /></svg>
           </button>
         </div>
-        <ul className={css.langs}>
-          {UI_LANGS.filter((l) => l !== lang).map((l) => <li key={l} lang={l}>{messages[l]["ask.question"]}</li>)}
-        </ul>
+        {note ? <p className={css.note} role="status">{note}</p>
+          : <p className={css.own}><Link href={need.trim() ? `/app?${new URLSearchParams({ item: need.trim() })}` : "/app"}>{t("ask.own")}</Link></p>}
       </form>
-      <section data-over-map className={css.ticker}>
-        <Ticker state={state} clock={clock} t={t} />
+      <section data-over-map className={css.ticker} data-wait={arrived ? undefined : ""}>
+        {now === "gate" ? <ConsentCard state={state} answer={replay.answer} recorded={replay.recorded} t={t} />
+          : now === "stopped" ? <p className={css.stopped} role="status">{t("gate.declined", { to })}</p>
+          : found && lead ? <div className={css.found}><VerdictSlip key={found.call_id} seed={markSeed(lead.run, lead.shop.id)} shop={lead.shop} verdict={found} lang={runLang(state)} t={t} /></div>
+          : <Ticker state={state} clock={clock} t={t} />}
         <p className={css.recorded}>
           {t("recorded")} {state.started && <Link href={`/replay/${state.started.run}`}>{t("recorded.watch")}</Link>}
         </p>
       </section>
-      <a data-over-map href="#how" className={css.more}>{t("how.title")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2V13M3.5 8.5 8 13l4.5-4.5" /></svg></a>
-      <MapCredit className={css.credit} />
+      <a data-over-map href="#how" className={css.more}>{t("how.label")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2V13M3.5 8.5 8 13l4.5-4.5" /></svg></a>
+      <MapCredit className={css.credit} night />
     </section>
   );
 }

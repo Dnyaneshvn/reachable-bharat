@@ -6,6 +6,7 @@ import { useMemo, type ReactNode } from "react";
 import { BriefCard } from "@/components/BriefCard.tsx";
 import { CallCard } from "@/components/CallCard.tsx";
 import { ConsentCard } from "@/components/ConsentCard.tsx";
+import { Logo } from "@/components/Logo.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Ledger } from "@/components/Ledger.tsx";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
@@ -53,7 +54,7 @@ export function RunStage({ state, clock, playing, lang, setLang, answer, recorde
       <main className={css.stage} data-phase={panel ? "panel" : now}>
         <TownView state={state} speaking={speaking} frame={SHOTS[now]} held={now === "gate" || now === "stopped"} wide={wide} still={still} {...(origin && { origin })} t={t} />
         <header data-over-map className={css.top}>
-          <Link href="/" className={css.brand} aria-label={t("nav.home")}>{t("brand")}</Link>
+          <Link href="/" className={css.brand} aria-label={t("nav.home")}><Logo name={t("brand")} /></Link>
           <LangSwitch setLang={setLang} t={t} />
         </header>
         {(now === "leaving" || now === "stopped") && !panel && <div className={css.shade} aria-hidden="true" />}

@@ -1,6 +1,7 @@
-import { coverage, leads, openProposal, type RunState } from "@reachable/run";
+import { leads, openProposal, type RunState } from "@reachable/run";
 import { useEffect, useRef, type ReactNode } from "react";
-import { townName, translator, type Translate, type UiLang } from "@/lib/i18n/index.ts";
+import { townName, type Translate } from "@/lib/i18n/index.ts";
+import { question } from "@/lib/run/ask.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Button } from "./Button.tsx";
 import css from "./ConsentCard.module.css";
@@ -17,7 +18,10 @@ interface Props {
   t: Translate;
 }
 
-/** The question the search stops for. The only thing on screen that still asks for attention. */
+/**
+ * The question the search stops for, drawn as the way it would go: the town that was tried, shop by shop, a road that
+ * stops at a bar, and the next town, unlit.
+ */
 export function ConsentCard({ state, answer, recorded = null, instead, t }: Props) {
   const open = openProposal(state);
   const card = useRef<HTMLDivElement>(null);
@@ -29,37 +33,34 @@ export function ConsentCard({ state, answer, recorded = null, instead, t }: Prop
 
   const to = open.to_area && townName(open.to_area.name, t.lang);
 
-  /** The same question from the facts in the run, for readers who don't read the buyer's language. */
-  const ask = (l: UiLang) => {
-    if (!open.to_area) return open.message;
-    const say = translator(l);
-    const from = townName(state.brief?.area.name ?? "", l);
-    const { tried, reached } = coverage(state);
-    return [
-      reached > 0 && say.count("gate.no", reached, { from }),
-      tried > reached && say.count("gate.unreached", tried - reached),
-      say.count("gate.ask", open.new_leads ?? 0, { to: townName(open.to_area.name, l) }),
-    ].filter(Boolean).join(" ");
-  };
-  const buyer = state.started?.buyer_lang.slice(0, 2);
-  const english = open.message_en ?? ask("en");
-  const main = t.lang === buyer ? open.message : t.lang === "en" ? english : ask(t.lang);
+  const { mine, english, buyer } = question(state, open, t.lang);
+  // An example is shown as the buyer would get it. Whoever has to answer reads their own language first.
+  const main = example ? { text: open.message, lang: buyer } : { text: mine, lang: t.lang };
+  const under = example ? mine : english;
+  const from = townName(state.brief?.area.name ?? "", t.lang);
   return (
-    <div ref={card} className={css.card} {...(!example && { role: "dialog", "aria-labelledby": "gate-ask", tabIndex: -1 })}>
-      <ul className={css.tried}>
-        {leads(state).filter((l) => l.verdict).map((l) => (
-          <li key={l.lead_id}>
-            <div><Mark small seed={markSeed(l.run, l.shop.id)} look={l.verdict!.has_item} /></div>
-            <p><ShopName shop={l.shop} lang={t.lang} /></p>
-            <p>{t(`verdict.${l.verdict!.has_item}`)}</p>
-          </li>
-        ))}
-      </ul>
-      {example ? <h4 className={css.question}>{main}</h4> : <h1 id="gate-ask" className={css.question}>{main}</h1>}
-      {t.lang !== "en" && <p lang="en" className={css.gloss}>{english}</p>}
+    <div ref={card} className={css.card} data-example={example || undefined} {...(!example && { role: "dialog", "aria-labelledby": "gate-ask", tabIndex: -1 })}>
+      <div className={css.way}>
+        <p className={css.town}>{from}</p>
+        <ul>
+          {leads(state).filter((l) => l.verdict).map((l) => (
+            <li key={l.lead_id} data-verdict={l.verdict!.has_item}>
+              <Mark small seed={markSeed(l.run, l.shop.id)} look={l.verdict!.has_item} />
+              <p><ShopName shop={l.shop} lang={t.lang} /></p>
+              <p>{t(`verdict.${l.verdict!.has_item}`)}</p>
+            </li>
+          ))}
+        </ul>
+        {to && <>
+          <i className={css.road} aria-hidden="true" />
+          <p className={css.town} data-ahead="">{to}{open.new_leads !== undefined && <span>{t.count("gate.next", open.new_leads)}</span>}</p>
+        </>}
+      </div>
+      {example ? <h4 lang={main.lang} className={css.question}>{main.text}</h4> : <h1 id="gate-ask" className={css.question}>{main.text}</h1>}
+      {under !== main.text && <p lang={example ? t.lang : "en"} className={css.gloss}>{under}</p>}
       {instead ? <div className={css.answers}>{instead}</div> : <><div className={css.answers}>
-        <Button on="paper" disabled={recorded === false} onClick={() => answer(true)}>{to ? t("gate.accept", { to }) : t("gate.go")}</Button>
-        <Button on="paper" look={recorded === false ? "main" : "plain"} onClick={() => answer(false)}>{t("gate.decline")}</Button>
+        <Button disabled={recorded === false} onClick={() => answer(true)}>{to ? t("gate.accept", { to }) : t("gate.go")}</Button>
+        <Button look={recorded === false ? "main" : "plain"} onClick={() => answer(false)}>{t("gate.decline")}</Button>
       </div>
       <p className={css.nothing}>
         {t("gate.nothing")}{recorded !== null && ` ${t(recorded ? "gate.recorded.yes" : "gate.recorded.no")}`}

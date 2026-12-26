@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button, LinkButton } from "@/components/Button.tsx";
-import { translator } from "@/lib/i18n/index.ts";
+import { isUiLang, LANG_NAME, translator, type UiLang } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
+import { useSpeaks } from "@/lib/speaks/use-speaks.ts";
 import { MAX_ITEM } from "@/lib/live/api.ts";
 import { useTryCall, type TryProblem } from "@/lib/live/use-try-call.ts";
 import { RunStage } from "./RunStage.tsx";
@@ -11,6 +12,8 @@ import css from "./TryView.module.css";
 
 const REPLAY = "/replay/phaltan-net-found";
 const IDEAS = ["try.idea.price", "try.idea.refer", "try.idea.repeat", "try.idea.busy"] as const;
+// Marathi first: Phaltan speaks it.
+const SPOKEN: UiLang[] = ["mr", "hi", "en"];
 const nothing = () => {};
 
 /** The agent phones the visitor, who plays the shopkeeper. Same map, same card, same events as a real search. */
@@ -20,13 +23,17 @@ export function TryView() {
   const call = useTryCall();
   const { status, problem, state, clock, levels } = call;
   const [item, setItem] = useState("");
+  // What was picked on the landing, or the page's own language, until the visitor picks another for the call.
+  const [picked, setPicked] = useState<UiLang | null>(null);
+  const [heard] = useSpeaks();
+  const speaks = picked ?? (isUiLang(heard) ? heard : lang);
 
   // What was typed on the landing page.
   useEffect(() => { setItem(new URLSearchParams(location.search).get("item")?.slice(0, MAX_ITEM) ?? ""); }, []);
 
   const start = (e?: FormEvent) => {
     e?.preventDefault();
-    void call.start({ lang: `${lang}-IN`, item: item.trim() });
+    void call.start({ lang: `${speaks}-IN`, item: item.trim() });
   };
   const said = problem && t(`try.error.${problem.kind}`, problem.kind === "busy" ? { minutes: problem.minutes } : {});
   const busy = status !== "idle" && status !== "done";
@@ -42,6 +49,16 @@ export function TryView() {
         id="item" type="text" autoComplete="off" maxLength={MAX_ITEM} disabled={busy}
         placeholder={t("try.example")} value={item} onChange={(e) => setItem(e.target.value)}
       />
+      <fieldset disabled={busy} className={css.speaks} aria-describedby="speaks-note">
+        <legend>{t("try.speaks")}</legend>
+        {SPOKEN.map((l) => (
+          <label key={l} lang={l}>
+            <input type="radio" name="speaks" value={l} checked={l === speaks} onChange={() => setPicked(l)} />
+            {LANG_NAME[l]}
+          </label>
+        ))}
+        <p id="speaks-note">{t("try.speaks.note")}</p>
+      </fieldset>
       <div className={css.act}>
         <Button type="submit" disabled={busy}>{t(status === "asking" ? "try.asking" : busy ? "try.connecting" : "try.start")}</Button>
         <p>{t("try.mic")}</p>

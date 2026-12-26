@@ -35,6 +35,8 @@ const TOWNS = [
   { file: "baramati", box: { s: 18.125, w: 74.545, n: 18.175, e: 74.605 }, centre: [74.5725, 18.1505], reach: 1700, quadkey: "123301212" },
 ] as const;
 const REGION: Box = { s: 17.9, w: 74.28, n: 18.26, e: 74.72 };
+/** The main roads for 50 km around, seen only on the way down from orbit (`scene/globe.ts`). */
+const WEB: Box = { s: 17.5, w: 73.9, n: 18.48, e: 74.96 };
 
 /** 0 is the widest. The renderer picks width and brightness from this. */
 const ROAD_CLASS: Record<string, number> = {
@@ -113,12 +115,26 @@ function encode(points: Pt[], unit: number): number[] {
 const line = (el: OsmElement): Pt[] => (el.geometry ?? []).map((g) => project(g.lon, g.lat));
 const bbox = (b: Box) => `(${b.s},${b.w},${b.n},${b.e})`;
 
+const isRoad = (el: OsmElement) => ROAD_CLASS[el.tags?.highway ?? ""] !== undefined;
+
+/** Roads meet at points they share. Those points are kept, so that a call can be led along the streets. */
 function roads(elements: OsmElement[], unit: number, tolerance: number): number[][] {
+  const uses = new Map<string, number>();
+  const key = (g: { lat: number; lon: number }) => `${g.lat},${g.lon}`;
+  for (const el of elements) if (isRoad(el)) for (const g of el.geometry ?? []) uses.set(key(g), (uses.get(key(g)) ?? 0) + 1);
   return elements.flatMap((el) => {
-    const cls = ROAD_CLASS[el.tags?.highway ?? ""];
-    if (cls === undefined) return [];
-    const coords = encode(simplify(line(el), tolerance), unit);
-    return coords.length >= 4 ? [[cls, ...coords]] : [];
+    if (!isRoad(el)) return [];
+    const points = line(el);
+    const kept: Pt[] = [];
+    let from = 0;
+    (el.geometry ?? []).forEach((g, i) => {
+      if (i === 0 || (i < points.length - 1 && uses.get(key(g))! < 2)) return;
+      kept.push(...simplify(points.slice(from, i + 1), tolerance).slice(0, -1));
+      from = i;
+    });
+    kept.push(points.at(-1)!);
+    const coords = encode(kept, unit);
+    return coords.length >= 4 ? [[ROAD_CLASS[el.tags!.highway!]!, ...coords]] : [];
   }).sort((a, b) => b[0]! - a[0]!);
 }
 
@@ -192,3 +208,6 @@ await save("region", {
     return { x: Math.round(x), y: Math.round(y), town: t.place === "town", en: t.name, mr: t["name:mr"], hi: t["name:hi"] };
   }),
 });
+
+const web = await overpass("web.json", `way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]${bbox(WEB)};out geom;`);
+await save("web", { unit: 20, roads: roads(web, 20, 70) });

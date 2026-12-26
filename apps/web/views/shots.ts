@@ -2,6 +2,8 @@ import type { Phase } from "@/lib/run/phase.ts";
 import type { SceneModel } from "@/scene/model.ts";
 import type { Shot } from "@/scene/town.ts";
 
+const FAR = 8000;
+
 const active = (m: SceneModel) => m.shops.find((s) => s.id === m.active);
 
 /** The whole search, leaning a little towards the shop being called. */
@@ -14,6 +16,24 @@ export function landingShot(m: SceneModel, phone: boolean): Shot {
   };
 }
 
+/** Baramati's market, for when no shop there is on the map yet. */
+const BARAMATI = { x: 15_193, z: -17_384 };
+
+/** `asks`: this run stops for a question, and its card needs the right side of the screen. The map holds still then, so the
+ * room is there from the start.
+ *
+ * The landing's camera goes where the calls are: to the next town with them, or because the visitor named it. */
+export function heroShot(visit: boolean, asks: boolean) {
+  return (m: SceneModel, phone: boolean): Shot => {
+    const away = m.shops.filter((s) => Math.hypot(s.x, s.z) > FAR);
+    const there = visit || away.some((s) => s.state !== "unreached");
+    const near = landingShot({ ...m, shops: m.shops.filter((s) => !away.includes(s)) }, phone);
+    if (!there) return asks && !phone ? { ...near, safe: [0.3, 0.14, 0.56, 0.48] } : near;
+    // Leaning towards a shop in the town just left would pull the camera out of this one.
+    return { ...landingShot({ ...m, shops: away }, phone), points: away.length > 0 ? away : [BARAMATI], minSpan: 900 };
+  };
+}
+
 /** Close on one shop. The card covers the rest. */
 function callShot(m: SceneModel, phone: boolean): Shot {
   const shop = active(m) ?? m.shops.find((s) => s.id === m.threads.at(-1)?.to);
@@ -23,8 +43,6 @@ function callShot(m: SceneModel, phone: boolean): Shot {
     minSpan: phone ? 460 : 620,
   };
 }
-
-const FAR = 8000;
 
 /** Everything in view, to the left of a card or in the strip above it. */
 function besideCard(m: SceneModel, phone: boolean): Shot {
@@ -62,3 +80,18 @@ export const SHOTS: Record<Phase, (m: SceneModel, phone: boolean) => Shot> = {
   ledger: ledgerShot,
   stopped: leavingShot,
 };
+
+/** The workspace: the map has two thirds of the screen to itself, or the top of a phone. */
+export function workShot(now: Phase, asking: boolean) {
+  return (m: SceneModel, phone: boolean): Shot => {
+    const safe = phone ? ([0.2, 0.24, 0.8, 0.86] as const) : ([0.16, 0.2, 0.84, 0.82] as const);
+    if (asking) return { points: [m.origin], safe, minSpan: phone ? 900 : 1500 };
+    const away = m.shops.filter((s) => Math.hypot(s.x, s.z) > FAR);
+    if (now === "leaving") return { points: [m.origin, ...(away.length > 0 ? away : [BARAMATI])], safe, minSpan: 5000 };
+    const yes = m.shops.filter((s) => s.state === "yes");
+    const far = now === "ledger" ? away.some((s) => yes.includes(s)) : away.some((s) => s.state !== "unreached");
+    // Across the town it is in, never both: at that distance no shop could be told from another.
+    const there = far ? away : [m.origin, ...m.shops.filter((s) => !away.includes(s))];
+    return { points: there, safe, minSpan: 760, lean: now === "ledger" ? yes[0] : active(m) };
+  };
+}

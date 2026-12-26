@@ -1,0 +1,41 @@
+.ask { position: relative; margin-block: auto; padding: var(--space-5) var(--right) var(--space-5) var(--text); }
+/* Where the line in the margin begins: the buyer, in the same colour as on the map. */
+.you { position: absolute; left: calc(var(--rail) - 4.5px); top: calc(var(--space-5) + 1.15rem); width: 9px; height: 9px; background: var(--marigold); }
+.ask h1 { font: 400 clamp(2rem, 1.2rem + 1.65vw, 2.875rem) / 1.12 var(--font-display); letter-spacing: -0.008em; text-wrap: balance; }
+.ask > input { width: 100%; height: 56px; margin-top: var(--space-4); border-bottom: 2px solid var(--sodium); font-size: 1.1875rem; outline: none; caret-color: var(--sodium); }
+.ask > input:focus-visible { box-shadow: 0 2px var(--sodium); }
+.ask > input::placeholder { color: var(--ink-3); opacity: 1; }
+.note { min-height: 1.5em; margin: var(--space-1) 0 var(--space-2); font-size: var(--text-small); line-height: 1.5; }
+.speaks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin: var(--space-3) 0 0; padding: 0; border: 0; min-width: 0; }
+.speaks legend { padding: 0; font-size: var(--text-small); color: var(--ink-3); }
+.speaks label { position: relative; min-height: 44px; display: flex; align-items: center; color: var(--ink-2); cursor: pointer; }
+.speaks label:hover { color: var(--ink-1); }
+.speaks label:has(:checked) { color: var(--ink-1); box-shadow: inset 0 -2px var(--ink-1); }
+.speaks label:has(:focus-visible) { outline: 2px solid var(--sodium); outline-offset: 4px; }
+.speaks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.go { margin-top: var(--space-5); }
+.go > * { min-width: 11rem; }
+.trouble:not(:empty) { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--sodium); color: var(--ink-1); }
+.asked { margin-top: var(--space-2); font: 400 1.375rem / 1.4 var(--font-display); }
+.recorded { margin-top: var(--space-2); }
+
+.line { border-bottom: 1px solid var(--hair); }
+.line:last-child { border: 0; }
+/* The mark hangs on the line in the margin, as a shop's does. */
+.line button { position: relative; display: block; width: 100%; min-height: 60px; padding: var(--space-3) 0; }
+.mark { position: absolute; left: calc(var(--rail) - var(--text) - 15px); top: 50%; width: 30px; height: 30px; translate: 0 -50%; background: var(--ink-800); }
+.line b { display: block; font-weight: 560; line-height: 1.35; color: var(--ink-1); }
+.line b + span { display: block; font-size: var(--text-small); line-height: 1.45; color: var(--ink-2); }
+.line button:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.line button:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 759px) {
+  .ask { padding-block: var(--space-4) var(--space-5); }
+  .you { top: calc(var(--space-4) + 0.8rem); }
+  .ask h1 { font-size: 1.75rem; }
+  .ask > input { height: 48px; margin-top: var(--space-2); font-size: 1.0625rem; }
+  .note { min-height: 0; margin: var(--space-1) 0 0; }
+  .speaks { margin-top: var(--space-2); }
+  .go { margin-top: var(--space-4); }
+  .go > * { width: 100%; }
+}

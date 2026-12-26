@@ -3,7 +3,7 @@
 .live { color: var(--sodium); }
 .yes { color: var(--leaf); stroke-width: 2px; }
 .no { color: var(--ink-400); stroke-width: 0.9px; }
-.unknown { color: var(--ink-300); }
+.unknown { color: var(--ink-2); }
 /* In the mark's own units, so the dashes scale with it. */
 .unknown path { vector-effect: none; stroke-width: 0.042; stroke-linecap: butt; }
 .unknown .ghost { opacity: 0.34; stroke-width: 0.024; }

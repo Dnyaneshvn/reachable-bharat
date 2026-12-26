@@ -49,7 +49,7 @@ export function Waveforms({ events, call, clock, playing, levels, t }: { events:
           const mine = at > now ? 0 : Math.max(source.at(at - step, who), source.at(at, who), source.at(at + step, who));
           const tall = Math.max(BAR, mine * (lane - 10));
           const mid = who === "agent" ? lane / 2 : lane * 1.5;
-          ctx.fillStyle = at > now ? color["ink-700"] : mine > 0.04 ? (who === "agent" ? color.paper : color.sodium) : color["ink-400"];
+          ctx.fillStyle = at > now ? color["ink-700"] : mine > 0.04 ? (who === "agent" ? color["ink-1"] : color.sodium) : color["ink-400"];
           ctx.fillRect(i * (BAR + GAP), mid - tall / 2, BAR, tall);
         }
       }

@@ -32,17 +32,19 @@ interface Label {
 export type Before = Map<string, number>;
 
 const GAP = 5;
+const OUT = 13;
 const DOT = 4;
 /** The dashed circle that stands for "somewhere here" (TownView.module.css). */
 const ROUGH = 15;
 const COLLIDES = 1000;
-/** A thread through a name makes it hard to read, but is better than no name. */
-const CROSSED = 14;
+/** A thread through a name makes it hard to read. Every other spot is better, but no name is worse. */
+const CROSSED = 80;
 const LATER_SPOT = 3;
 const STAY = 8;
 
 const radii = (s: Layout["shops"][number], mark: Layout["mark"]) => {
-  if (tried(s.state)) return mark;
+  // A ringing shop is about to get its mark, and until then has rings: its name keeps clear from the start.
+  if (s.state !== "unreached") return mark;
   const r = s.approx ? ROUGH : DOT;
   return { rx: r, ry: r };
 };
@@ -51,9 +53,11 @@ const tried = (s: ShopState) => s !== "unreached" && s !== "dialing";
 function around(at: Point, { rx, ry }: { rx: number; ry: number }, { w, h }: Size): Point[] {
   const [dx, dy] = [rx + GAP + w / 2, ry + GAP + h / 2];
   const [sx, sy] = [rx * 0.7 + GAP + w / 2, ry * 0.7 + GAP + h / 2];
-  return [[0, dy], [0, -dy], [dx, 0], [-dx, 0], [sx, sy], [-sx, sy], [sx, -sy], [-sx, -sy]].map(
-    ([x, y]) => ({ x: at.x + x!, y: at.y + y! }),
-  );
+  const close = [[0, dy], [0, -dy], [dx, 0], [-dx, 0], [sx, sy], [-sx, sy], [sx, -sy], [-sx, -sy]];
+  // A step further out, for when threads take all of those. Near enough to still be this mark's name.
+  const [fx, fy] = [w * 0.42, dy + OUT];
+  const far = [[0, fy], [0, -fy], [dx + OUT, 0], [-dx - OUT, 0], [fx, fy], [-fx, fy], [fx, -fy], [-fx, -fy]];
+  return [...close, ...far].map(([x, y]) => ({ x: at.x + x!, y: at.y + y! }));
 }
 
 function labels(l: Layout, sizes: ReadonlyMap<string, Size>): Label[] {

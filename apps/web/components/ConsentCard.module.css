@@ -1,25 +1,48 @@
-.card {
-  --focus: var(--carbon);
-  padding: var(--space-6);
-  color: var(--carbon); background: var(--paper);
-}
+.card { padding: var(--space-6); background: var(--ink-800); border: 1px solid var(--hair); border-radius: var(--radius-cut); }
 .card:focus { outline: none; }
-.tried { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: var(--space-4); padding-bottom: var(--space-5); border-bottom: 1px solid var(--paper-line); }
-.tried div { width: 60px; height: 60px; margin-bottom: var(--space-2); }
-.tried svg { color: var(--ink-400); }
-.tried p { font-size: var(--text-small); line-height: 1.3; font-stretch: 90%; }
-.tried p:first-of-type { font-weight: 600; }
-.question { margin-top: var(--space-5); font: 400 1.75rem / 1.42 var(--font-display); text-wrap: pretty; }
-:global(html[lang="en"]) .question { font-family: var(--font); font-weight: 500; line-height: 1.3; }
-.gloss { margin-top: var(--space-3); color: var(--ink-400); }
-.answers { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
-.nothing { margin-top: var(--space-4); font-size: var(--text-small); color: var(--ink-400); }
+
+/* One line down the left, through every shop's mark to the next town. */
+.way { --rail: 19px; position: relative; }
+.town { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding-left: 56px; font: 560 var(--text-body) / 1.4 var(--font); font-stretch: 108%; color: var(--ink-1); position: relative; }
+.town::before { content: ""; position: absolute; left: calc(var(--rail) - 4px); top: 0.7em; width: 9px; height: 9px; translate: 0 -50%; background: var(--sodium); }
+.town span { font: 420 var(--text-small) / 1.4 var(--font); color: var(--ink-3); }
+.town[data-ahead]::before { background: var(--ink-800); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.way ul { position: relative; margin-top: var(--space-2); }
+.way ul::before { content: ""; position: absolute; left: var(--rail); top: calc(-1 * var(--space-2) - 0.3rem); bottom: 0; width: 1px; background: var(--ink-400); }
+.way li { position: relative; display: grid; grid-template-columns: 39px minmax(0, 1fr) auto; column-gap: 17px; align-items: center; min-height: 52px; }
+.way li svg { width: 39px; height: 39px; background: radial-gradient(closest-side, var(--ink-800) 92%, transparent); }
+.way li svg[class] { color: var(--ink-2); }
+.way li p { font-size: var(--text-small); line-height: 1.3; color: var(--ink-1); }
+.way li p + p { color: var(--ink-2); text-align: end; }
+.way li[data-verdict="unknown"] p + p { color: var(--ink-3); }
+/* The road nobody has taken yet, and the bar across it. */
+.road { position: relative; display: block; height: 58px; }
+.road::before { content: ""; position: absolute; left: var(--rail); inset-block: 0; border-left: 1.5px dashed var(--sodium); opacity: 0.75; }
+.road::after { content: ""; position: absolute; left: calc(var(--rail) - 15px); top: 50%; width: 32px; height: 3px; translate: 0 -50%; background: var(--sodium); box-shadow: 0 0 0 5px var(--ink-800); }
+
+.question { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--hair); font: 400 1.75rem / 1.36 var(--font-display); text-wrap: pretty; }
+.gloss { margin-top: var(--space-3); color: var(--ink-2); }
+.answers { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+.nothing { margin-top: var(--space-4); font-size: var(--text-small); color: var(--ink-3); }
+
+/* Quoted on the landing, beside the map: the whole of it has to fit on the screen. */
+.card[data-example] { padding: var(--space-5); }
+[data-example] .way li { min-height: 44px; }
+[data-example] .road { height: 44px; }
+[data-example] .question { margin-top: var(--space-4); padding-top: var(--space-4); font-size: 1.4375rem; }
+[data-example] .question:not(:lang(en)) { font-size: 1.25rem; line-height: 1.45; }
+[data-example] .gloss { margin-top: var(--space-2); font-size: var(--text-small); line-height: 1.45; }
+[data-example] .answers { margin-top: var(--space-4); }
 
 @media (max-width: 759px) {
-  .card { padding: var(--space-5) var(--space-4); }
-  .tried { padding-bottom: var(--space-4); gap: var(--space-3); }
-  .tried div { width: 48px; height: 48px; }
-  .question { margin-top: var(--space-4); font-size: 1.375rem; }
-  .gloss { font-size: var(--text-small); line-height: 1.45; }
+  .card { padding: var(--space-4); border-width: 1px 0 0; border-radius: 0; }
+  .way { --rail: 15px; }
+  .town { padding-left: 44px; font-size: 0.9375rem; }
+  .way li { grid-template-columns: 31px minmax(0, 1fr) auto; column-gap: 13px; min-height: 42px; }
+  .way li svg { width: 31px; height: 31px; }
+  .road { height: 40px; }
+  .question { margin-top: var(--space-4); padding-top: var(--space-4); font-size: 1.375rem; }
+  .gloss { margin-top: var(--space-2); font-size: var(--text-small); line-height: 1.45; }
   .answers { margin-top: var(--space-4); flex-direction: column; align-items: stretch; }
+  .nothing { margin-top: var(--space-3); }
 }

@@ -31,6 +31,8 @@ async function json<T>(name: string): Promise<T> {
 }
 
 export const loadTown = (name: "phaltan" | "baramati") => json<TownData>(name);
+/** The main roads for 50 km around, for the way down from orbit. */
+export const loadWeb = () => json<{ unit: number; roads: number[][] }>("web");
 export const loadRegion = () => json<RegionData>("region");
 
 /** Undoes the delta encoding. Returns x, y pairs in metres. */

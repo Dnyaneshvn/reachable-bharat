@@ -5,19 +5,19 @@
 .head { display: grid; grid-template-columns: 132px 1fr auto; gap: var(--space-5); align-items: center; }
 .window { width: 132px; }
 .who { min-width: 0; }
-.status { font-size: var(--text-small); color: var(--ink-300); }
+.status { font-size: var(--text-small); color: var(--ink-3); }
 .status[data-live] { color: var(--sodium); }
 .who h1 { font-size: var(--text-title); line-height: var(--leading-title); font-weight: 600; font-stretch: 112%; letter-spacing: -0.012em; text-wrap: balance; }
-.facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-top: var(--space-1); font: 400 var(--text-small) / 1.6 var(--font-mono); color: var(--ink-300); }
+.facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-top: var(--space-1); font: 400 var(--text-small) / 1.6 var(--font-mono); color: var(--ink-3); }
 .facts span:first-child { font-family: var(--font); }
 .via { font-size: var(--text-small); }
 .sure { width: 7.5rem; text-align: end; }
-.sure strong { display: block; font: 500 2rem / 1.1 var(--font-mono); }
-.sure span { display: block; font-size: var(--text-small); line-height: 1.3; color: var(--ink-300); }
+.sure strong { color: var(--ink-1); display: block; font: 500 2rem / 1.1 var(--font-mono); }
+.sure span { display: block; font-size: var(--text-small); line-height: 1.3; color: var(--ink-3); }
 .sure[data-verdict="yes"] strong { color: var(--leaf); }
 .talk { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--space-5); }
 .talk > * { flex: 1; min-height: 0; }
-.slip { margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-6)) 0; --slip-pad: var(--space-4) var(--space-6); }
+.slip { margin-top: calc(-1 * var(--space-4)); --slip-pad: var(--space-4) 0 var(--space-5); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-5); }
 .actions > * { flex: 1 1 12rem; }
 
@@ -29,8 +29,8 @@
   .facts { gap: 0 var(--space-3); font-size: var(--text-micro); }
   .sure { grid-column: 1 / -1; width: auto; text-align: start; display: flex; align-items: baseline; gap: var(--space-3); }
   .sure:empty { display: none; }
-  .sure strong { font-size: 1.25rem; }
+  .sure strong { color: var(--ink-1); font-size: 1.25rem; }
   .talk { padding-bottom: var(--space-3); }
-  .slip { margin: 0 calc(-1 * var(--space-4)); --slip-pad: var(--space-3) var(--space-4); }
+  .slip { margin-top: 0; --slip-pad: var(--space-3) 0; }
   .actions { padding-bottom: var(--space-3); }
 }

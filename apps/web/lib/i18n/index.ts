@@ -1,3 +1,5 @@
+import type { HasItem } from "@reachable/run";
+import { inSpeech, isSpeaks, type Speaks } from "../speaks/index.ts";
 import en from "./en.json" with { type: "json" };
 import hi from "./hi.json" with { type: "json" };
 import mr from "./mr.json" with { type: "json" };
@@ -40,11 +42,14 @@ export const townName = (name: string, lang: UiLang) => TOWNS[name]?.[lang] ?? n
 
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-/** The language a run is held in. Its stamps are cut in it, whatever the reader reads. */
-export const runLang = (state: { started: { buyer_lang: string } | null }): UiLang => {
+/** The language a run is held in. */
+export const runLang = (state: { started: { buyer_lang: string } | null }): Speaks => {
   const lang = state.started?.buyer_lang.slice(0, 2);
-  return isUiLang(lang) ? lang : "en";
+  return isSpeaks(lang) ? lang : "en";
 };
+
+/** A verdict as the shop would say it. */
+export const verdictIn = (answer: HasItem, lang: Speaks) => (isUiLang(lang) ? messages[lang] : null)?.[`verdict.${answer}`] ?? inSpeech(messages.en[`verdict.${answer}`], lang) ?? messages.en[`verdict.${answer}`];
 
 /** A shop's name inside a sentence of the interface. On its own, use `ShopName`: it keeps the shop's script. */
 export const shopName = (shop: { name: string; name_local?: string }, lang: UiLang) =>

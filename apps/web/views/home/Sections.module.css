@@ -1,100 +1,110 @@
-.why, .hard, .watch, .foot { padding-inline: var(--space-6); }
-:is(.why, .hard, .built, .watch) h2, .line { font: 400 var(--text-heading) / var(--leading-heading) var(--font-display); text-wrap: balance; }
-:global(html[lang="en"]) :is(.why, .hard, .built, .watch) h2, :global(html[lang="en"]) .line { font-family: var(--font); font-weight: 540; font-stretch: 110%; letter-spacing: -0.018em; }
-.head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-3) var(--space-7); align-items: baseline; }
-.head p { max-width: 36rem; color: var(--ink-300); text-wrap: pretty; }
+/* Twelve columns between wide margins (`--page`). No two sections use them the same way. */
+.why, .hard, .built, .watch, .foot { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 1.5rem; padding-inline: var(--page); }
+:is(.why, .hard, .built, .watch) > p:first-child { grid-column: 1 / -1; margin-bottom: var(--space-5); }
+.why, .hard, .watch { padding-top: clamp(6rem, 12.5vw, 11.5rem); }
 
-/* 1. Three calls */
-.why { padding-block: calc(var(--space-8) * 1.4) calc(var(--space-8) * 1.6); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--space-7); }
-.calls li { display: grid; grid-template-columns: 4.5rem 190px minmax(0, 1fr); align-items: center; gap: var(--space-5); min-height: 6rem; border-top: 1px solid var(--ink-700); transition: opacity var(--time-slow) linear, translate var(--spring-ui-time) var(--spring-ui); transition-delay: calc(var(--i) * 550ms); }
-.calls li:last-child { border-bottom: 1px solid var(--ink-700); }
+/* 01. A narrow column to read, the sound of each call in its margin. */
+.why h2 { grid-column: 1 / -1; }
+.why .lead { grid-column: 5 / 11; margin-top: var(--space-8); }
+.calls { grid-column: 1 / -1; margin-top: var(--space-7); }
+.calls li { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 1.5rem; padding-block: var(--space-5); transition: opacity var(--time-slow) linear, translate var(--spring-ui-time) var(--spring-ui); transition-delay: calc(var(--i) * 550ms); }
 .calls[data-wait] li { opacity: 0; translate: 0 14px; transition: none; }
-.calls span { font-size: var(--text-small); color: var(--ink-300); }
-.calls p { font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
-.calls .silence { color: var(--ink-300); }
-.why .line { grid-column: 1 / -1; margin-top: calc(var(--space-8) * 1.4); max-width: 21em; }
+.calls .sound { grid-column: 3 / 5; display: grid; gap: 6px; align-content: start; justify-items: start; padding-top: 0.6rem; }
+.calls .sound > span { font: 400 0.8125rem / 1.4 var(--font-caption); color: var(--ink-3); }
+.calls .sound svg { width: 104px; height: 20px; }
+.calls li > :last-child { grid-column: 5 / -1; }
+.said { position: relative; }
+.said::before { content: "“"; position: absolute; right: calc(100% + 0.06em); }
+.said::after { content: "”"; }
+.calls .silence { color: var(--ink-3); }
+.pull { grid-column: 3 / -1; margin-top: clamp(5rem, 10vw, 9rem); font: 400 var(--text-display) / var(--leading-display) var(--font-display); letter-spacing: -0.016em; color: var(--ink-1); }
+.pull span { display: block; color: var(--ink-3); }
+:global(html:not([lang="en"])) .pull { font-size: calc(var(--text-display) * 0.86); line-height: 1.3; letter-spacing: 0; }
 
-/* 3. What's hard */
-.hard { padding-block: calc(var(--space-8) * 1.4); }
-.hard ol { margin-top: var(--space-7); }
-.hard li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-5) var(--space-7); padding-block: var(--space-6) var(--space-7); border-top: 1px solid var(--ink-700); }
-.claim h3 { font: 400 1.5rem / 1.3 var(--font-display); text-wrap: balance; }
-:global(html[lang="en"]) .claim h3 { font-family: var(--font); font-weight: 580; font-size: 1.375rem; }
-.claim p { max-width: 27rem; margin-top: var(--space-3); color: var(--ink-300); text-wrap: pretty; }
-.claim a { display: inline-block; margin-top: var(--space-3); padding: 6px 0; font-size: var(--text-small); text-underline-offset: 4px; }
-.claim a:hover { color: var(--sodium); }
-.shown { display: flex; flex-direction: column; gap: var(--space-4); }
-.quote { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: var(--space-4); }
-.quote > span { grid-row: 1 / 3; padding-top: 5px; font-size: var(--text-small); color: var(--ink-300); }
-.quote[data-speaker="shop"] > span { color: var(--sodium); }
-.quote p { font-size: clamp(1.25rem, 1rem + 0.9vw, 1.75rem); line-height: 1.4; text-wrap: pretty; }
-.quote[data-speaker="agent"] p { color: var(--ink-300); }
-.quote p + p { font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-300); margin-top: 2px; }
-.pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-6); }
-.pair > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-content: start; align-items: center; gap: var(--space-4); }
-.pair .quote { grid-column: 1 / -1; display: block; }
-.pair .quote > span { display: none; }
-.pair .quote p:first-of-type { font-size: var(--text-line); }
-.verdict { font-size: var(--text-line); font-weight: 580; line-height: 1.3; }
-.chance { font-size: var(--text-small); line-height: 1.35; color: var(--ink-300); }
-.chance b { font: 500 1rem var(--font-mono); color: var(--paper); }
+/* 03. A transcript with notes in its margin. */
+.hard h2 { grid-column: 1 / -1; }
+.told .gloss { margin-top: var(--space-1); }
+.source { grid-column: 9 / -1; margin-top: var(--space-6); font: 400 0.8125rem / 1.6 var(--font-caption); color: var(--ink-3); text-wrap: pretty; }
+.source label { margin-top: var(--space-2); }
+.hard ol { grid-column: 1 / -1; margin-top: var(--space-6); }
+.hard li { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 1.5rem; padding-block: var(--space-7); }
+.shown { grid-column: 1 / 9; display: flex; flex-direction: column; gap: var(--space-5); }
+.speaker { display: block; margin-bottom: 2px; font: 400 0.8125rem / 1.5 var(--font-caption); color: var(--ink-3); }
+[data-speaker="shop"] > .speaker { color: var(--sodium); }
+.spoken[data-speaker="agent"] .tie p { color: var(--ink-2); }
+.gloss { margin-top: 4px; font-size: var(--text-body); line-height: 1.45; }
+.english { text-decoration: underline 1px var(--ink-3); text-underline-offset: 0.24em; }
+.tie { display: flex; gap: 1.25rem; }
+/* From the end of the words, across the gutter, to the note's own line. */
+.tie i { flex: 1 0 2rem; height: 1px; margin: calc(var(--text-quote) * 0.72) -1.5rem 0 0; background: var(--ink-3); opacity: 0.6; }
+.note { grid-column: 9 / -1; align-self: start; margin-top: 1.25rem; padding: calc(var(--text-quote) * 0.72 - 0.85rem) 0 var(--space-1) var(--space-5); border-left: 1px solid color-mix(in srgb, var(--ink-3) 60%, transparent); }
+.note h3 { font: 560 1.0625rem / 1.4 var(--font); }
+.note p { margin-top: var(--space-2); line-height: 1.55; text-wrap: pretty; }
+.note a { display: inline-block; margin-top: var(--space-2); padding: 6px 0; font-size: var(--text-small); text-underline-offset: 4px; }
+.note a:hover { color: var(--ink-1); }
+.outcome { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--space-4); }
+.outcome p { line-height: 1.4; }
+.outcome p > b { display: block; font-size: 1.125rem; font-weight: 560; color: var(--ink-1); }
+.outcome span b { font: 500 1rem var(--font-mono); color: var(--ink-1); }
+/* A line where nobody spoke. */
+.rang { height: 0; margin-top: var(--space-5); border-top: 2px dotted var(--ink-400); }
 
-/* 4. A ledger page */
-.built { --focus: var(--carbon); position: relative; padding: var(--space-8) var(--space-6) calc(var(--space-8) * 1.2) calc(var(--space-6) + var(--space-7)); color: var(--carbon); background: var(--paper); }
-.built::before { content: ""; position: absolute; inset: 0 auto 0 var(--space-6); width: 5px; border: solid color-mix(in srgb, var(--kumkum) 55%, transparent); border-width: 0 1px; }
-.built .head p { color: var(--ink-400); }
-.built dl { margin-top: var(--space-6); border-top: 1.5px solid var(--carbon); }
-.built dl > div { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2) var(--space-6); align-items: start; padding-block: var(--space-5); border-bottom: 1px solid var(--paper-line); }
-.built dt { font-size: var(--text-line); font-weight: 640; font-stretch: 108%; line-height: 1.25; }
-.built dd:not(.did) { padding-top: 3px; }
-.built dd { text-wrap: pretty; }
-.did p:not(.number):not([lang="en"]) { font-size: var(--text-line); line-height: var(--leading-line); }
-.did p[lang="en"] { font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-400); }
-.did svg { margin-bottom: var(--space-2); }
-.number b { margin-right: 6px; font: 500 1.75rem / 1 var(--font-mono); color: var(--leaf-ink); }
+/* 04. One call, read across. */
+.built { padding-top: clamp(6rem, 12.5vw, 11.5rem); }
+.built h2 { grid-column: 1 / 12; }
+.built .lead { grid-column: 4 / 10; margin-top: var(--space-6); }
+.choose { grid-column: 10 / -1; align-self: end; }
+.cost { grid-column: 7 / -1; margin-top: var(--space-6); font-size: var(--text-small); line-height: 1.6; color: var(--ink-3); text-wrap: pretty; }
 
-/* 5. Watch or try */
-.watch { padding-block: calc(var(--space-8) * 1.4); display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6) var(--space-8); align-items: start; }
-.watch h2 { grid-column: 1 / -1; max-width: 18em; }
-.watch h3 { font-size: var(--text-small); font-weight: 420; color: var(--ink-300); }
-.watch ul + h3 { margin-top: var(--space-6); }
-.watch li { border-bottom: 1px solid var(--ink-700); }
-.watch li a { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-4); align-items: center; min-height: 72px; padding-block: var(--space-3); text-decoration: none; }
-.watch li b { display: block; font-size: 1.125rem; font-weight: 560; line-height: 1.35; }
-.watch li b + span { font-size: var(--text-small); line-height: 1.4; color: var(--ink-300); }
-.watch li a:hover b { text-decoration: underline; text-underline-offset: 4px; }
-.mark, .mark svg { display: block; width: 44px; height: 44px; }
-.try { padding: var(--space-6); border: 1px solid var(--ink-400); border-radius: var(--radius-cut); }
-.watch .try h3 { font: 560 var(--text-title) / 1.25 var(--font); color: var(--paper); text-wrap: balance; }
-.try p { margin-block: var(--space-3) var(--space-5); color: var(--ink-300); text-wrap: pretty; }
+/* 06. One thing to do, then the recordings. */
+.watch { padding-bottom: clamp(6rem, 11vw, 10rem); }
+.watch h2 { grid-column: 1 / -1; }
+.take { grid-column: 7 / -1; margin-top: var(--space-7); }
+.take a { min-height: 76px; margin-top: var(--space-6); padding-inline: 2.75rem; font-size: 1.375rem; }
+.take .own { margin-top: var(--space-4); }
+.take .own a { display: inline-block; min-height: 0; margin: 0; padding: 6px 0; font-size: 1rem; color: var(--ink-2); text-underline-offset: 3px; }
+.take .own a:hover { color: var(--ink-1); text-decoration-thickness: 2px; }
+.runs { margin-top: clamp(5rem, 9vw, 8rem); }
+.runs { grid-column: 1 / 7; }
+.runs + .runs { grid-column: 7 / -1; }
+.runs h3 { padding-bottom: var(--space-3); border-bottom: 1px solid var(--hair); font: 400 0.8125rem / 1.5 var(--font-caption); color: var(--ink-3); }
+.runs li { border-bottom: 1px solid var(--hair); }
+.runs li a { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-4); align-items: center; min-height: 68px; padding-block: var(--space-3); text-decoration: none; }
+.runs li b { display: block; font-weight: 520; line-height: 1.35; color: var(--ink-1); }
+.runs li b + span { font-size: var(--text-small); line-height: 1.4; }
+.runs li a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.mark, .mark svg { display: block; width: 36px; height: 36px; }
 
-.foot { padding-block: var(--space-6) var(--space-7); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5) var(--space-8); border-top: 1px solid var(--ink-700); font-size: var(--text-small); color: var(--ink-300); }
-.foot > p { max-width: 38rem; text-wrap: pretty; }
-.foot ul { display: grid; grid-template-columns: auto auto; gap: var(--space-2) var(--space-6); align-content: start; }
+.foot { padding-block: var(--space-6) var(--space-7); border-top: 1px solid var(--hair); font-size: var(--text-small); color: var(--ink-3); }
+.foot > div { grid-column: 1 / 7; text-wrap: pretty; }
+.foot > div p { margin-bottom: var(--space-4); }
+.foot > div .brand { margin-bottom: var(--space-5); font-size: 1.75rem; }
+.foot ul { grid-column: 7 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-5); align-content: start; }
 .foot a { text-underline-offset: 3px; }
-.foot a:hover { color: var(--paper); }
+.foot a:hover { color: var(--ink-1); }
 
-@media (max-width: 1080px) { .calls li { grid-template-columns: 4rem 120px minmax(0, 1fr); gap: var(--space-4); } .pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) {
+  .why .lead, .calls li > :last-child { grid-column: 4 / -1; }
+  .calls .sound { grid-column: 1 / 4; }
+  .pull { grid-column: 1 / -1; }
+  .shown { grid-column: 1 / 8; }
+  .note, .source { grid-column: 8 / -1; }
+}
 @media (max-width: 759px) {
-  .why, .hard, .watch, .foot { padding-inline: var(--space-4); }
-  .why, .head, .hard li, .watch, .foot { grid-template-columns: minmax(0, 1fr); }
-  .why { padding-block: var(--space-8); }
-  .calls { margin-top: var(--space-6); }
+  :is(.why, .hard, .built, .watch, .foot) > :is(*, .lead, .runs) { grid-column: 1 / -1; }
+  .why .lead { margin-top: var(--space-6); }
   /* The call's number and its sound on one line, the words under them. */
-  .calls li { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); padding-block: var(--space-4); min-height: 0; }
-  .calls svg { max-width: 150px; height: 24px; justify-self: end; }
-  .calls p { grid-column: 1 / -1; }
-  .why .line { margin-top: var(--space-8); }
-  .hard, .watch { padding-block: var(--space-8); }
-  .hard ol { margin-top: var(--space-5); }
-  .hard li { padding-block: var(--space-5) var(--space-6); }
-  .quote { display: block; }
-  .quote > span { display: block; padding: 0; }
-  .built { padding: var(--space-7) var(--space-4) var(--space-8) calc(var(--space-4) + var(--space-5)); }
-  .built::before { left: var(--space-3); }
-  .built dl > div { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-4) var(--space-5); }
-  .did { margin-top: var(--space-2); padding-left: var(--space-3); border-left: 1px solid var(--paper-line); }
-  .try { padding: var(--space-5) var(--space-4); }
-  .foot ul { grid-template-columns: minmax(0, 1fr); }
+  .calls li { display: block; padding-block: var(--space-4); }
+  .calls .sound { display: flex; align-items: center; gap: var(--space-4); padding: 0 0 var(--space-2); }
+  .hard ol { margin-top: var(--space-4); }
+  /* No margin to write in: the hairline drops from the line to its note. */
+  .hard li { display: block; padding-block: var(--space-6); }
+  .tie i { display: none; }
+  .note { margin: var(--space-4) 0 0 var(--space-1); padding: var(--space-1) 0 0 var(--space-4); }
+  .built .lead { margin-top: var(--space-5); }
+  .take { margin-top: var(--space-5); }
+  .take a { display: flex; }
+  .runs + .runs { margin-top: var(--space-7); }
+  .foot ul { margin-top: var(--space-5); grid-template-columns: minmax(0, 1fr); }
   .foot li a { display: inline-block; padding-block: 4px; }
 }

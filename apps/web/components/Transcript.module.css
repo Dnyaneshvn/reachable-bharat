@@ -1,11 +1,11 @@
 /* Positioned, so the hidden speaker names inside scroll with it and don't lengthen the panel. */
 .list { position: relative; padding-top: 28px; mask-image: linear-gradient(transparent, #000 28px); display: flex; flex-direction: column; gap: var(--space-4); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink-400) transparent; }
-.turn { display: grid; grid-template-columns: 5.5rem 1fr; animation: arrive var(--time-base) linear both; }
+.turn { display: grid; grid-template-columns: var(--time-col, 5.5rem) minmax(0, 1fr); animation: arrive var(--time-base) linear both; }
 @keyframes arrive { from { opacity: 0; } }
-.turn time { font: 400 var(--text-micro) / 1.9rem var(--font-mono); color: var(--ink-300); }
-.said { font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
-.turn[data-speaker="agent"] .said { color: var(--ink-300); }
-.gloss { font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-300); margin-top: 1px; }
+.turn time { font: 400 var(--text-micro) / 1.9rem var(--font-mono); color: var(--ink-3); }
+.said { color: var(--ink-1); font-size: var(--text-line); line-height: var(--leading-line); text-wrap: pretty; }
+.turn[data-speaker="agent"] .said { color: var(--ink-2); }
+.gloss { font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-2); margin-top: 1px; }
 
 .tone {
   grid-column: 2; justify-self: start;
@@ -17,5 +17,5 @@
 .tone svg { width: 18px; height: 12px; stroke: currentColor; stroke-width: 1.5; }
 @media (max-width: 759px) {
   .list { gap: var(--space-3); }
-  .turn { grid-template-columns: 2.75rem 1fr; }
+  .turn { grid-template-columns: var(--time-col, 2.75rem) minmax(0, 1fr); }
 }

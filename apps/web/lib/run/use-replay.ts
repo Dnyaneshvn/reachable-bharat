@@ -26,6 +26,10 @@ interface Options {
   speed: number;
   /** Hold on the moment's best event and never start. */
   still: boolean;
+  /** Open, but don't start until `setPlaying(true)`. Read once. */
+  waits?: boolean;
+  /** Read `waits` again for every recording, not only for the first. */
+  each?: boolean;
   /** Start again a while after the run ends. */
   loop?: boolean;
 }
@@ -33,20 +37,21 @@ interface Options {
 const time = (e: RunEvent | undefined) => (e ? Date.parse(e.at) : Infinity);
 const LOOP_AFTER_MS = 6000;
 
-export function useReplay(events: readonly RunEvent[], { moment, speed, still, loop = false }: Options): Replay {
+export function useReplay(events: readonly RunEvent[], { moment, speed, still, waits = false, each = false, loop = false }: Options): Replay {
   const opening = useMemo(
     () => reduceAll(events.slice(0, still ? moment.best + 1 : moment.from)),
     [events, moment, still],
   );
   const [state, setState] = useState(opening);
-  const [playing, showPlaying] = useState(!still);
+  const [playing, showPlaying] = useState(!still && !waits);
   // What was last asked for, readable at once: a pause and a seek can come in the same breath.
-  const wanted = useRef(!still);
+  const wanted = useRef(!still && !waits);
   const [clock] = useState(() => new RunClock());
   const now = useRef(opening);
   const player = useRef<Player | null>(null);
   const speedNow = useRef(speed);
   const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const waiting = useRef(waits);
   const restartRef = useRef(() => {});
 
   const show = useCallback((next: RunState) => {
@@ -97,15 +102,17 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, l
     halt();
     clock.mark(time(opening.events.at(-1) ?? events[0]));
     show(opening);
-    setPlayingState(!still);
-    if (!still) run();
+    const goes = !still && !waiting.current;
+    setPlayingState(goes);
+    if (goes) run();
   }, [clock, events, halt, opening, run, setPlayingState, show, still]);
   restartRef.current = restart;
 
   useEffect(() => {
+    if (each) waiting.current = waits;
     restart();
     return halt;
-  }, [restart, halt]);
+  }, [restart, halt, each, waits]);
 
   useEffect(() => {
     speedNow.current = speed;
@@ -114,6 +121,7 @@ export function useReplay(events: readonly RunEvent[], { moment, speed, still, l
   }, [clock, speed]);
 
   const setPlaying = useCallback((next: boolean) => {
+    if (next) waiting.current = false;
     if (next && now.current.ended) return restart();
     setPlayingState(next);
     if (!next) halt();
