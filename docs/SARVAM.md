@@ -347,3 +347,31 @@ A scripted shopkeeper with real gaps of 0.7 to 2 s, in Marathi, 4 calls each:
 
 **Spent on the English, the summary and the pauses, list price:** 32 test calls ₹49, the trials of the English and the summary about ₹12, half sentences read aloud and heard about ₹4, Prism ₹2. The scripted shopkeeper's voice isn't
 in the calls' cost and is estimated at ₹10. **About ₹77.** That should leave about 570 credits, which nobody has checked on the dashboard.
+
+## A referral for the wrong thing, and Bulbul stopping mid-sentence, 2026-12-27
+The demo-town shopkeeper (105B) now names which referral it uses and what the caller wants, and code rejects
+a line that brings up goods another shop is listed for that nobody asked about, or names a shop twice.
+`mind.off_item`, tested over all 18 pairs of referrals in the town.
+
+Two live `pune-budget` searches from Narhe on LiveKit Cloud, 07:08 and 07:11: **₹11.12** at list price
+(₹4.71 and ₹6.41). In the first, Bhakkam's first answer named Ranvata for the drill, as it should.
+**Bulbul `bulbul:v4-flash` stopped after 0.7 s of the agent's intro in 3 of 7 calls** (LiveKit: "TTS failed
+after partial audio was already sent", a 10 s WebSocket receive timeout), and the agent went on without
+repeating it. No intro stopped like this in the 3 calls of 26 Dec's run, made on a local LiveKit server.
+Not known which it is: Sarvam that morning, or the cloud room. Neither run was kept.
+
+### Bulbul stalls: local LiveKit too, 2026-12-27
+- The agent now watches each Bulbul stream (`call/agent.py`, `unstalled`): no audio for 1.5 s after a sentence
+  has started cancels it, and the sentence is said again from the start, once. Each stall is logged as
+  `bulbul stall: call=… at=… livekit=…`, a first sound later than 1.5 s as `bulbul slow start`.
+- **Bulbul alone, no LiveKit, 07:23–07:25:** the Marathi intro 12 times, as the agent streams it. No stall;
+  first audio 0.12–0.67 s, largest gap between two frames 0.61 s, so 1.5 s is not hit by a normal stream. ₹1.70.
+- **Local LiveKit v1.14.1, 07:30, one pune-budget search:** call 1's intro stopped after 20 frames, and the
+  sentence said again started 4.3 s late and stopped after 11. Our event loop was not blocked then (longest
+  block 0.12 s, at 07:30:45). In the same seconds the simulated shop's Bulbul stream finished in 0.8 s.
+  So it isn't LiveKit Cloud. Only the agent's voice (`ritu_hi_customer`) has stalled, and only at the
+  start of a call. Whether that is Sarvam with several of our streams open at once is not known yet.
+- That search cost ₹10.93 (call 1 ran 86 s; see notes/HANDOFF.md).
+- **Try 2, local LiveKit, 07:47:** Bulbul stopped after 20 frames on the intros of calls 2 and 3 (07:48:02 and
+  07:48:43). Both times the sentence said again came whole, and the run was kept as `pune-budget`. ₹4.95.
+  All 6 stalls today: the agent's voice, the first sentence of a call, after 11–20 frames.

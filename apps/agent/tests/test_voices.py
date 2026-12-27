@@ -76,6 +76,19 @@ def test_a_real_recording_gives_each_turn_its_sound() -> None:
     assert not cues_from_sound(CALL, silence(12000), agent)[1].voiced
 
 
+def test_a_word_nobody_wrote_down_is_no_line() -> None:
+    """pune-budget, 27 Dec: the shop said a word over the start of the intro, and Saaras never wrote it. Its
+    line then seemed to begin 6 s before it did."""
+
+    def silence(ms: int) -> np.ndarray:
+        return np.zeros(ms * RATE // 1000, np.int16)
+
+    agent = np.concatenate([silence(200), hum(1800), silence(8000), hum(1500), silence(500)])
+    shop = np.concatenate([silence(500), hum(800), silence(2700), hum(4500), silence(3500)])
+    second = cues_from_sound(CALL, shop, agent)[1]
+    assert (second.start_ms, second.end_ms) == pytest.approx((4000, 8500), abs=40)
+
+
 @pytest.mark.parametrize("path", RECORDED, ids=lambda p: p.stem)
 def test_it_is_written_down_who_answered_every_recorded_call(path: Path) -> None:
     by = voices.answered_by(path.stem)

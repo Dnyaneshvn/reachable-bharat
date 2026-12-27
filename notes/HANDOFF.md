@@ -1474,3 +1474,103 @@ Original / English / Both: starts as Original in live searches and Both in recor
 
 98 tests, typecheck and build pass. On phones the landing's map sits a little higher, to make room. `scripts/film.ts` and `shoot.ts` now start the sound with a click on the page; they were not run.
 **To look at:** `design/review/sound/`. **Native reader:** two new lines each, in `design/words-to-check-mr-hi.md`.
+
+## Shopkeepers stay on the item; pune-budget not replaced · Claude (backend) · 27 Dec 2026
+**Status:** the shopkeeper fix is done and tested, not committed. **`pune-budget` is unchanged:** both live reruns were spoiled by Bulbul stopping in the middle of the AI intro, so there is no new run and no `pune-budget-v1`.
+
+**1. The fix,** for every demo-town shop (they share one set of rules in `demo_town/mind.py`):
+- New rules: without the item, a shop may name the one shop listed for that same item, in the same answer, with where it is, or says it doesn't know where. Never another product. A shop's name once per answer.
+- 105B now also says what the caller wants and which referral it uses. Code rejects a line that names goods another shop is listed for that nobody asked about, a referral for something else, or a shop named twice. Rejected lines are written again, as with invented prices.
+- Tests: `test_a_referral_names_the_asked_item` over all 18 pairs of different referrals in the town, and the Bhakkam line from 26 Dec ("ladders and rope at Ranvata") is never spoken.
+
+**2. The reruns** from Narhe, "ड्रिल मशीन", 750 W, up to ₹3,000, questions answered. On LiveKit Cloud, because the local LiveKit server I used before was in a scratch folder that has since been cleared.
+| | Run 1 (07:08) | Run 2 (07:11) |
+|---|---|---|
+| Call 1, Bhakkam | "नाही, आमच्याकडे drill machine नाही. रानवाटा hardware, नरे industrial estate road, नरे इथे drill machine मिळतील." Right. | Intro stopped; it misheard the question ("7 म्हणजे काय?"), `unknown`, no referral |
+| Prices read back | ₹4,200 and ₹2,650, both right | ₹2,650, right |
+| Asked before Katraj | yes | yes |
+| AI intro | **stopped after 0.7 s in calls 2 and 3**, then about 14 s of silence | stopped in call 1 |
+| Calls, time | 3 calls, 2 min 24 s, found | 4 calls, 2 min 53 s, found |
+| Cost | ₹4.71 | ₹6.41 |
+Run 1 would be right apart from the intros. But a shop that never heard "I'm an AI" breaks rule 4, so I didn't save it as the film. **Total ₹11.12**, under the cap of 15; a third run would have gone over it.
+
+**Why the intro stopped:** Bulbul sent 0.7 s of sound and then nothing for 10 s ("TTS failed after partial audio… WebSocket receive timeout"). It didn't happen in 26 Dec's run, which used local LiveKit. My pause hold only waits before a reply's first sound after the shop has spoken, so it isn't the cause. I don't know yet whether it's Sarvam or the cloud room.
+**A bug this shows:** if the intro is cut off, the agent goes on to the item without saying it is an AI. I'd make it say the intro again when it didn't finish. Not done: not asked for.
+
+**Both runs are kept outside the repo,** in `/private/tmp/claude-501/s/050601706057/scratchpad/` (events only).
+**Also:** `scripts/save_run.py` now accepts digits in a name (`pune-budget-v1`).
+**Tests:** Python 530 passed, 5 skipped (need a database); contract 220; ruff clean on my files. My servers are stopped.
+**Files:** `apps/agent/reachable/demo_town/mind.py`, `apps/agent/tests/test_demo_town.py`, `scripts/save_run.py`, `docs/SARVAM.md`.
+
+## The saved-search lists · Claude (frontend) · 27 Dec 2026
+**Status:** done, not committed. The landing stays in Phaltan; nothing else changed.
+
+- `apps/web/lib/run/listed.ts` holds the 12 searches and their order: pune-budget, pune-near, pune-referral, phaltan-net-found, phaltan-widen, phaltan-declined, demo-questions, demo-found, demo-ta-found, demo-te-found, demo-kn-found, demo-gu-found. All three lists use it: the landing's "Or watch a recorded search", `/app` when a search can't start, and "Other recorded searches" on every replay page.
+- Everything else is left out of the lists (pune-farther, demo-widen, demo-referral, live-*, demo-bn-found, and pune-budget-v1 once it exists). Their files and replay pages stay: `/replay/pune-farther`, `/replay/live-found` and `/replay/demo-bn-found` answer 200. With every `live-*` hidden, the "test calls" heading on the landing has nothing under it, so it goes too.
+- Still linked elsewhere, on purpose: the landing's "hard parts" section links to the test calls it describes, and `/app?watch=<any>` still opens any recording.
+- On `/app`, what the visitor typed still moves the matching search to the top (e.g. "geyser" puts phaltan-declined first). That's how it worked before.
+- Checked in Chrome: landing en at desktop, mr at phone size, hi at desktop; `/app` in the same three; a replay page. The links come in the order above every time, with no page errors. 100 tests (2 new), typecheck and build pass.
+- **The budget film is not refilmed:** `pune-budget` hasn't changed yet (see backend's entry above). I'll refilm when the new run is in.
+
+**To look at:** `design/review/list/` (landing, `/app` in mr and hi, replay).
+
+## The AI intro is never skipped, Bulbul stalls, candidates · Claude (backend) · 27 Dec 2026
+**Status:** steps 1–3 done and tested, not committed. **Step 4: one try, not used; `pune-budget` unchanged.** The try cost ₹10.93, so a second would go over the ₹12 cap.
+
+**1. The AI intro.** `ShopCaller.open_call` says the intro and waits until it has played. If it didn't reach them whole (Bulbul stalled, or the line was cut), it says "माफ करा, लाईन तुटली. मी रीचेबलची AI असिस्टंट आहे, एका ग्राहकासाठी फोन केलाय." (all 8 languages, with English for the page), up to 3 times, then hangs up. The item question comes only after a whole intro, and anything the shop says before that gets no reply.
+Tests (`tests/test_intro.py`): every pattern of whole and broken intros, up to three, never has the question before a whole intro. Live, in try 1 call 1: the intro broke, the apology and intro came whole, then the question.
+
+**2. Bulbul stalls.** No audio for 1.5 s in the middle of a sentence cancels that stream and says the sentence again, once. Bulbul gives no word timings, so it is the whole sentence, not just the rest. The gap is counted from when audio arrives, not when it plays, and a test checks that slow playback isn't taken for a stall. Every stall and every slow start (over 1.5 s to first audio) is logged with call id, time and LiveKit host.
+- **Bulbul alone, no LiveKit:** 12 intros, no stall, largest gap 0.61 s.
+- **Local LiveKit** (rebuilt from source, v1.14.1, in `~/.local/share/reachable-livekit/`): **it stalled there too**, twice on the intro of try 1's call 1. Our process wasn't blocked, and the shop's Bulbul stream in the same seconds was fine.
+- So it is not LiveKit Cloud. So far only the agent's voice stalls, and only at the start of a call (4 of 4 stalls today). My guess is Sarvam with several of our streams open at once, but I haven't shown it.
+
+**3. Candidates.** `scripts/save_run.py --into fixtures/runs/candidates` writes the events, the sound (`voices/<name>/`) and who answered (`<name>.answered-by.json`) there. Git ignores the folder (its own `.gitignore`; the root one is untouched), and the 24-hour cleanup of the run store doesn't reach it. Try 1 is there as `pune-budget-try1`.
+
+**4. Try 1** (local LiveKit, 07:30, "ड्रिल मशीन", 750 W, ₹3,000):
+| Check | |
+|---|---|
+| Call 1 refers to Ranvata for the drill | yes, but only 60 s in, not in its first answer |
+| Every shop hears the whole AI intro | yes: call 1 after the apology, calls 2 and 3 first time |
+| Both prices read back right | yes, ₹4,200 and ₹2,650 |
+| Asks before Katraj | yes |
+It passes the four checks, **but I didn't use it:** in call 1, after the repeated intro, the shop's replies ran into the agent's question. Bhakkam then heard "7" and **read out its whole stock** (locks, hammer, paint, hinges) three times. That is the "other products" your rule forbids, and 86 s of it isn't fit for the film.
+3 calls (86, 28, 30 s), 2 min 55 s, ₹10.93 (agent 7.00, shops 3.93).
+
+**Fixed after the try (offline, no cost):** my check from this morning only covered goods that *other shops* are listed for. It now also covers the shop's own stock, other than the item it says the caller wants. All of Bhakkam's stock lines in try 1, and yesterday's ladders line, are caught. None of the 20 good shop answers in today's runs and in `pune-budget` is. Exact matching for English words, so "pan" isn't found in "Panchavati". New test over every shop's stock.
+
+**Tests:** Python 551 passed, 5 skipped (need a database); contract 220; ruff clean on my files. My servers and LiveKit are stopped.
+**Files:** `call/agent.py`, `call/prompt.py`, `demo_town/mind.py`, `tests/test_intro.py` (new), `tests/test_demo_town.py`, `tests/test_pause.py`, `scripts/save_run.py`, `fixtures/runs/candidates/.gitignore` (new), `docs/SARVAM.md`.
+**Spent today:** ₹11.12 (the two runs this morning) + ₹1.70 (Bulbul alone) + ₹10.93 (try 1) = **₹23.75**.
+
+## pune-budget replaced · Claude (backend) · 27 Dec 2026
+**Status:** done, not committed. The new `pune-budget` is one real run, from 07:47 today, on local LiveKit; the old one is `pune-budget-v1`.
+
+| Check | |
+|---|---|
+| Call 1 refers to Ranvata for the drill in its first answer | yes: "नाही, आमच्याकडे drill machine नाही. रानवाटा Hardware, Nare Industrial Estate Road, Nare इथे मिळेल." |
+| Every shop hears the whole AI intro | yes. In calls 2 and 3 only after one retry, see below |
+| No shop lists other stock or products | yes, also run through the code check |
+| Prices read back right | ₹4,200 and ₹2,650 |
+| Asks before Katraj | yes, and the buyer says yes |
+3 calls (25, 32, 32 s), 1 min 56 s, found. **₹4.95** (agent 3.04, shops 1.91). The summary begins with Dongarmatha, then Ranvata over the limit.
+
+**What you'll hear in calls 2 and 3:** Bulbul stopped about 1 s into the AI intro. After 1.5 s the agent said the whole intro again, and the shop said a short word over its start. Saaras never wrote that word down, so it has no line. The intro starts about 4 s after pick-up, against 0.6 s in call 1.
+I fixed the cues for it (`voices.cues_from_sound`, with a test). Without the fix the shop's line in calls 2 and 3 seemed to begin 6 s early, over the agent's question.
+
+**For the frontend:** `pune-budget` is new: 104 events, new turn ids and times, new sound and `cues.json` in `apps/web/public/voices/pune-budget/`. The film was cut from the old run, which is now `pune-budget-v1` (its events and sound are unchanged; only `run` is renamed). Your `outcome.test.ts` passes with the new run.
+**Files:** `fixtures/runs/pune-budget.jsonl`, `pune-budget-v1.jsonl` (new), `answered-by.json`, `README.md`, `apps/web/public/voices/pune-budget/`, `pune-budget-v1/` (new), `apps/agent/reachable/voices.py`, `tests/test_voices.py`, `tests/test_events.py`, `packages/run/test/fixtures.test.ts`, `docs/SARVAM.md`.
+**Tests:** Python 555 passed, 5 skipped (need a database); contract 231; web 101; typecheck and ruff clean. My servers and LiveKit are stopped.
+**Spent today:** ₹23.75 before, ₹4.95 now, **₹28.70** in all.
+
+## The budget film from the new pune-budget · Claude (frontend) · 27 Dec 2026
+**Status:** done, not committed. `design/review/film-budget-16x9.mp4` (61.4 s) and `film-budget-1x1.mp4` (61.3 s), 60 fps, −16.1 LUFS, peak −1.6 and −1.7 dBFS. Cut from backend's `pune-budget` of 07:47 today; they replace the films from `pune-budget-v1`.
+
+- **Opening, 12 s:** "drill machine" typed, then the run's own two questions, answered "750 watt" and "Up to ₹3,000" (in the run the buyer typed them in Marathi; the film's page is in English).
+- **At 1×:** "Do you have a 750 watt drill machine?" and the referral to Ranvata in call 1, ₹4,200 and its read-back in call 2, the question before Katraj (held 1.6 s longer, so it can be read), ₹2,650 and its read-back in call 3.
+- **Sped up, silent and labelled:** the greetings ("Greeting, sped up. It says it is an AI.") and the rest of each call ("Rest of the call, sped up."). **No turn's text is hidden now:** a sped-up turn shows its own words and English, a little dimmer. The label moved to the corner beside the speed, e.g. "8× · Rest of the call, sped up." (`scripts/film.ts`).
+- Captions are `gloss_en` word for word. One still says "Raanvata Hardware, Nare Industrial Estate Road, Nare": those are the run's own words.
+- The lines light up at most 196 ms (16:9) and 218 ms (1:1) from the voice.
+- `design/review/film-budget.jsonl` and `film-budget/` (cues, calls, `cut.json`) are now the new run. Stills: `design/review/film-budget-stills/`.
+- **Worker 4's dubbed films** (`design/review/dub/`) were made from the old film. They no longer match it.
+- **Nobody has listened to it.** My servers and the stand-in are stopped; the local build is back to no API address. No Sarvam credits spent.

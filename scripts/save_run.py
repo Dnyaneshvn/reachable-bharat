@@ -5,6 +5,10 @@ Refuses a run that isn't finished or that still holds a phone number.
 
 `--with-audio` also keeps what was really said, in `apps/web/public/voices/demo-found/`, in the same format as
 `voice_recording.py`. **That folder is public.** A call that a visitor answered has no sound to keep.
+
+`--into fixtures/runs/candidates` keeps a run that may become a fixture without making it one: the events,
+the sound in `voices/<name>/` and who answered in `<name>.answered-by.json`, all in that folder, which git
+ignores. The store forgets a run after a day; this does not. To make it the fixture, copy those three.
 """
 
 import argparse
@@ -13,6 +17,7 @@ import io
 import json
 import re
 import sys
+from pathlib import Path
 
 from reachable import settings, voices
 from reachable.runlog import dump_event, fold_glosses
@@ -21,17 +26,16 @@ from reachable.store import KeptCall, open_store
 LONG_NUMBER = re.compile(r"\d(?:[ ,-]{0,2}\d){6,}")  # \d is every script's digits
 
 
-def note_who_answered(name: str, calls: dict[str, KeptCall]) -> None:
+def note_who_answered(name: str, calls: dict[str, KeptCall], path: Path = voices.ANSWERED_BY) -> None:
     """`voice_recording.py` gives a shop a voice only if this says that no visitor was speaking."""
-    path = voices.ANSWERED_BY
     known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     known[name] = {call_id: call.answered_by for call_id, call in sorted(calls.items())}
     lines = [f"  {json.dumps(run)}: {json.dumps(by)}" for run, by in sorted(known.items())]
     path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
 
 
-async def main(run_id: str, name: str, with_audio: bool) -> None:
-    if not re.fullmatch(r"(live|demo|pune)-[a-z-]+", name):
+async def main(run_id: str, name: str, with_audio: bool, into: Path | None = None) -> None:
+    if not re.fullmatch(r"(live|demo|pune)-[a-z0-9-]+", name):
         sys.exit("The name must look like live-found (one call), or demo-found or pune-near (a search).")
     store = open_store()
     events, kept = await store.read(run_id), await store.read_calls(run_id)
@@ -60,12 +64,13 @@ async def main(run_id: str, name: str, with_audio: bool) -> None:
                 heard[call_id] = mixed, voices.cues_from_sound(turns, shop, agent)
             else:
                 heard[call_id] = None, [voices.Cue(t.turn_id, t.speaker, 0, 0, voiced=False) for t in turns]
-        size = voices.write(name, "recorded", heard, voices.VOICES / name)
-        print(f"{(voices.VOICES / name).relative_to(settings.ROOT)}: {size / 1000:.0f} KB")
-    path = settings.RECORDED / f"{name}.jsonl"
+        sound_in = into / "voices" / name if into else voices.VOICES / name
+        size = voices.write(name, "recorded", heard, sound_in)
+        print(f"{sound_in}: {size / 1000:.0f} KB")
+    path = (into or settings.RECORDED) / f"{name}.jsonl"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    note_who_answered(name, kept)
-    print(f"{path.relative_to(settings.ROOT)}: {len(lines)} events")
+    note_who_answered(name, kept, into / f"{name}.answered-by.json" if into else voices.ANSWERED_BY)
+    print(f"{path}: {len(lines)} events")
 
 
 if __name__ == "__main__":
@@ -75,5 +80,9 @@ if __name__ == "__main__":
     parser.add_argument("run_id")
     parser.add_argument("name")
     parser.add_argument("--with-audio", action="store_true")
+    parser.add_argument("--into", type=Path, help="a folder for candidates instead of the fixtures")
     options = parser.parse_args()
-    asyncio.run(main(options.run_id, options.name, options.with_audio))
+    into = options.into.resolve() if options.into else None
+    if into:
+        into.mkdir(parents=True, exist_ok=True)
+    asyncio.run(main(options.run_id, options.name, options.with_audio, into))

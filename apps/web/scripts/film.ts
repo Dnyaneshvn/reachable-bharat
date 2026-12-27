@@ -195,14 +195,19 @@ const follow = (o: typeof over) => {
     const want = part && part.rate <= 2 ? 1 / o.slow : 1;
     if (want !== rate) { rate = want; film.pace(rate); }
     if (!o.own) {
-      const line = o.lines.findLast((l) => l.heard && t >= l.from && t < l.to + 140);
+      const heard = o.lines.findLast((l) => l.heard && t >= l.from && t < l.to + 140);
+      const fast = !heard && part?.rate === o.past;
+      // A turn that goes by sped up still shows its words; what it is, and how fast, is in the corner.
+      const line = heard ?? (fast ? o.lines.findLast((l) => !l.heard && t >= l.from && t < l.to + 140) : undefined);
+      const skipped = fast ? o.lines.find((l) => !l.heard && l.to > t) : undefined;
+      const why = skipped ? skipped.past ?? (skipped.first && t >= skipped.rings ? "Greeting, sped up. It says it is an AI." : "Rest of the call, sped up.") : "";
       put(say, line?.text ?? "");
-      const skipped = !line && part?.rate === o.past ? o.lines.find((l) => !l.heard && l.to > t) : undefined;
-      put(en, line?.en ?? (skipped ? skipped.past ?? (skipped.first && t >= skipped.rings ? "Greeting, sped up. It says it is an AI." : "Rest of the call, sped up.") : ""));
+      put(en, line?.en ?? "");
       say.lang = line?.lang ?? "";
       box.dataset.who = line?.who ?? "";
+      box.toggleAttribute("data-fast", fast);
       put(mark, o.marks.findLast((m) => t >= m.at)?.text ?? "Plan");
-      put(speed, part && part.rate !== 1 ? `${part.rate}×` : "");
+      put(speed, part && part.rate !== 1 ? (why ? `${part.rate}× · ${why}` : `${part.rate}×`) : "");
     }
     // When the page itself lights a line, to be checked against the sound.
     const li = document.querySelector('li[data-heard="now"] time')?.textContent ?? "";
@@ -224,6 +229,7 @@ const STYLE = `
   #film[data-who="shop"] .say { color: var(--sodium); }
   #film .en { min-height: 1.4em; font: 400 21px/1.4 var(--font); color: var(--ink-2); }
   #film b { position: absolute; right: 0; top: 0; font: 400 15px/1.3 var(--font-mono); color: var(--sodium); }
+  #film[data-fast] .say, #film[data-fast] .en { opacity: 0.72; }
   #film[data-end] .say { font: 400 24px/1.4 var(--font-display); }
   @media (max-width: 1100px) { #film .say { font-size: 25px; } #film .en { font-size: 19px; } }`;
 
@@ -366,6 +372,7 @@ async function capture(dir: string): Promise<{ placed: { name: string; at: numbe
       box.style.display = "none";
       end.dataset.end = "";
       end.dataset.who = "";
+      delete end.dataset.fast;
       end.children[1]!.textContent = "Real agent on Sarvam. Demo town: shops simulated.";
       end.children[2]!.textContent = "";
       end.children[3]!.textContent = "";

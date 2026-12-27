@@ -37,11 +37,11 @@ come from the run file; read it, don't copy from this prompt.
 ## Structure, about 75–90 s (longer is fine if the calls need it)
 | Time | Beat | Picture and sound |
 |---|---|---|
-| 0–8 s | The problem | Real footage of a hardware shop street. With the narrator's first line. |
-| 8–18 s | The ask | Screen film: typing "drill machine", the two questions and answers. Zoom to the questions. |
-| 18–55 s | The calls | Screen film plus the real call audio. Moments at 1×: the referral, ₹4,200 and "over your limit", the agent asking the buyer about Katraj, ₹2,650 found. The town map with threads of light between beats. English lines from the run. |
-| 55–65 s | Built with | The flow (Ask → Questions → Plan → Call → Listen → Result) with each Sarvam product appearing at its step. **Only names listed under "In, verified" in `demo/launch/BUILT-WITH.md`**, as text in our type, no logos. Close with "Built with Sarvam". |
-| 65–75 s | Close | The wordmark **reachable** and "Ask once. We call around." No URL. |
+| 0–14 s | How finding things evolved | Four eras, each one kinetic word over royalty-free footage, cut on the beat: **Visit** (walking a market, asking at counters) → **Call** (phoning shop after shop) → **Online** (search, cart, parcel) → **10 minutes** (quick delivery, for what's on the app's shelf). Then the footage freezes and dims, and one line: **"Who has it nearby?"** The local shop isn't on any app. |
+| 14–22 s | The ask | Screen film: typing "drill machine", the two questions and answers. Zoom to the questions. |
+| 22–62 s | The calls | Screen film plus the real call audio. Moments at 1×: the referral, ₹4,200 and "over your limit", the agent asking the buyer about Katraj, ₹2,650 found. The town map with threads of light between beats. English lines from the run. |
+| 62–74 s | Built with | The flow (Ask → Questions → Plan → Call → Listen → Result) with each Sarvam product appearing at its step, exactly as grouped in `demo/launch/BUILT-WITH.md`: used, "built", or greyed "next". Text in our type, no logos. Close with "Built with Sarvam". |
+| 74–85 s | Close | The wordmark **reachable** and "Ask once. We call around." No URL. |
 
 ## Narrator
 - **Sarvam Bulbul, a male English voice** (en-IN): calm, warm and unhurried, like an Apple or OpenAI product
@@ -55,7 +55,8 @@ come from the run file; read it, don't copy from this prompt.
 
 | Step | When | Line |
 |---|---|---|
-| Problem | over street footage | "You need one thing. A shop nearby has it. Nobody knows which." |
+| Evolution | over the four eras | "We walked to shops. Then we phoned them. Then we ordered online, and now in ten minutes." |
+| Gap | on the frozen frame | "But for one thing, from a shop nearby, nobody knows which shop has it." |
 | Ask | over the typing | "Here, someone in Narhe, Pune, needs a drill machine." |
 | Questions | over the answers | "Reachable asks two things: how powerful, and the most they'll pay. 750 watts, up to 3,000 rupees." |
 | Call | just before call 1 | "Then it starts calling shops, in Marathi." |
@@ -86,6 +87,68 @@ come from the run file; read it, don't copy from this prompt.
 - The only change allowed: parts with nothing new (greetings, "thank you") may be **sped up**, with a small
   label on screen ("sped up 8×"), as the screen film already does. Every line that carries the story plays at 1×.
 - Never join parts of different lines, never move a line, never shorten a pause inside a line.
+
+## Update (27 Dec): the story is how finding things evolved
+The references are other products' films: use their techniques only. **Our story** is the evolution of
+finding something, as in the teaser (`prompts/codex-teaser.md`): visit → call → online → 10 minutes, and the
+gap none of them covers, the local shop that isn't on any app. Then Reachable closes it, shown with the real run.
+The film is the teaser's story told again, but now with proof: the product doing it for real.
+- The eras use the same kinetic type and wave wipes as the rest of the film, so it feels like one piece.
+- No brand names, logos or app screens in the era footage (no Amazon, Flipkart, Zepto, Blinkit).
+- Keep it short: the eras are context, the real run is the film.
+- **New footage only.** Don't reuse any clip from the teaser (`demo/teaser/footage/`, `demo/teaser/CREDITS*.md`);
+  the owner found the teaser's street clip weak. Find new clips for all four eras.
+- What a good clip is: 4K or at least 1080p, steady or a slow gimbal move, cinematic light (golden hour, evening
+  shop lights, soft daylight), shallow depth of field, a clear subject, no shaky phone footage, no watermark.
+  It must look Indian and current: a hardware or kirana shop counter, a busy market lane with shop boards, a
+  shopkeeper on the phone, a hand on a phone searching, a parcel at a door, a two-wheeler delivery at night.
+- Search Pexels, Pixabay, Mixkit and Coverr with terms like "india market street", "kirana store",
+  "hardware shop india", "indian shopkeeper phone", "online shopping phone", "delivery rider night india".
+  Pick 2–3 candidates per era, put a frame of each in `demo/launch/footage/picks.png`, and choose the best.
+- Crowds and hands are fine; avoid close-up identifiable faces unless the licence covers it. Log every clip in
+  `CREDITS.md` as before.
+
+## Update (27 Dec): new run, and the motion references
+- **The run was redone.** Use the new `fixtures/runs/pune-budget.jsonl` (saved 27 Dec 07:47; the old one is
+  `pune-budget-v1`, don't use it), its voices, and the new screen film `design/review/film-budget-16x9.mp4`
+  (61.4 s). Re-check every number and narrator fact against the new run (time, cost, distances may differ).
+- Spell shop and place names as in the town data (Ranvata Hardware, Narhe), even where a caption from the run
+  says "Raanvata" or "Nare".
+- The dubbed films in `design/review/dub/` are from the old run: don't use them.
+
+### The look to aim for (references the owner chose)
+Two launch-style films on X: a kinetic-type launch film (The Creative System) and a motion designer's reel
+(32Bits). Take the techniques, not their content, colours or assets:
+- **Kinetic type in 3D:** each narrator line set large, words arriving with a slight 3D tilt and a short
+  motion blur, settling flat. Calm, not bouncy.
+- **UI components on top of the real film**, drawn by you in our style and floating in depth above the screen
+  recording, each restating only what the run shows:
+  - a glass "ask" field where "drill machine" is typed, with a small status line ("Reachable is calling…");
+  - a card per shop that lifts out of the screen as its call starts: the name, the area, then a status pill
+    that changes with the call (No · referred → Ranvata; ₹4,200 · over your limit; ₹2,650 · found);
+  - the buyer's question as a card with Yes highlighted.
+- **Viewfinder focus:** thin corner brackets that snap around the line being spoken, with a soft focus pull.
+- **Corner labels** in IBM Plex Mono, small: "LIVE RUN · NARHE, PUNE" top left, "SHOPS SIMULATED · AGENT REAL"
+  top right, the time code bottom right.
+- **Organic mask transitions:** a soft wave edge wiping one scene into the next, in our ink and amber.
+- **Built with:** the Sarvam product names fly in as chips and land at their step in the flow.
+- Every overlay is a restatement of the run (names, prices, statuses). None shows something the run didn't do.
+
+## Update (27 Dec): bring the flat moments to life
+The real recording has quiet stretches: waiting for a shop to pick up, the pause before a reply, the agent
+thinking. Don't leave them flat. Fill them with picture, never by changing the audio or the order:
+- **3D on top of the recording:** the screen film on a panel that drifts and turns slowly; during a wait, the
+  camera pushes toward the shop being called on the 3D map, the thread of light from Narhe to that shop draws
+  itself, and the shop's eight-fold mark pulses with each ring.
+- **Sound made visible:** the live waveform rises out of the panel in 3D and glows amber for the agent and
+  warm white for the shop, so a pause reads as listening, not as nothing.
+- **Small state animations:** "calling…", "listening…", "thinking…" as a quiet mono label with a slow dot,
+  matching what the run is doing at that moment (from its events).
+- **Fine-tuning:** colour grade the screen film to match the rest, gentle sharpening, soft vignette, depth of
+  field around the panel, eased speed ramps into and out of the labelled sped-up parts.
+- **Limits:** the audio is untouched; no pause inside a line is shortened; a gap between turns may only be sped
+  up with its label, as before. No flashy effects (see the banned list). Every animation shows something that is
+  really happening in the run at that moment.
 
 ## Motion, 3D and type (product-film look)
 - **Remotion**, **16:9 only for now (1920×1080)**, 60 fps if smooth. Don't build the 1:1 version; it comes later if asked.

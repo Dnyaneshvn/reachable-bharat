@@ -17,7 +17,8 @@ def test_the_searches_are_here() -> None:
     assert searches == ["demo-bn-found", "demo-found", "demo-gu-found", "demo-kn-found", "demo-questions",
                         "demo-referral", "demo-ta-found", "demo-te-found", "demo-widen",
                         "phaltan-declined", "phaltan-net-found", "phaltan-widen",
-                        "pune-budget", "pune-farther", "pune-near", "pune-referral"]  # fmt: skip
+                        "pune-budget-v1", "pune-budget", "pune-farther", "pune-near",
+                        "pune-referral"]  # fmt: skip
 
 
 @pytest.mark.parametrize("path", RUNS, ids=lambda p: p.stem)

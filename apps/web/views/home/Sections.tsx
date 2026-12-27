@@ -15,6 +15,7 @@ import { CallScore } from "./CallScore.tsx";
 import { Heard } from "./Heard.tsx";
 import type { Line, TestLines } from "@/lib/run/lines.ts";
 import { outcomeTitle } from "@/lib/run/outcome.ts";
+import { listed } from "@/lib/run/listed.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Label } from "./Label.tsx";
@@ -129,11 +130,9 @@ export function BuiltOn({ lines, speaks, shownIn, t }: { lines: TestLines; speak
   );
 }
 
-const DEMO_FIRST = ["phaltan-net-found", "phaltan-widen", "phaltan-declined"];
-const place = (id: string) => (DEMO_FIRST.indexOf(id) + DEMO_FIRST.length + 1) % (DEMO_FIRST.length + 1);
-
 export function Watch({ recordings, t }: { recordings: RecordingInfo[]; t: Translate }) {
-  const demos = recordings.filter((r) => !r.test).sort((a, b) => place(a.id) - place(b.id));
+  const shown = listed(recordings);
+  const demos = shown.filter((r) => !r.test);
   const how = ({ search }: RecordingInfo) => {
     if (!search) return null;
     if ("declined" in search) return t("watch.declined", { town: townName(search.declined, t.lang) });
@@ -160,10 +159,12 @@ export function Watch({ recordings, t }: { recordings: RecordingInfo[]; t: Trans
         <h3>{t("watch.list")}</h3>
         <ul>{demos.map((r) => row(r, t.lang === "en" ? r.item_en ?? r.item : r.item, how(r)))}</ul>
       </div>
-      <div className={css.runs}>
-        <h3>{t("synthetic.group")}</h3>
-        <ul>{recordings.map((r) => r.test && row(r, outcomeTitle(r.test, t), null))}</ul>
-      </div>
+      {shown.some((r) => r.test) && (
+        <div className={css.runs}>
+          <h3>{t("synthetic.group")}</h3>
+          <ul>{shown.map((r) => r.test && row(r, outcomeTitle(r.test, t), null))}</ul>
+        </div>
+      )}
     </section>
   );
 }

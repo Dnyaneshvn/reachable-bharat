@@ -40,6 +40,13 @@ _ASKS_WHO = re.compile(
     r"|કોણ\s+(?:બોલ|છો)|(?:તમે|આપ)\s+કોણ|ક્યાંથી\s+(?:બોલ|ફોન)",
     re.IGNORECASE,
 )
+# Said before the AI intro again when it didn't reach them whole. Nothing else is said until it has.
+_SORRY: dict[Spoken, str] = {
+    "mr-IN": "माफ करा, लाईन तुटली.", "hi-IN": "माफ़ कीजिए, लाइन टूट गई थी।", "en-IN": "Sorry, the line broke.",
+    "ta-IN": "மன்னிக்கணும், லைன் கட் ஆயிடுச்சு.", "te-IN": "క్షమించండి, లైన్ కట్ అయింది.",
+    "kn-IN": "ಕ್ಷಮಿಸಿ, ಲೈನ್ ಕಟ್ ಆಯ್ತು.", "bn-IN": "দুঃখিত, লাইনটা কেটে গিয়েছিল।", "gu-IN": "માફ કરજો, લાઇન કપાઈ ગઈ.",
+}  # fmt: skip
+_AGAIN: dict[Spoken, str] = {lang: f"{sorry} {_WHO[lang]}" for lang, sorry in _SORRY.items()}
 # "AI assistant", however Saaras writes it.
 _AI = re.compile(
     r"\bA\.?I\b|assist|एआय|एआई|असिस्|ஏஐ|அசிஸ்|ఏఐ|అసిస్|ಎಐ|ಅಸಿಸ್|এআই|অ্যাসিস|এসিস|એઆઈ|આસિસ", re.IGNORECASE
@@ -76,6 +83,10 @@ def disclosure(lang: Lang) -> str:
 
 def who(lang: Lang) -> str:
     return _pick(_WHO, lang)
+
+
+def intro_again(lang: Lang) -> str:
+    return _pick(_AGAIN, lang)
 
 
 def asks_who(text: str) -> bool:
@@ -164,7 +175,7 @@ Rules
 
 def in_english(line: str) -> str | None:
     """What one of the agent's fixed lines says in English. Nobody has to translate those."""
-    for lines in (_DISCLOSURE, _WHO, _STILL_THERE, _THANKS):
+    for lines in (_DISCLOSURE, _WHO, _AGAIN, _STILL_THERE, _THANKS):
         if line in lines.values():
             return lines["en-IN"]
     return None

@@ -28,8 +28,10 @@ Real searches from `scripts/run_search.py`: our agent plans, calls, asks and sum
 the same phone line and speech models. The English lines are Mayura's, or 105B's where Mayura's was
 doubtful, and are left out if both were. No tone events yet.
 
-**`pune-budget`:** the calls, times and sound are from one real run. The English and the summary were written again afterwards from the same
-events (`scripts/redo_words.py pune-budget --summary`), because one English line had lost a fact and the summary began with the dear shop.
+**`pune-budget`** is one real run of 27 Dec, kept as it happened. In calls 2 and 3 Bulbul stopped about 1 s into the AI intro; the agent
+waited 1.5 s and said the whole intro again, and the shop said a word over its start that nobody wrote down. You hear that in the sound.
+**`pune-budget-v1`** is the run of 26 Dec that it replaces. Its English and summary were written again afterwards from the same events
+(`scripts/redo_words.py pune-budget --summary`), because one English line had lost a fact and the summary began with the dear shop.
 
 | Run | What happens |
 |---|---|
@@ -45,4 +47,5 @@ events (`scripts/redo_words.py pune-budget --summary`), because one English line
 | `pune-near` | A 9 watt LED bulb. The first shop, 2.2 km away, has it for ₹110. |
 | `pune-referral` | A 6 foot ladder, under ₹3,000. A shop on Sinhgad Road names Ranvata Hardware in Narhe, which is on no list. They have it for ₹2,450. |
 | `pune-farther` | A drill machine, under ₹3,000. Three shops nearby don't have it and one says Katraj. The buyer agrees to 5.4 km, and the first shop there has it for ₹2,650. |
-| `pune-budget` | A drill machine. Two questions first: 750 watt, up to ₹3,000. The first shop names Ranvata Hardware, which has one for ₹4,200. That isn't counted as found: the buyer is asked about Katraj, agrees, and the first shop there has it for ₹2,650. 3 calls, 124 s. |
+| `pune-budget` | A drill machine. Two questions first: 750 watt, up to ₹3,000. The first shop has none and names Ranvata Hardware for it in its first answer; Ranvata has one for ₹4,200. That isn't counted as found: the buyer is asked about Katraj, agrees, and the first shop there has it for ₹2,650. 3 calls, 116 s. |
+| `pune-budget-v1` | The same search on 26 Dec. The first shop names Ranvata first for ladders and rope, and for the drill only when asked again. 3 calls, 124 s. |

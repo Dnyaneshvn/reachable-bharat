@@ -13,6 +13,7 @@ import type { Town } from "@/lib/app/towns.ts";
 import { HAS_API, type Source } from "@/lib/live/api.ts";
 import type { SearchProblem } from "@/lib/live/use-search.ts";
 import { match } from "@/lib/run/match.ts";
+import { listed } from "@/lib/run/listed.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
@@ -78,7 +79,7 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
   };
   // The one that is about what they asked for comes first.
   const wishFor = wish.plays && PLAYS[wish.plays];
-  const watch = recordings.toSorted((a, b) => Number(b.id === wishFor) - Number(a.id === wishFor));
+  const watch = listed(recordings).toSorted((a, b) => Number(b.id === wishFor) - Number(a.id === wishFor));
   return (
     <form className={css.ask} onSubmit={find} noValidate {...(HAS_API && !busy && show.drop)}>
       <i className={css.you} aria-hidden="true" />

@@ -207,7 +207,11 @@ def cues_from_sound(turns: Sequence[Turn], shop: np.ndarray, agent: np.ndarray) 
             if speaker == "agent":
                 turn = next((t for t in reversed(own) if t.first_ms <= (start + end) / 2), own[0])
             else:
+                # A sound long before any line of theirs began was never written down (pune-budget, 27 Dec:
+                # a word over the start of the intro). It is nobody's line.
                 turn = next((t for t in own if t.final_ms >= end - 200), own[-1])
+                if turn.first_ms > end + 2000:
+                    continue
             spans.setdefault(turn.turn_id, []).append((start, end))
     cues, latest = [], 0
     for turn in turns:

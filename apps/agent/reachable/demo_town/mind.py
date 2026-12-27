@@ -8,6 +8,7 @@ from the list itself.
 """
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -131,8 +132,12 @@ no other sizes, colours, prices, discounts, delivery or stock that is coming.
 when they ask for it. If they repeat a price back, say whether it is right.
 - No home delivery, no discounts. If they ask something you haven't been told here, say you can't say.
 - If you have the same thing in another size or kind, say you don't have that one and which one you do have.
-- Mention another shop only when they ask who else might have it, and only one listed for that kind of \
-thing: its name and where it is. Otherwise say you don't know. You don't have its phone number.
+- If you don't have what they ask for, look at the other shops you know. If one is listed for that same \
+thing, you may say so in the same answer: its name and where it is. If none is listed for that thing, say \
+you don't know where. You don't have their phone numbers.
+- Another shop is only ever about the thing they asked for. Never mention what another shop sells, or \
+anything else they didn't ask about: a shop listed for ladders is no answer to a drill. Say a shop's name \
+once in an answer, not twice.
 - You are a computer playing a shopkeeper in a demo town. If they ask whether you are a person or a machine, \
 say so plainly. Never say you are human. Don't bring it up otherwise.
 - Once the caller has said who they are, like "Reachable's AI assistant, calling for a customer", never ask \
@@ -153,11 +158,76 @@ def reply_schema(shop: TownShop) -> dict[str, Any]:
                 "items": {"type": "string", "enum": ids},
                 "description": "Ids of the items in stock that are what the caller wants. Empty if none is.",
             },
+            "wanted": {
+                "type": "string",
+                "description": "What the caller is asking about, in English, in a few words.",
+            },
+            "refer": {
+                "type": "string",
+                "enum": [*_refer_kinds(shop), "none"],
+                "description": "If you name another shop, the thing it is listed for, which must be what the "
+                "caller wants. Otherwise none.",
+            },
             "say": {"type": "string", "description": "Only the words you say on the phone."},
             "hang_up": {"type": "boolean", "description": "True only after they have said goodbye."},
         },
-        "required": ["stock", "say", "hang_up"],
+        "required": ["stock", "wanted", "refer", "say", "hang_up"],
         "additionalProperties": False,
+    }
+
+
+def _refer_kinds(shop: TownShop) -> list[str]:
+    return list(dict.fromkeys(refer.what_en for refer in shop.refers))
+
+
+# Words that name no kind of goods, so they say nothing about which referral a line is about.
+_PLAIN = {
+    "and", "or", "such", "as", "of", "the", "a", "goods", "supplies", "material", "parts", "kw", "kg",
+    "for", "with", "that", "does", "not", "no", "नाही", "होत", "नहीं", "नही",
+    "आणि", "और", "का", "की", "के", "सामान", "पार्ट", "এবং",
+}  # fmt: skip
+
+
+def _goods(text: str) -> set[str]:
+    words = (w.strip(".,;:!?।()\"'").lower() for w in text.replace("-", " ").split())
+    goods = {w for w in words if len(w) > 1 and not w.isdigit() and w not in _PLAIN}
+    return {w.removesuffix("s") if w.isascii() and len(w) > 3 else w for w in goods}
+
+
+def _mentions(said: set[str], word: str) -> bool:
+    # Marathi adds endings to a noun (शिडीचं, ड्रिलची), English an s (already gone); neither changes what it
+    # is. English words must match whole: "pan" is not in "Panchavati".
+    return any(w == word or (not word.isascii() and len(word) >= 3 and w.startswith(word)) for w in said)
+
+
+def off_item(
+    shop: TownShop, caller: str, wanted: str, refer: str, say: str, stock: Sequence[str] = ()
+) -> set[str]:
+    """Goods the reply names that nobody asked about: what another shop is listed for, or what this one sells
+    besides the `stock` it says is what they want. Bhakkam, asked for a drill, said that Ranvata has ladders
+    and rope (pune-budget, 2026-12-26), and on 27 Dec read out its locks, hammer, paint and hinges: true, and
+    no use to the buyer. A shop named twice in one line counts too. Empty if the line is only about what was
+    asked."""
+    kinds = {r.what_en: r for r in shop.refers}
+    if refer in kinds and not _goods(refer) & _goods(wanted):
+        return _goods(refer)  # sent elsewhere for something other than what they want
+    allowed = _goods(caller) | _goods(wanted)
+    if refer in kinds:
+        allowed |= _goods(kinds[refer].what) | _goods(refer)
+    said = _goods(say)
+    named = {
+        r.to
+        for r in shop.refers
+        if max(say.count(shops()[r.to].name_local), say.count(shops()[r.to].name)) > 1
+    }
+    allowed |= {w for s in shop.stock if s.id in stock for w in _goods(s.name) | _goods(s.name_en)}
+    goods = [_goods(r.what) | _goods(r.what_en) for r in shop.refers]
+    goods += [_goods(s.name) | _goods(s.name_en) for s in shop.stock]
+    return {f"{to} twice" for to in named} | {
+        word
+        for words in goods
+        for word in words
+        if not any(_mentions({a}, word) or _mentions({word}, a) for a in allowed) and _mentions(said, word)
     }
 
 
@@ -227,6 +297,9 @@ class Shopkeeper:
                 )  # fmt: skip
                 say, stock = str(answer["say"]).strip(), list(answer["stock"])
                 odd = unknown_numbers(self.shop, heard, say)
+                caller = " ".join(line["content"] for line in self._said if line["role"] == "user")
+                wanted, refer = str(answer.get("wanted", "")), str(answer.get("refer", "none"))
+                astray = off_item(self.shop, caller, wanted, refer, say, stock)
                 p = await ask_prism(
                     self._client, check(self.shop, heard, say), meter=self._meter, side="town"
                 )
@@ -240,10 +313,13 @@ class Shopkeeper:
             # "This is the shopkeeper speaking" sounds human too. Nobody asked, so it only gets rewritten. A
             # shop that was asked for a drill, and had one, said only that it was a computer (2026-12-26).
             again = asks_who(say) and self._introduced
-            if say and not odd and not human and not again and p["invents"] < 0.5:
+            if say and not odd and not astray and not human and not again and p["invents"] < 0.5:
                 return Reply(say, bool(answer["hang_up"]))
             self.corrected += 1
-            logger.info("%s: not said: %s (numbers %s, %.2f)", self.shop.id, say, odd or "ok", p["invents"])
+            logger.info(
+                "%s: not said: %s (numbers %s, off the item %s, %.2f)",
+                self.shop.id, say, odd or "ok", astray or "no", p["invents"],
+            )  # fmt: skip
         found = next((s for s in self.shop.stock if s.id in stock), None)
         if found:
             return Reply(_HAVE[lang].format(name=found.name, price=found.price_inr))

@@ -13,7 +13,14 @@ from livekit import rtc
 from reachable.call import prompt
 from reachable.call.line import Handover, Line
 from reachable.demo_town.bot import RATE, PhoneLine
-from reachable.demo_town.mind import Shopkeeper, facts, instructions, unknown_numbers
+from reachable.demo_town.mind import (
+    Shopkeeper,
+    _goods,
+    facts,
+    instructions,
+    off_item,
+    unknown_numbers,
+)
 from reachable.demo_town.town import TOWNS, find, shops
 from reachable.search.desk import Desk
 from reachable.search.plan import arrange
@@ -163,6 +170,68 @@ def test_a_drill_near_narhe_costs_more_than_one_in_katraj() -> None:
     assert [r.to for r in first.refers if "drill" in r.what_en] == [dear.id]
     assert first.road_km["Pune"] < 5 and dear.road_km["Pune"] < 5 < cheap.road_km["Pune"]
     assert arrange({first.id: 0.97, cheap.id: 0.98, "navpaya-building": 0.64}, town="Pune")[0] == first.id
+
+
+def test_a_referral_names_the_asked_item() -> None:
+    """Every shop in the town: sent elsewhere, the caller hears about what they asked for, never about
+    something else that other shop sells."""
+    checked = 0
+    for shop in shops().values():
+        for asked in shop.refers:
+            other = shops()[asked.to]
+            caller = f"{asked.what} आहे का?"
+            right = f"नाही. {other.name_local}, {other.place.name}, इथे {asked.what} मिळेल."
+            assert off_item(shop, caller, asked.what_en, asked.what_en, right) == set(), (shop.id, asked)
+            for wrong in shop.refers:
+                if _goods(wrong.what_en) & _goods(asked.what_en):
+                    continue  # the same kind of thing, said another way
+                astray = f"नाही. {other.name_local} इथे {wrong.what} मिळेल."
+                assert off_item(shop, caller, asked.what_en, wrong.what_en, astray), (shop.id, wrong)
+                assert off_item(shop, caller, asked.what_en, asked.what_en, astray), (shop.id, wrong)
+                assert off_item(shop, caller, asked.what_en, "none", astray), (shop.id, wrong)
+                checked += 1
+    assert checked == 18  # every pair of a shop's referrals that are about different things
+
+
+def test_a_shop_without_it_never_reads_out_its_stock() -> None:
+    """27 Dec: Bhakkam, asked for a drill, listed its locks, hammer, paint and hinges."""
+    town = shops()
+    for shop in town.values():
+        for item in shop.stock:
+            asked = next(
+                s
+                for other in town.values()
+                for s in other.stock
+                if not _goods(s.name_en) & _goods(item.name_en) and s.id not in {x.id for x in shop.stock}
+            )
+            caller = f"{asked.name} आहे का?"
+            listed = f"नाही. आमच्याकडे {item.name} आहे, {item.price_inr} रुपये."
+            assert off_item(shop, caller, asked.name_en, "none", listed), (shop.id, item.id)
+            # Asked for what it has, it may name it.
+            assert off_item(shop, f"{item.name} आहे का?", item.name_en, "none", listed, [item.id]) == set(), (
+                shop.id,
+                item.id,
+            )
+
+
+async def test_asked_for_a_drill_it_sends_them_where_drills_are() -> None:
+    """pune-budget, 2026-12-26: Bhakkam had no drill and said Ranvata had ladders and rope."""
+    caller = "तुमच्याकडे 750 वॅट ड्रिल मशीन आहे का?"
+    ladders = say("नाही, ड्रिल मशीन नाही. रानवटा हार्डवेअर, नऱ्हे इथे शिडी आणि दोरी मिळते.")
+    drills = say("नाही, ड्रिल मशीन नाही. रानवटा हार्डवेअर, नऱ्हे इथे ड्रिल मशीन मिळेल.")
+    for wrong in ({"wanted": "750 watt drill machine", "refer": "ladders and rope"},
+                  {"wanted": "750 watt drill machine", "refer": "drill machines"}):  # fmt: skip
+        right = {**drills, "wanted": "drill machine", "refer": "drill machines"}
+        keeper = mind("bhakkam-hardware", {**ladders, **wrong}, right, invents=[0.1, 0.1])
+        reply = await keeper.reply(caller)
+        assert "शिडी" not in reply.text and reply.text.count("ड्रिल") == 2
+        assert keeper.corrected == 1
+    twice = "नाही. रानवटा हार्डवेअर, नऱ्हे इथे ड्रिल मशीन मिळेल, रानवटा हार्डवेअरला विचारा."
+    shop = shops()["bhakkam-hardware"]
+    twice = twice.replace("रानवटा हार्डवेअर", shops()["ranvata-hardware"].name_local)
+    assert off_item(shop, caller, "drill machine", "drill machines", twice) == {"ranvata-hardware twice"}
+    keeper = mind("bhakkam-hardware", ladders, ladders, invents=[0.1, 0.1])
+    assert "शिडी" not in (await keeper.reply(caller)).text  # twice wrong: it says nothing of the kind
 
 
 async def test_sarvam_down_does_not_end_the_call() -> None:

@@ -88,6 +88,7 @@ class Held:
 
         monkeypatch.setattr(agent_module, "breaks_off", judged)
         self.caller = ShopCaller(record, DEMO)
+        self.caller._introduced = True  # past the AI intro
         self.context = llm.ChatContext.empty()
 
     async def hears(self, text: str) -> llm.ChatMessage:

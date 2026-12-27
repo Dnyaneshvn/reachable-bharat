@@ -3,11 +3,13 @@
 import asyncio
 import contextlib
 import logging
+import os
 import re
 import time
 from collections.abc import AsyncIterable, AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx
 from livekit import rtc
@@ -15,6 +17,7 @@ from livekit.agents import (
     Agent,
     AgentSession,
     AgentStateChangedEvent,
+    APIError,
     ConversationItemAddedEvent,
     ModelSettings,
     RunContext,
@@ -40,6 +43,55 @@ from reachable.spoken import speaker
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.call")
+
+# Bulbul sends a sentence faster than it is spoken, so a gap this long between two pieces of it means it has
+# stopped. On 27 Dec it stopped after 0.7 s of the AI intro in 3 of 7 calls, and the plugin gave up only after
+# 10 s, leaving the rest unsaid.
+STALL_SECONDS = 1.5
+INTRO_TRIES = 3  # then nobody can hear us, and the call ends
+
+
+class Stalled(Exception):
+    def __init__(self, gap: float) -> None:
+        super().__init__(f"no audio for {gap:.1f} s")
+        self.gap = gap
+
+
+async def unstalled(stream: AsyncIterable[object]) -> AsyncIterator[rtc.AudioFrame]:
+    """The frames of one Bulbul stream, or `Stalled` once a sentence that has started goes quiet. Counted from
+    when the newest frame arrived, not when one was played, so a slow listener is never taken for a stall."""
+    queue: asyncio.Queue[rtc.AudioFrame | BaseException | None] = asyncio.Queue()
+    arrived: float | None = None  # before the first sound, the plugin's own timeout applies
+
+    async def read() -> None:
+        nonlocal arrived
+        try:
+            async for audio in stream:
+                arrived = time.monotonic()
+                queue.put_nowait(audio.frame)  # type: ignore[attr-defined]
+            queue.put_nowait(None)
+        except Exception as error:  # handed to the reader below
+            queue.put_nowait(error)
+
+    reader = asyncio.create_task(read())
+    try:
+        while True:
+            if not queue.empty() or arrived is None:
+                item = await queue.get()
+            else:
+                try:
+                    item = await asyncio.wait_for(
+                        queue.get(), max(0.0, arrived + STALL_SECONDS - time.monotonic())
+                    )
+                except TimeoutError:
+                    raise Stalled(time.monotonic() - arrived) from None
+            if item is None:
+                return
+            if isinstance(item, BaseException):
+                raise item
+            yield item
+    finally:
+        reader.cancel()
 
 
 def make_session(opening: Lang) -> AgentSession:
@@ -148,6 +200,9 @@ class ShopCaller(Agent):
         self._answering: tuple[str, int] | None = None  # the line being answered, and `_finals` at the time
         self._cut: asyncio.Task[bool] | None = None  # did that line break off?
         self._spoke_last = False  # nothing from the shopkeeper since our last words
+        self._introduced = False  # they have heard the whole AI intro
+        self._whole = False  # the last thing said reached them without a break
+        self._opening: asyncio.Task[None] | None = None
 
     async def on_enter(self) -> None:
         """Runs while the phone is still ringing, so that both sockets are open when somebody picks up."""
@@ -164,9 +219,25 @@ class ShopCaller(Agent):
         await self._client.aclose()
 
     def pick_up(self) -> None:
-        # The disclosure can't be talked over. The question after it can.
-        self.session.say(prompt.disclosure(self.router.current), allow_interruptions=False)
-        self.session.say(prompt.ask(self.router.current, self._item))
+        self._opening = asyncio.create_task(self.open_call())
+
+    async def open_call(self) -> None:
+        """The AI intro, whole, before anything else. If it broke off, it is said again with an apology. The
+        intro can't be talked over; the question after it can."""
+        line = prompt.disclosure(self.router.current)
+        for _ in range(INTRO_TRIES):
+            speech = self.session.say(line, allow_interruptions=False)
+            await speech.wait_for_playout()
+            if self._whole and not speech.interrupted:
+                self._introduced = True
+                self.session.say(prompt.ask(self.router.current, self._item))
+                return
+            if self.hung_up.is_set():
+                return
+            logger.warning("%s: the AI intro didn't reach them whole, saying it again", self.record.call_id)
+            line = prompt.intro_again(self.router.current)
+        logger.warning("%s: the AI intro never got through, hanging up", self.record.call_id)
+        self.hung_up.set()
 
     async def ask_if_there(self) -> None:
         await self.session.say(prompt.still_there(self.router.current))
@@ -218,6 +289,8 @@ class ShopCaller(Agent):
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """They have stopped, and the reply to it is about to be written. Doesn't wait: `_let_them_finish`
         does, once there is something to say."""
+        if not self._introduced:
+            raise StopResponse()  # nothing before they have heard who we are; the intro answers "who is it?"
         said = new_message.text_content or ""
         messages = [i for i in turn_ctx.items if i.type == "message"]
         if self._answering and not any(
@@ -306,6 +379,7 @@ class ShopCaller(Agent):
         talks over it, this is cancelled and the plugin drops the Bulbul socket, so nothing late is played."""
         utterance: Utterance | None = None
         silent = True
+        self._whole = False
         async for sentence in whole_sentences(text):
             lang = self.router.route(sentence)
             if utterance is None:
@@ -316,18 +390,44 @@ class ShopCaller(Agent):
             tts = self.session.tts
             assert isinstance(tts, sarvam.TTS)
             tts.update_options(target_language_code=lang)
-            async with tts.stream() as stream:
-                price = next(reversed(self.record.prices_said()), None)
-                stream.push_text(speakable(sentence, lang, price=price))
-                stream.end_input()
-                async for audio in stream:
-                    if silent:
-                        await self._let_them_finish()
-                        silent = False
-                    yield audio.frame
+            price = next(reversed(self.record.prices_said()), None)
+            spoken = speakable(sentence, lang, price=price)
+            for attempt in (1, 2):
+                started, frames = time.monotonic(), 0
+                try:
+                    async with tts.stream() as stream:
+                        stream.push_text(spoken)
+                        stream.end_input()
+                        async for frame in unstalled(stream):
+                            if not frames and (late := time.monotonic() - started) > STALL_SECONDS:
+                                self._log_stall(Stalled(late), lang, attempt, 0, late, "slow start")
+                            if silent:
+                                await self._let_them_finish()
+                                silent = False
+                            frames += 1
+                            yield frame
+                    break
+                except (Stalled, APIError) as error:
+                    self._log_stall(error, lang, attempt, frames, time.monotonic() - started)
+            else:  # twice: what is left of it goes unsaid, and the intro is said again
+                if utterance:
+                    utterance.complete = True
+                    self._show(utterance)
+                return
+        self._whole = True
         if utterance:
             utterance.complete = True
             self._show(utterance)
+
+    def _log_stall(
+        self, error: Exception, lang: str, attempt: int, frames: int, seconds: float, what: str = "stall"
+    ) -> None:
+        """One line per stall, with the wall clock, so it can be matched against Sarvam's and LiveKit's."""
+        logger.warning(
+            "bulbul %s: call=%s at=%s lang=%s attempt=%d frames=%d after_s=%.1f livekit=%s error=%s",
+            what, self.record.call_id, time.strftime("%Y-%m-%dT%H:%M:%S%z"), lang, attempt, frames, seconds,
+            urlsplit(os.environ.get("LIVEKIT_URL", "")).hostname, error,
+        )  # fmt: skip
 
     def _on_state(self, event: AgentStateChangedEvent) -> None:
         if event.new_state == "speaking" and self._utterance:

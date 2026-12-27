@@ -25,7 +25,7 @@ it("has the runs the web app shows", () => {
   expect(written.map(([name]) => name)).toEqual(["phaltan-declined", "phaltan-net-found", "phaltan-widen"]);
   expect(searches.map(([name]) => name)).toEqual([
     "demo-bn-found", "demo-found", "demo-gu-found", "demo-kn-found", "demo-questions", "demo-referral", "demo-ta-found",
-    "demo-te-found", "demo-widen", "pune-budget", "pune-farther", "pune-near", "pune-referral",
+    "demo-te-found", "demo-widen", "pune-budget-v1", "pune-budget", "pune-farther", "pune-near", "pune-referral",
   ]);
 });
 
