@@ -17,6 +17,10 @@
 
 [Live app](https://reachable-bharat.vercel.app) · [Hear the full search](https://reachable-bharat.vercel.app/replay/pune-budget) · [Watch the teaser](https://x.com/dnyaneshstwt/status/2136751683137065333)
 
+[![The Reachable app: what do you need, and where? A search box over the globe, the place and call language, Demo or Real shops, and past searches on the left.](docs/readme/app.jpg)](https://reachable-bharat.vercel.app/app)
+
+**Reachable is live.** Open the [app](https://reachable-bharat.vercel.app/app), pick any place in India, say what you need and watch the agent phone shops in that place's language.
+
 ## What it does
 
 Tell Reachable what you need and where. It asks only for missing details.<br>
@@ -24,7 +28,7 @@ It calls one shop at a time. When a shop says no, it asks who else might have it
 You hear the calls, see the prices and decide whether to look farther.
 
 **Try it** in the [web app](https://reachable-bharat.vercel.app/app) or open [`/replay/pune-budget`](https://reachable-bharat.vercel.app/replay/pune-budget) for the Marathi calls with English captions.
-On the live site you can also start a real search. The agent phones simulated shops, two searches per visitor and 15 a day in all. You can also [run the agent locally](#run-it-locally).
+On the live site you can also start a real search from any place in India. The agent phones simulated shops in that place's language, two searches per visitor and 15 a day in all. You can also [run the agent locally](#run-it-locally).
 
 ## A drill in Narhe, Pune
 
@@ -139,8 +143,10 @@ item within budget is still an open question.
 
 | Product | Job | Status |
 | --- | --- | --- |
-| [Voice Agents](docs/SARVAM.md#a-real-phone-voice-agents-checked-2026-12-26-nothing-built-no-call-made) | Call consenting shops by phone. We checked the account, outbound API and webhook options. | Next · waiting for KYC and a number |
-| [Cowork](docs/COWORK.md) | Repeat a search on a schedule. We checked schedules and API access. A buyer still needs to approve any change of scope. | Next · waiting for the public API |
+| [Voice Agents](docs/SARVAM.md) | Phones real shops. The Voice Agents app is set up with its own Indian number and Reachable's call script. The backend that starts a call, briefs the agent, saves what the shop said, follows a referral and judges the finished call is live. Calls go only to numbers on an allowlist, with a switch to stop them all. | Built and configured · first test call next |
+| [Cowork](docs/COWORK.md) | Repeats a search on a schedule, for example every Monday at 9 AM. It has its own key and daily limit. Nobody watches a scheduled run, so it never widens the search itself: the buyer decides. [`scripts/cowork_setup.py`](scripts/cowork_setup.py) creates the agent and the schedule. | Built · first scheduled run next |
+
+**Next: real shopkeepers.** The agent already says it's an AI on every call. Once a shop agrees to be called, Reachable phones it through Sarvam Voice Agents, the same way it phones the demo shops today. The **Real shops** switch in the app already lists the real shops near any place you pick.
 
 ## Run it locally
 
