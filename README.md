@@ -13,13 +13,13 @@
 [![Sarvam](https://img.shields.io/badge/Sarvam-9%20products-111827?style=flat-square)](#built-on-sarvam)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE.md)
 
-[![A buyer asks for a drill in Narhe. After a referral and an over-budget price, the buyer agrees to try Katraj. Dongarmatha Hardware confirms ₹2,650.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/replay/pune-budget)
-
-[Live app](https://reachable-bharat.vercel.app) · [Hear the full search](https://reachable-bharat.vercel.app/replay/pune-budget) · [Watch the teaser](https://x.com/dnyaneshstwt/status/2136751683137065333)
-
 [![The Reachable app: what do you need, and where? A search box over the globe, the place and call language, Demo or Real shops, and past searches on the left.](docs/readme/app.jpg)](https://reachable-bharat.vercel.app/app)
 
 **Reachable is live.** Open the [app](https://reachable-bharat.vercel.app/app), pick any place in India, say what you need and watch the agent phone shops in that place's language.
+
+[![A buyer asks for a drill in Narhe. After a referral and an over-budget price, the buyer agrees to try Katraj. Dongarmatha Hardware confirms ₹2,650.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/replay/pune-budget)
+
+[Live app](https://reachable-bharat.vercel.app) · [Hear the full search](https://reachable-bharat.vercel.app/replay/pune-budget) · [Watch the teaser](https://x.com/dnyaneshstwt/status/2136751683137065333)
 
 ## What it does
 
