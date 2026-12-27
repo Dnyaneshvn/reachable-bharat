@@ -9,6 +9,28 @@ import {
 
 export const GLOW = 1;
 
+/**
+ * How much of each blur is laid over the town, and how bright the plain streets are. The wide glow at 0.62 (`today`)
+ * hazed the whole map like fog, so `clean` is the default since 27 Dec 2026; `roads` makes up for the light the wide
+ * glow gave. The other two stay, to switch back without a code change.
+ */
+export const LOOKS = {
+  clean: { close: 0.34, wide: 0.15, roads: 1.2 },
+  medium: { close: 0.34, wide: 0.3, roads: 1 },
+  today: { close: 0.34, wide: 0.62, roads: 1 },
+} as const;
+
+export type LookName = keyof typeof LOOKS;
+
+/** Clean, unless `name` is one of the others. */
+export function lookOf(name: string | undefined): (typeof LOOKS)[LookName] {
+  const key = name?.trim().toLowerCase() ?? "";
+  return Object.hasOwn(LOOKS, key) ? LOOKS[key as LookName] : LOOKS.clean;
+}
+
+// Spelled out in full, so that Next writes the value into the page when it builds it.
+export const LOOK = lookOf(process.env.NEXT_PUBLIC_MAP_LOOK);
+
 const hash = "float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }";
 
 const quad = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -26,7 +48,7 @@ const light = /* glsl */ `
   varying vec2 vUv; uniform sampler2D tClose; uniform sampler2D tWide;
   ${hash}
   void main() {
-    vec3 light = texture2D(tClose, vUv).rgb * 0.34 + texture2D(tWide, vUv).rgb * 0.62;
+    vec3 light = texture2D(tClose, vUv).rgb * ${LOOK.close.toFixed(3)} + texture2D(tWide, vUv).rgb * ${LOOK.wide.toFixed(3)};
     // Softly capped as a whole, so that amber stays amber where it is strong.
     float most = max(max(light.r, light.g), max(light.b, 1e-5));
     light *= 0.8 * (1.0 - exp(-most * 1.1)) / most;

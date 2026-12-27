@@ -4,6 +4,9 @@
 .score dt { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; color: var(--ink-1); }
 .score dd { margin: 0; padding-right: var(--space-5); font-size: var(--text-small); line-height: 1.4; text-wrap: pretty; }
 .score .lane { grid-area: 1 / 2 / 3 / 3; position: relative; padding: 0; color: var(--ink-1); }
+/* Above the slider, which covers the whole score on a phone. */
+.langs { position: relative; z-index: 1; color: inherit; text-underline-offset: 3px; }
+.langs:hover { text-decoration-thickness: 2px; }
 [data-who="hears"] .lane { color: var(--sodium); }
 [data-who="judges"] .lane { color: var(--leaf); }
 .lane::before { content: ""; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--hair); }

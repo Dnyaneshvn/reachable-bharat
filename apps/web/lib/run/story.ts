@@ -18,15 +18,26 @@ const after = (events: readonly RunEvent[], what: string, test: (e: RunEvent) =>
   return at + 1;
 };
 
-export function storySteps(found: readonly RunEvent[], widen: readonly RunEvent[]): Step[] {
+/**
+ * One search followed from the first call to the answer: a drill, where the first shop names another, that one is over
+ * the limit, and the search asks before going on to Katraj.
+ */
+export function storySteps(run: readonly RunEvent[]): Step[] {
   const calls = (e: RunEvent) => e.type === "call.started";
-  const referral = after(found, "referral", (e) => e.type === "referral.captured");
-  const asked = after(widen, "proposal", (e) => e.type === "proposal.raised");
+  const yes = (e: RunEvent) => e.type === "verdict.set" && e.has_item === "yes";
+  const first = after(run, "call", calls) - 1;
+  // Until the agent has said who it is.
+  const hello = after(run, "first sentence", (e) => e.type === "call.turn" && e.final && e.speaker === "agent");
+  // The name passed on is on the list, before that call has ended.
+  const named = after(run, "referral", (e) => e.type === "referral.captured");
+  const listed = named + after(run.slice(named), "shop that was named", (e) => e.type === "lead.added");
+  const asked = after(run, "proposal", (e) => e.type === "proposal.raised");
+  if (after(run, "shop that has it", yes) > asked) throw new Error("This recording asks before any shop has it");
   return [
-    { name: "near", events: found, from: after(found, "call", calls) - 1, to: referral - 1 },
-    { name: "refer", events: found, from: referral - 1, to: after(found, "shop that has it", (e) => e.type === "verdict.set" && e.has_item === "yes") },
-    { name: "ask", events: widen, from: after(widen, "call", calls) - 1, to: asked },
-    { name: "ledger", events: widen, from: asked + 1, to: after(widen, "summary", (e) => e.type === "summary.ready") },
+    { name: "near", events: run, from: first, to: hello },
+    { name: "refer", events: run, from: hello, to: listed },
+    { name: "ask", events: run, from: listed, to: asked },
+    { name: "ledger", events: run, from: asked + 1, to: after(run, "summary", (e) => e.type === "summary.ready") },
   ];
 }
 

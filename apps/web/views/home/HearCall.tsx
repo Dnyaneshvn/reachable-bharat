@@ -8,7 +8,8 @@ import { fetchRecording, type VoicedRun } from "@/lib/run/voices.ts";
 import { Playback } from "../app/Listen.tsx";
 import css from "./HearCall.module.css";
 
-const RUN = "demo-referral";
+/** The first call of the search the page opens on: the shop has no drill and names one that does. */
+const RUN = "pune-budget";
 
 /** One recorded call, heard where the page explains what a call is. Nothing is fetched until it is asked for. */
 export function HearCall({ t }: { t: Translate }) {

@@ -12,6 +12,8 @@ export interface ShopView {
   x: number;
   z: number;
   state: ShopState;
+  /** It has it, but over the buyer's limit: drawn apart, never green. */
+  over?: boolean;
   /** Only roughly known, so it must not look like an exact spot. */
   approx: boolean;
 }
@@ -24,6 +26,8 @@ export interface ThreadView {
   to: string;
   state: ShopState;
   status: CallStatus | null;
+  /** To a shop over the buyer's limit. */
+  over?: boolean;
   /** It ends somewhere near the shop, not at it. */
   approx: boolean;
 }
@@ -48,15 +52,19 @@ export const markSeed = (run: string, shopId: string) => `${run}/${shopId}`;
 
 export function sceneModel(state: RunState, speaking: Speaker | null): SceneModel {
   const run = state.started?.run ?? "";
-  const shops = state.leads.map((lead): ShopView => ({
-    id: lead.lead_id,
-    seed: markSeed(run, lead.shop.id),
-    name: lead.shop.name,
-    ...flat(lead.shop.place),
-    // Green is the way to go, so a shop over the buyer's limit steps back like one without it. The list says why.
-    state: overLimit(state, lead) && shopState(state, lead.lead_id) === "yes" ? "no" : shopState(state, lead.lead_id),
-    approx: isApprox(lead.shop.place),
-  }));
+  const shops = state.leads.map((lead): ShopView => {
+    const over = overLimit(state, lead) && shopState(state, lead.lead_id) === "yes";
+    return {
+      id: lead.lead_id,
+      seed: markSeed(run, lead.shop.id),
+      name: lead.shop.name,
+      ...flat(lead.shop.place),
+      // Green is the way to go, so a shop over the buyer's limit is not counted as found. It keeps its own look.
+      state: over ? "no" : shopState(state, lead.lead_id),
+      ...(over && { over }),
+      approx: isApprox(lead.shop.place),
+    };
+  });
   const at = new Map(shops.map((s) => [s.id, s]));
   const threads: ThreadView[] = [];
   for (const lead of state.leads) {
@@ -68,7 +76,7 @@ export function sceneModel(state: RunState, speaking: Speaker | null): SceneMode
   const latest = new Map(state.calls.map((c) => [c.lead_id, c]));
   for (const [leadId, call] of latest) {
     const shop = at.get(leadId);
-    if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status, approx: shop.approx });
+    if (shop) threads.push({ id: `c-${leadId}`, kind: "call", from: null, to: leadId, state: shop.state, status: call.status, ...(shop.over && { over: true }), approx: shop.approx });
   }
   const asked = state.proposals.at(-1);
   const to = asked?.accepted === null ? asked.to_area : undefined;

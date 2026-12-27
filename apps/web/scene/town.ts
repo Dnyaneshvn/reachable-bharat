@@ -62,6 +62,9 @@ const STATE = {
   unknown: { mark: tone("ink-2"), light: 0, width: 1.7 },
   unreached: { mark: tone("ink-400"), light: 0, width: 1 },
 } as const;
+/** Has it, over the limit: amber like a call, but an outline only, with no light of its own. */
+const OVER = { mark: LIVE, light: 0, width: 1.2 } as const;
+const looks = (view: ShopView) => (view.over ? OVER : STATE[view.state]);
 
 class ShopLight {
   readonly line: Line;
@@ -82,7 +85,7 @@ class ShopLight {
         return polyline(points, n / count, (n + 1) / count, !stroke.sketch ? 2 : k < 4 ? 0 : 1, stroke.sketch?.period ? 1 / stroke.sketch.period : 0);
       }),
     );
-    this.tint = STATE[view.state].mark.clone();
+    this.tint = looks(view).mark.clone();
     this.line = new Line(segments, this.tint, { width: 1.5, order: 20 });
     this.line.position.set(view.x, lift, view.z);
     this.pool.position.set(view.x, 0.2, view.z);
@@ -91,7 +94,7 @@ class ShopLight {
 
   aim(view: ShopView) {
     this.view = view;
-    const look = STATE[view.state];
+    const look = looks(view);
     // A mark appears only once the shop has been tried; it finishes only if somebody answered.
     this.draw.target = view.state === "unreached" || view.state === "dialing" ? 0 : 1;
     // A wide, weak light says "around here"; a bright one would point at a doorstep.
@@ -106,7 +109,7 @@ class ShopLight {
   }
 
   step(dt: number): boolean {
-    const goal = STATE[this.view.state].mark;
+    const goal = looks(this.view).mark;
     const mix = 1 - Math.exp(-7 * dt);
     this.tint.lerp(goal, mix);
     const recolouring = Math.abs(this.tint.r - goal.r) + Math.abs(this.tint.g - goal.g) + Math.abs(this.tint.b - goal.b) > 0.004;
@@ -179,8 +182,8 @@ class Thread {
       this.glow.target = this.span > 6000 && this.hero ? 0.26 : 0.62;
       return;
     }
-    u.uColor.value.copy(live ? LIVE : STATE[state].mark);
-    this.glow.target = state === "dialing" ? 0.9 : live ? 1 : state === "yes" ? 0.9 : state === "unknown" ? 0.5 : 0.28;
+    u.uColor.value.copy(live || view.over ? LIVE : STATE[state].mark);
+    this.glow.target = state === "dialing" ? 0.9 : live ? 1 : state === "yes" ? 0.9 : view.over ? 0.55 : state === "unknown" ? 0.5 : 0.28;
     u.uDash.value.set(this.span / 56, state === "unknown" ? this.span / 56 : 0);
     // Light runs out to the shop while it rings or the agent talks, and back while the shopkeeper talks.
     u.uFlow.value = speaking === "shop" ? -1 : 1;
@@ -215,7 +218,9 @@ class Thread {
   /** `reach` is a mark's radius in metres: threads meet the mark's edge and leave its lines clear. */
   apply(reach: number, near: number, metresPerPx: number) {
     const trim = Math.min(0.4, (reach * 0.92) / this.span);
-    this.line.u.uTrim.value.set(this.view.kind === "referral" ? trim : 0, this.view.state !== "dialing" ? trim : this.view.approx ? trim * 0.45 : 0);
+    // A shop nobody has called yet has no mark to stop at: the line goes all the way to its spot.
+    const marked = this.view.state !== "dialing" && this.view.state !== "unreached";
+    this.line.u.uTrim.value.set(this.view.kind === "referral" ? trim : 0, marked ? trim : this.view.approx ? trim * 0.45 : 0);
     this.line.u.uDraw.value = this.draw.value;
     // Under the grains the line itself steps back.
     this.line.u.uOpacity.value = this.glow.value * near * (this.stream ? 1 - 0.55 * this.power.value : 1);
@@ -319,6 +324,8 @@ export class Town {
   /** By the middle of their town. */
   private streets: { at: Spot; roads: Roads }[] = [];
   private ringing: Ripple | null = null;
+  /** Where the search asks to go next, until the buyer answers: a dashed way there, and a dashed ring round it. */
+  private proposed: { key: string; way: Line; ring: Line } | null = null;
   private here: Ripple | null = null;
   private beat = 0;
   /** The mouse, -1 to 1 from the middle. Very lazy: the town leans, it doesn't swing. */
@@ -514,15 +521,18 @@ export class Town {
     this.model = model;
     const ids = new Set(model.shops.map((s) => s.id));
     const lines = new Set(model.threads.map((t) => t.id));
-    // A replay that starts over has fewer shops than it ended with.
+    // A replay that starts over has fewer shops than it ended with. Another run can use the same lead ids for other shops.
+    const moved = new Set<string>();
     for (const [id, shop] of this.shops) {
       if (ids.has(id) && shop.view.seed === model.shops.find((s) => s.id === id)!.seed) continue;
       this.scene.remove(shop.line, shop.pool);
       shop.line.dispose();
       this.shops.delete(id);
+      moved.add(id);
     }
+    // A thread is drawn once, between two places: if either end is now another shop, it is drawn again.
     for (const [id, thread] of this.threads) {
-      if (lines.has(id)) continue;
+      if (lines.has(id) && !moved.has(thread.view.to) && !(thread.view.from && moved.has(thread.view.from))) continue;
       this.scene.remove(...thread.parts);
       thread.dispose();
       this.threads.delete(id);
@@ -550,9 +560,39 @@ export class Town {
       }
       thread.aim(view, model.speaking);
     }
+    this.propose(model);
     if (this.options.calm || !this.synced) this.settle();
     this.synced = true;
     this.wake();
+  }
+
+  /** Only on the story maps: the landing and the workspace say it in their own card, over a map that holds still. */
+  private propose(model: SceneModel | null) {
+    const at = model && !this.options.hero ? model.target : null;
+    const key = at && model ? `${model.origin.x},${model.origin.z},${at.x},${at.z}` : "";
+    if ((this.proposed?.key ?? "") === key) return;
+    if (this.proposed) {
+      this.scene.remove(this.proposed.way, this.proposed.ring);
+      this.proposed.way.dispose();
+      this.proposed.ring.dispose();
+      this.proposed = null;
+    }
+    if (!at || !model) return;
+    const { origin } = model;
+    // Not called yet: dashed, and not in a call's colour.
+    const span = Math.hypot(at.x - origin.x, at.z - origin.z);
+    const rise = Math.min(span * 0.2, 2600) + 10;
+    const way = new Line(polyline(Array.from({ length: 49 }, (_, i) => {
+      const t = i / 48;
+      return [origin.x + (at.x - origin.x) * t, 14 + 4 * rise * t * (1 - t), origin.z + (at.z - origin.z) * t];
+    })), tone("ink-2"), { width: 1.2, order: 11 });
+    way.u.uDash.value.set(span / 90, span / 90);
+    way.u.uOpacity.value = 0.75;
+    const ring = new Line(polyline(Array.from({ length: 65 }, (_, i) => [Math.cos((i / 64) * Math.PI * 2), 0, Math.sin((i / 64) * Math.PI * 2)])), tone("ink-2"), { width: 1.3, order: 11 });
+    ring.u.uDash.value.set(0.17, 0.12);
+    ring.position.set(at.x, 16, at.z);
+    this.proposed = { key, way, ring };
+    this.scene.add(way, ring);
   }
 
   private way(from: Spot, to: Spot): Spot[] | null {
@@ -611,6 +651,7 @@ export class Town {
   dispose() {
     this.held = this.gone = true;
     this.glow?.dispose();
+    this.propose(null);
     this.globe?.dispose();
     this.scene.traverse((o) => {
       const mesh = o as Mesh;
@@ -623,7 +664,7 @@ export class Town {
     for (const shop of this.shops.values()) {
       shop.draw.jump();
       shop.light.jump();
-      shop.tint.copy(STATE[shop.view.state].mark);
+      shop.tint.copy(looks(shop.view).mark);
     }
     for (const thread of this.threads.values()) {
       thread.settle();
@@ -768,6 +809,7 @@ export class Town {
       shop.line.scale.setScalar(markPx * metresPerPx);
       shop.apply(near);
     }
+    if (this.proposed) this.proposed.ring.scale.setScalar(markPx * metresPerPx * 0.8);
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const shop = lit[i];
       lights.at.value[i]!.set(shop?.view.x ?? 0, 7, shop?.view.z ?? 0, shop?.light.value ?? 0);

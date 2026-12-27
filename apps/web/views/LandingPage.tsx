@@ -8,7 +8,7 @@ import { useLang } from "@/lib/i18n/use-lang.ts";
 import type { TestLines } from "@/lib/run/lines.ts";
 import { inLanguage } from "@/lib/speaks/index.ts";
 import { useSpeaks } from "@/lib/speaks/use-speaks.ts";
-import { match, type Town } from "@/lib/run/match.ts";
+import { HERO_RUNS, heroAsk, onScreen, type Place } from "@/lib/run/hero-ask.ts";
 import { beforeCall } from "@/lib/run/moments.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import { useSound } from "@/lib/run/sound.ts";
@@ -26,19 +26,23 @@ import { Landing } from "./Landing.tsx";
 import css from "./LandingPage.module.css";
 
 interface Props {
-  found: RunEvent[];
-  widen: RunEvent[];
+  /** A 9 watt LED bulb, found by the first shop in Narhe. */
+  near: RunEvent[];
+  /** A drill under ₹3,000: a referral, a shop over the limit, a question, and Katraj. The first screen opens on it. */
+  budget: RunEvent[];
   /** When each line of the two is heard. */
-  cues: { found: Cues | null; widen: Cues | null };
+  cues: { near: Cues | null; budget: Cues | null };
   lines: TestLines;
   recordings: RecordingInfo[];
 }
 
 /** What the first screen is showing. `turn` makes asking for the same thing again start it again. */
-interface Asked { what: "net" | "walker"; town: Town; turn: number }
+interface Asked { what: "bulb" | "drill"; place: Place; turn: number }
+/** The parts of Pune the first screen's camera goes to. */
+type Here = "narhe" | "katraj";
 
 /** The product at work, and below it, for whoever scrolls: why, how, what is hard, and what it is made of. */
-export function LandingPage({ found, widen, cues, lines, recordings }: Props) {
+export function LandingPage({ near, budget, cues, lines, recordings }: Props) {
   const [lang, setLang] = useLang();
   const t = useMemo(() => translator(lang), [lang]);
   const [picked, setSpeaks] = useSpeaks();
@@ -49,17 +53,17 @@ export function LandingPage({ found, widen, cues, lines, recordings }: Props) {
   const router = useRouter();
   const [arrived, setArrived] = useState(false);
   const onArrive = useCallback(() => setArrived(true), []);
-  const [asked, setAsked] = useState<Asked>({ what: "net", town: "phaltan", turn: 0 });
+  const [asked, setAsked] = useState<Asked>({ what: "drill", place: "narhe", turn: 0 });
   /** Where the camera is, or is going. */
-  const [visit, setVisit] = useState<Town>("phaltan");
-  const [note, setNote] = useState<{ unknown: string | null; plays: boolean; town: Town } | null>(null);
+  const [visit, setVisit] = useState<Here>("narhe");
+  const [note, setNote] = useState<{ unknown: string | null; plays: boolean; place: Here } | null>(null);
 
-  // Each opens with a call about to go out and the ones before it already on the map. The walker's third call is the one
-  // that leads out of town, so the question comes soon after it; in Baramati, the first call there.
+  // Each opens with a call about to go out and the shops already on the map. The drill from its first call, so the
+  // referral is heard; in Katraj, the first call there.
   const { events, voices, moment } = useMemo(() => {
-    const [run, said, n] = asked.what === "net" ? [found, cues.found, 1] : [widen, cues.widen, asked.town === "baramati" ? 3 : 2];
+    const [run, said, n] = asked.what === "bulb" ? [near, cues.near, 0] : [budget, cues.budget, asked.place === "katraj" ? 2 : 0];
     return { ...withVoices(run, said, voicesAt(said?.run ?? "")), moment: beforeCall(run, n) };
-  }, [found, widen, cues, asked]);
+  }, [near, budget, cues, asked]);
   const sound = useSound(voices !== null);
   // Unheard it starts over by itself. A voice that never stops talking would be a nuisance.
   const played = useReplay(events, { moment, speed: 1, still: false, waits: true, loop: !sound.on, voices, sound: sound.on, soon: sound.wanted });
@@ -70,32 +74,39 @@ export function LandingPage({ found, widen, cues, lines, recordings }: Props) {
 
   const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(leave.current), []);
-  const onAsk = (text: string) => {
-    const wish = match(text);
+  const onAsk = (text: string, spoken: boolean) => {
+    const wish = heroAsk(text);
     clearTimeout(leave.current);
-    setVisit(wish.town);
-    setNote({ unknown: wish.unknown, plays: wish.plays === "net" || wish.plays === "walker", town: wish.town });
-    if (wish.plays === "net" || wish.plays === "walker") {
-      setAsked({ what: wish.plays, town: wish.town, turn: asked.turn + 1 });
+    const here = wish.place === "katraj" || wish.place === "narhe" ? wish.place : null;
+    if (onScreen(wish.plays) && here) {
+      setVisit(here);
+      setNote({ unknown: null, plays: true, place: here });
+      setAsked({ what: wish.plays, place: here, turn: asked.turn + 1 });
       return;
     }
-    // No recording of that: the visitor hears it asked instead, once the camera is there and the note can be read.
-    const next = wish.plays === "geyser" ? "/replay/phaltan-declined" : `/try?${new URLSearchParams({ item: wish.item || text })}`;
-    const flies = wish.town !== visit;
+    // Phaltan's searches have their own replays, on their own map. Anything else is searched for live, in the visitor's words,
+    // so that /app hears the place too: once the camera is there, and the note can be read.
+    const next = wish.plays ? `/replay/${HERO_RUNS[wish.plays]}` : `/app?${new URLSearchParams({ item: text, ...(spoken && { source: "voice" }) })}`;
+    setNote(wish.unknown ? { unknown: wish.unknown, plays: false, place: visit } : null);
+    if (here) setVisit(here);
+    const flies = here !== null && here !== visit;
     leave.current = setTimeout(() => router.push(next), flies ? 3400 : wish.unknown ? 2200 : 0);
   };
-  // One that wasn't reached, one that doesn't have it, and the one that does.
+  // The shops of the first screen's search, in the order they were called: one that doesn't have it, one over the limit,
+  // and the one in Katraj that has it.
   const tried = useMemo(() => {
-    const all = leads(reduceAll(found));
-    return (["unknown", "no", "yes"] as const).flatMap((look): Tried[] => {
-      const lead = all.find((l) => l.verdict?.has_item === look);
-      return lead ? [{ seed: markSeed(lead.run, lead.shop.id), look }] : [];
-    });
-  }, [found]);
+    const state = reduceAll(budget);
+    const all = leads(state);
+    return state.calls.flatMap((c): Tried[] => {
+      const lead = all.find((l) => l.lead_id === c.lead_id);
+      const look = lead?.verdict?.has_item;
+      return lead && look ? [{ seed: markSeed(lead.run, lead.shop.id), look }] : [];
+    }).slice(0, 3);
+  }, [budget]);
   const { brief } = replay.state;
   const said = note && [
     note.unknown && t("ask.nomap", { place: note.unknown }),
-    note.plays && brief && t("ask.plays", { item: (lang === "en" && brief.item_en) || brief.item, place: townName(note.town === "baramati" ? "Baramati" : "Phaltan", lang) }),
+    note.plays && brief && t("ask.plays", { item: (lang === "en" && brief.item_en) || brief.item, place: `${townName(note.place === "katraj" ? "Katraj" : "Narhe", lang)}, ${townName("Pune", lang)}` }),
   ].filter(Boolean).join(" ");
 
   // Out of sight, the first screen's run stops, and it goes on when the reader comes back.
@@ -118,11 +129,11 @@ export function LandingPage({ found, widen, cues, lines, recordings }: Props) {
   return (
     <>
       <main>
-        <div ref={hero} className={css.hero}><Landing {...{ replay, voices, sound, lang, setLang, arrived, onArrive, onAsk }} onSpeaking={setSpeaking} note={said} fall visit={visit === "baramati"} wide={asked.what === "walker" || visit === "baramati"} asleep={!seen} /></div>
+        <div ref={hero} className={css.hero}><Landing {...{ replay, voices, sound, lang, setLang, arrived, onArrive, onAsk }} onSpeaking={setSpeaking} note={said} fall visit={visit === "katraj"} wide={asked.what === "drill"} asleep={!seen} /></div>
         <Thread tried={tried} waiting={picked === null} onPlans={setLit}>
         <Hello landed={arrived} opening={lines.opening} {...{ picked, setSpeaks, setLang, t }} />
         <Why speaks={speaks} t={t} />
-        <HowItRuns {...{ found, widen, speaks, shownIn, t }} />
+        <HowItRuns {...{ budget, speaks, shownIn, t }} />
         <HardParts {...{ lines, speaks, shownIn, t }} />
         <BuiltOn {...{ lines, speaks, shownIn, t }} />
         <Pricing lit={lit} t={t} />

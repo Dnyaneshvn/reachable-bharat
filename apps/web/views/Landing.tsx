@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Growing } from "@/components/Growing.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { ConsentCard } from "@/components/ConsentCard.tsx";
+import { LinkButton } from "@/components/Button.tsx";
 import { Mic, TimeLine, useSpeak } from "@/components/Speak.tsx";
 import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { Ticker } from "@/components/Ticker.tsx";
@@ -15,6 +15,7 @@ import { VerdictSlip } from "@/components/Verdict.tsx";
 import { VoiceNote } from "@/components/VoiceNote.tsx";
 import { runLang, townName, translator, type UiLang } from "@/lib/i18n/index.ts";
 import { HAS_API, MAX_ITEM } from "@/lib/live/api.ts";
+import { townAt } from "@/lib/map/towns.ts";
 import { phase } from "@/lib/run/phase.ts";
 import type { Sound } from "@/lib/run/sound.ts";
 import type { Replay } from "@/lib/run/use-replay.ts";
@@ -40,11 +41,11 @@ interface Props {
   fall?: boolean | number;
   arrived?: boolean;
   onArrive?(): void;
-  /** The visitor asked for something. Without this it goes to /try. */
-  onAsk?(text: string): void;
+  /** The visitor asked for something, typed or `spoken`. Without this it is searched for live, in /app. */
+  onAsk?(text: string, spoken: boolean): void;
   /** What was done with it. */
   note?: string | null;
-  /** The camera is in Baramati, or on its way. */
+  /** The camera is where the search goes on to, Katraj or the next town, or on its way. */
   visit?: boolean;
   wide?: boolean;
 }
@@ -68,13 +69,13 @@ export function Landing({ replay, voices = null, sound, onSpeaking, still = fals
     ? `${brief.item_en}, ${townName(brief.area.name, "en")}`
     : `${brief.item}, ${townName(brief.area.name, "mr")}`);
 
-  // New searches connect later. Until then the request goes where a visitor can hear it asked.
+  const live = need.trim() ? `/app?${new URLSearchParams({ item: need.trim(), ...(spoken && { source: "voice" }) })}` : "/app";
   const ask = (e: FormEvent) => {
     e.preventDefault();
     if (speak.busy) return;
     const item = need.trim();
-    if (item && onAsk) return onAsk(item);
-    router.push(item ? `/try?${new URLSearchParams({ item })}` : "/try");
+    if (item && onAsk) return onAsk(item, spoken);
+    router.push(live);
   };
   const frame = useMemo(() => heroShot(visit, wide), [visit, wide]);
   const now = phase(state);
@@ -83,9 +84,10 @@ export function Landing({ replay, voices = null, sound, onSpeaking, still = fals
   const lead = state.leads.find((l) => l.lead_id === call?.lead_id);
   const verdict = lead && state.verdicts[lead.lead_id];
   const found = verdict?.has_item === "yes" && verdict.call_id === call?.call_id && verdict;
+  const start = (state.started && townAt(state.started.origin)) || undefined;
   return (
     <section data-hero data-phase={now} className={css.landing}>
-      <TownView state={state} speaking={speaking} loud={loud} frame={frame} held={now === "gate" || now === "stopped"} still={still} asleep={asleep} wide={wide} hero fall={fall} {...(onArrive && { onArrive })} t={t} />
+      <TownView state={state} speaking={speaking} loud={loud} frame={frame} held={now === "gate" || now === "stopped"} still={still} asleep={asleep} wide={wide} hero fall={fall} {...(start && { start })} {...(onArrive && { onArrive })} t={t} />
       <div className={css.shade} aria-hidden="true" />
       <div className={css.lintel} data-wait={arrived ? undefined : ""} aria-hidden="true" />
       <header data-over-map className={css.top}>
@@ -109,8 +111,13 @@ export function Landing({ replay, voices = null, sound, onSpeaking, still = fals
           <TimeLine speak={speak} />
         </div>
         {speak.note && <p className={css.note} role="status">{speak.note}</p>}
-        {speak.busy ? null : note && !speak.note ? <p className={css.note} role="status">{note}</p>
-          : <p className={css.own} data-under={speak.note ? "" : undefined}><Link href={need.trim() ? `/app?${new URLSearchParams({ item: need.trim(), ...(spoken && { source: "voice" }) })}` : "/app"}>{t("ask.own")}</Link></p>}
+        {!speak.busy && note && !speak.note && <p className={css.note} role="status">{note}</p>}
+        {!speak.busy && (
+          <p className={css.go} data-under={speak.note || note ? "" : undefined}>
+            <LinkButton look="main" href={live}>{t("ask.live")}</LinkButton>
+            <LinkButton href={`/replay/${state.started?.run ?? "pune-budget"}`}>{t("ask.hear")}</LinkButton>
+          </p>
+        )}
       </form>
       <section data-over-map className={css.ticker} data-wait={arrived ? undefined : ""}>
         {now === "gate" ? <ConsentCard state={state} answer={replay.answer} recorded={replay.recorded} t={t} />
@@ -123,9 +130,8 @@ export function Landing({ replay, voices = null, sound, onSpeaking, still = fals
             {sound.on && <VoiceNote call={voices.calls.get(call?.call_id ?? "") ?? [...voices.calls.values()][0]} failed={soundless} t={t} />}
           </div>
         )}
-        <p className={css.recorded}>
-          {t("recorded")} {state.started && <Link href={`/replay/${state.started.run}`}>{t("recorded.watch")}</Link>}
-        </p>
+        {/* Pune's searches had our agent on the line; Phaltan's were written out. */}
+        <p className={css.recorded}>{t(state.started?.synthetic_shopkeeper ? "recorded.simulated" : "recorded")}</p>
       </section>
       <a data-over-map href="#how" className={css.more}>{t("how.label")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2V13M3.5 8.5 8 13l4.5-4.5" /></svg></a>
       <MapCredit className={css.credit} night />

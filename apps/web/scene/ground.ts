@@ -5,7 +5,7 @@ import {
 } from "three";
 import { decode, type RegionData, type TownData } from "@/lib/map/load.ts";
 import { color } from "@/lib/tokens.ts";
-import { GLOW } from "./glow.ts";
+import { GLOW, LOOK } from "./glow.ts";
 import { focus, lampPower } from "./lights.ts";
 import { Line, polyline, type Segment } from "./line.ts";
 
@@ -175,7 +175,7 @@ export function streets(data: TownData): Mesh {
       ];
       for (const [x, y] of corners) {
         position.push(x!, 0.1, -y!);
-        tone.push(ROAD_LIGHT[cls]!);
+        tone.push(ROAD_LIGHT[cls]! * LOOK.roads);
       }
     }
   }
@@ -251,7 +251,7 @@ export function highways(data: Pick<RegionData, "unit" | "roads">): Line[] {
   }
   const tones = ["ink-400", "ink-400", "ink-700"] as const;
   return [...byClass].map(([cls, segments]) => {
-    const line = new Line(segments, new Color(color[tones[cls] ?? "ink-700"]), { width: [2, 1.4, 1.2][cls] ?? 1, order: 3 });
+    const line = new Line(segments, new Color(color[tones[cls] ?? "ink-700"]).multiplyScalar(LOOK.roads), { width: [2, 1.4, 1.2][cls] ?? 1, order: 3 });
     line.u.uOpacity.value = 0;
     return line;
   });

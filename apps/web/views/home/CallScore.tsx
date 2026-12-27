@@ -9,6 +9,9 @@ import { say, type Speaks } from "@/lib/speaks/index.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Heard } from "./Heard.tsx";
 import css from "./CallScore.module.css";
+
+/** What was tested in each language, and how. */
+const LANGUAGES = "https://github.com/Dnyaneshvn/reachable-bharat/blob/main/docs/LANGUAGES.md";
 import type from "./type.module.css";
 
 const clock = (s: number) => `0:${String(Math.floor(s)).padStart(2, "0")}`;
@@ -54,8 +57,9 @@ export function CallScore({ score, verdict, speaks, t }: { score: Score; verdict
     return x.line.speaker === "shop" && next?.line.speaker === "agent" ? [{ from: x.to, to: next.from }] : [];
   });
   const block = (from: number, to: number) => <i key={from} data-done={at >= from || undefined} style={{ left: pc(from), width: pc(to - from) }} />;
-  const lanes: { model: string; job: string; who: string; lane: ReactNode }[] = [
-    { model: "Saaras v4", job: t("built.stt"), who: "hears", lane: <Bars loud={loud.shop} /> },
+  const [heard, rest] = t("built.stt").split("{langs}");
+  const lanes: { model: string; job: ReactNode; who: string; lane: ReactNode }[] = [
+    { model: "Saaras v4", job: <>{heard}<a className={css.langs} href={LANGUAGES}>{t("built.langs")}</a>{rest}</>, who: "hears", lane: <Bars loud={loud.shop} /> },
     { model: "Sarvam 105B", job: t("built.llm"), who: "thinks", lane: thought.map((x) => block(x.from, x.to)) },
     { model: "Bulbul v4 Flash", job: t("built.tts"), who: "speaks", lane: <Bars loud={loud.agent} /> },
     { model: "Sarvam Prism", job: t("built.prism"), who: "judges", lane: block(hungUp, judged) },

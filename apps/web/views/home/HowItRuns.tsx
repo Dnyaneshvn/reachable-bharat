@@ -7,6 +7,7 @@ import { ConsentCard } from "@/components/ConsentCard.tsx";
 import { Ledger } from "@/components/Ledger.tsx";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
 import type { Translate } from "@/lib/i18n/index.ts";
+import { townOf } from "@/lib/map/towns.ts";
 import { inLanguage, type Speaks } from "@/lib/speaks/index.ts";
 import { storySteps, type StepName } from "@/lib/run/story.ts";
 import { storyShot } from "../shots.ts";
@@ -27,19 +28,20 @@ function Said({ turn }: { turn: CallTurn }) {
   );
 }
 
-/** Two recorded searches, played by scrolling: the map shows exactly the events the reader has passed. */
-export function HowItRuns({ found, widen, speaks, shownIn, t }: { found: RunEvent[]; widen: RunEvent[]; speaks: Speaks; shownIn: ReactNode; t: Translate }) {
-  const steps = useMemo(() => storySteps(inLanguage(found, speaks), inLanguage(widen, speaks)), [found, widen, speaks]);
+/** One recorded search, played by scrolling: the map shows exactly the events the reader has passed. */
+export function HowItRuns({ budget, speaks, shownIn, t }: { budget: RunEvent[]; speaks: Speaks; shownIn: ReactNode; t: Translate }) {
+  const steps = useMemo(() => storySteps(inLanguage(budget, speaks)), [budget, speaks]);
+  const start = useMemo(() => townOf(budget), [budget]);
   const [list, at] = useSteps(steps);
   const step = steps[at.step]!;
   const state = useMemo(() => reduceAll(step.events.slice(0, at.count)), [step, at.count]);
 
   // The second map is only built when the reader gets close to it.
   const box = useRef<HTMLElement>(null);
-  const near = useOnScreen(box, "80% 0px");
+  const close = useOnScreen(box, "80% 0px");
   const seen = useOnScreen(box);
   const built = useRef(false);
-  built.current ||= near;
+  built.current ||= close;
 
   const extra = useMemo((): Partial<Record<StepName, ReactNode>> => {
     const [near, refer, ask, ledger] = steps;
@@ -79,7 +81,7 @@ export function HowItRuns({ found, widen, speaks, shownIn, t }: { found: RunEven
         <figure ref={box} className={css.map}>
           <div className={css.frame}>
           {built.current && (
-            <TownView state={state} speaking={null} frame={storyShot} flow={false} still={false} asleep={!seen} dim={step.name === "ask" && at.count === step.to} wide={at.step >= 2} t={t} />
+            <TownView state={state} speaking={null} frame={storyShot} flow={false} still={false} asleep={!seen} wide={at.step >= 2} {...(start && { start })} t={t} />
           )}
           <MapCredit className={css.credit} />
           </div>

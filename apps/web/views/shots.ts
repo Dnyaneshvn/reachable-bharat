@@ -1,3 +1,5 @@
+import { project } from "@/lib/map/project.ts";
+import { PUNE_AREAS } from "@/lib/map/towns.ts";
 import type { Phase } from "@/lib/run/phase.ts";
 import type { SceneModel } from "@/scene/model.ts";
 import type { Shot } from "@/scene/town.ts";
@@ -23,6 +25,13 @@ export function landingShot(m: SceneModel, phone: boolean): Shot {
 
 /** Baramati's market, where the landing goes before any shop there is on the map. */
 const BARAMATI = { x: 15_193, z: -17_384 };
+const spot = ({ lng, lat }: { lng: number; lat: number }): Spot => {
+  const [x, y] = project(lng, lat);
+  return { x, z: -y };
+};
+/** Katraj, where the search from Narhe goes when it goes farther: across the city, not to another town. */
+const KATRAJ = spot(PUNE_AREAS.find((a) => a.name === "Katraj")!);
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** `asks`: this run stops for a question, and its card needs the right side of the screen. The map holds still then, so the
  * room is there from the start.
@@ -30,12 +39,14 @@ const BARAMATI = { x: 15_193, z: -17_384 };
  * The landing's camera goes where the calls are: to the next town with them, or because the visitor named it. */
 export function heroShot(visit: boolean, asks: boolean) {
   return (m: SceneModel, phone: boolean): Shot => {
-    const away = m.shops.filter((s) => isFar(m, s));
+    const next = isFar(m, KATRAJ) ? BARAMATI : KATRAJ;
+    // In the next town, or nearer the other part of the city than the buyer.
+    const away = m.shops.filter((s) => isFar(m, s) || (next === KATRAJ && apart(s, KATRAJ) < apart(s, m.origin)));
     const there = visit || away.some((s) => s.state !== "unreached");
     const near = landingShot({ ...m, shops: m.shops.filter((s) => !away.includes(s)) }, phone);
     if (!there) return asks && !phone ? { ...near, safe: [0.3, 0.14, 0.56, 0.48] } : near;
     // Leaning towards a shop in the town just left would pull the camera out of this one.
-    return { ...landingShot({ ...m, shops: away }, phone), points: away.length > 0 ? away : [BARAMATI], minSpan: 900 };
+    return { ...landingShot({ ...m, shops: away }, phone), points: away.length > 0 ? away : [next], minSpan: 900 };
   };
 }
 
@@ -73,7 +84,8 @@ function ledgerShot(m: SceneModel, phone: boolean): Shot {
 /** The landing's story: the map has its own half of the page, or the top of a phone. */
 export function storyShot(m: SceneModel): Shot {
   const away = m.shops.some((s) => isFar(m, s));
-  return { points: [m.origin, ...m.shops], // Baramati's own name stands above its shops.
+  // The place a question is about is in the picture while it is asked.
+  return { points: [m.origin, ...m.shops, ...across(m)], // Baramati's own name stands above its shops.
     safe: away ? [0.17, 0.32, 0.83, 0.82] : [0.17, 0.2, 0.78, 0.8], minSpan: away ? 5000 : 800, lean: active(m) };
 }
 
@@ -99,5 +111,16 @@ export function workShot(now: Phase, asking: boolean) {
     // Across the town it is in, never both: at that distance no shop could be told from another.
     const there = far ? away : [m.origin, ...m.shops.filter((s) => !away.includes(s))];
     return { points: there, safe, minSpan: 760, lean: now === "ledger" ? yes[0] : active(m) };
+  };
+}
+
+/** Round a place chosen anywhere, before a search: the place and its `fit` nearest shops, beside the page or above it. */
+export function browseShot(fit: number, start = false) {
+  return (m: SceneModel, phone: boolean): Shot => {
+    const near = m.shops.slice(0, fit);
+    // `start`: the question stands in the lower half of the screen, so they are above it.
+    const safe = start ? (phone ? ([0.08, 0.1, 0.92, 0.36] as const) : ([0.1, 0.1, 0.9, 0.44] as const))
+      : phone ? ([0.12, 0.22, 0.88, 0.9] as const) : ([0.12, 0.2, 0.86, 0.84] as const);
+    return { points: [m.origin, ...near], safe, minSpan: phone ? 1200 : 1800 };
   };
 }

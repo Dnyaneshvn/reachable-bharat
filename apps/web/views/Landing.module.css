@@ -38,10 +38,9 @@
 .sound > p { min-width: 0; }
 .found { display: grid; align-items: end; }
 .stopped { display: grid; align-items: end; font-size: var(--text-line); line-height: var(--leading-line); }
-.own { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; }
-.own[data-under] { margin-top: 0; }
-.own a { display: inline-block; padding-block: 6px; color: var(--ink-2); text-underline-offset: 3px; }
-.own a:hover { color: var(--ink-1); text-decoration-thickness: 2px; }
+/* A live search first: the recording behind is only the example. */
+.go { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+.go[data-under] { margin-top: var(--space-3); }
 .note { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
 
 @media (max-width: 759px) {
@@ -59,4 +58,6 @@
   .line { display: none; }
   .field { min-height: 54px; margin-top: var(--space-2); }
   .field button[type="submit"] { width: 48px; height: 48px; margin-right: -10px; }
+  .go { gap: var(--space-2); margin-top: var(--space-3); }
+  .go > a { flex: 1 1 0; min-height: 48px; padding-inline: var(--space-3); font-size: 1rem; }
 }

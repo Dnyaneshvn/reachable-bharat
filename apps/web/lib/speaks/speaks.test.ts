@@ -8,8 +8,9 @@ import { storySteps } from "../run/story.ts";
 import { inLanguage, inSpeech, say, SPEAKS } from "./index.ts";
 import lines from "./lines.json" with { type: "json" };
 
-const found = await recording("phaltan-net-found");
-const widen = await recording("phaltan-widen");
+// The landing's two: the bulb found nearby, and the drill that goes on to Katraj.
+const found = await recording("pune-near");
+const widen = await recording("pune-budget");
 const DEVANAGARI = /[\u0900-\u097F]/;
 const said = (events: readonly RunEvent[]) => events.filter((e): e is CallTurn => e.type === "call.turn" && e.final);
 
@@ -29,9 +30,12 @@ test("every line has every language, in its own script", () => {
 });
 
 test("in English, nothing on the first screen is in another script", () => {
+  // The one line the recordings left without English (fixtures/runs/README.md: a doubtful one is left out). It stays as said.
+  const unsaid = said(found).filter((e) => !e.gloss_en).map((e) => e.text);
+  expect([...unsaid, ...said(widen).filter((e) => !e.gloss_en).map((e) => e.text)]).toEqual(["110 रुपये, बरोबर ना?"]);
   for (const events of [found, widen]) {
     for (const e of inLanguage(events, "en")) {
-      if (e.type === "call.turn" && e.final) expect(e.text).not.toMatch(DEVANAGARI);
+      if (e.type === "call.turn" && e.final && !unsaid.includes(e.text)) expect(e.text).not.toMatch(DEVANAGARI);
       if (e.type === "lead.added") expect(e.shop.name_local).toBeUndefined();
       if (e.type === "proposal.raised") expect(e.message).not.toMatch(DEVANAGARI);
     }
@@ -45,12 +49,12 @@ test("everything the page quotes is there in the language that was picked", asyn
     if (to === "en" || to === "mr") continue;
     for (const line of quoted) expect(inSpeech(line.gloss, to), `${to}: ${line.gloss}`).toBeTruthy();
     for (const key of ["why.here", "why.size"] as const) expect(inSpeech(en[key], to), `${to}: ${key}`).toBeTruthy();
-    const [near, refer, ask] = storySteps(inLanguage(found, to), inLanguage(widen, to));
+    const [near, refer, ask] = storySteps(inLanguage(widen, to));
     const hello = said(near!.events).find((e) => e.speaker === "agent")!;
     const tip = said(refer!.events.slice(0, refer!.events.findIndex((e) => e.type === "referral.captured"))).findLast((e) => e.speaker === "shop" && e.text.length > 40)!;
     expect(hello.lang).toBe(`${to}-IN`);
     expect(tip.lang).toBe(`${to}-IN`);
-    expect(tip.gloss_en).toContain("Shinde Traders");
+    expect(tip.gloss_en).toContain("Raanvata Hardware");
     const question = ask!.events[ask!.to - 1]!;
     expect(question.type === "proposal.raised" && question.message).toBe(inSpeech((widen.find((e) => e.type === "proposal.raised") as { message_en: string }).message_en, to));
     expect(runLang(reduceAll(inLanguage(found, to)))).toBe(to);
