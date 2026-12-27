@@ -39,3 +39,6 @@ design/review/*.mp4
 demo/own-voice/
 # dubbed films and their working files
 design/review/dub/
+.vercel
+.env*
+!.env.example

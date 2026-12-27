@@ -27,8 +27,8 @@ entries in `notes/LOG.md`.
     short messages in the imperative.
 
 ## Hackathon rules that shape the work
-- **All code is new, written from 25 Dec 2026.** Do not copy files or code from `~/Desktop/aurorax`,
-  `~/Desktop/reachable` or `~/Desktop/bolna`. Reuse ideas and lessons (`notes/LESSONS.md`), not code.
+- **All code is new, written from 25 Dec 2026.** Do not copy files or code from any earlier project
+  on this Mac. Reuse ideas and lessons (`notes/LESSONS.md`), not code.
 - **Commit every day** (the build streak counts commits on the public repo). Small, real commits.
 - **The repo is public.** Never commit `.env`, keys, call recordings of real people or phone numbers of
   real shops without consent. Fixtures use invented shops and numbers.

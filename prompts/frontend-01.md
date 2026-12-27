@@ -12,7 +12,7 @@ asks.** The real pages come after the design gate passes.
 need something from them, write it under "Requests" in `notes/HANDOFF.md`.
 
 ## Rules
-- All code is new and written by you. Don't open or copy from `~/Desktop/reachable`, `~/Desktop/aurorax`
+- All code is new and written by you. Don't open or copy from any earlier project
   or any other folder. The ideas in `docs/DESIGN.md` are yours to implement from scratch.
 - **No component kits as-is**: no shadcn/ui, MUI, Chakra, DaisyUI or template themes. Write our own small
   set of components. Headless primitives (e.g. Radix) only for accessibility behaviour, fully restyled.

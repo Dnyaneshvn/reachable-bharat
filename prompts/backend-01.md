@@ -13,8 +13,7 @@ against the checks at the bottom. A separate frontend builder (another Claude se
 `apps/web/` or `design/`.
 
 ## Rules
-- All code is new. Don't open or copy from `~/Desktop/aurorax`, `~/Desktop/reachable` or
-  `~/Desktop/bolna`.
+- All code is new. Don't open or copy from any earlier project on this Mac.
 - Never print, log or commit the API key. Read it from `.env` (`SARVAM_API_KEY`). `.env` is ignored.
 - Small commits. The other builder works in this same folder: stage only your own paths
   (`packages/run apps/agent scripts fixtures docs/API.md docs/SARVAM.md package.json package-lock.json notes/HANDOFF.md`), never `git add -A`, and never stash, reset, clean or pull. See `AGENTS.md`.
