@@ -1,13 +1,13 @@
 # Deploying
 
-For the owner. Three places: **Vercel** (the web app and the API, one address), **Supabase** (runs and limits) and **Fly.io** (the agent, always on).
-Do the steps in order. Nothing here has been deployed yet, so test on a preview first (step 4).
+For the owner. Three places: **Vercel** (the web app and the API, one address), **Supabase** (runs and limits) and **LiveKit Cloud** (the agent).
+Do the steps in order, and test on a preview first (step 4). Live since 27 Dec 2026: Supabase and the agent in Mumbai.
 
 | Runs on | What | Needs |
 |---|---|---|
 | Vercel | `apps/web`, and `apps/agent` as a Python function under `/api` (`vercel.json`) | All variables below |
 | Supabase | Four migrations in `apps/agent/supabase/migrations/` | — |
-| Fly.io | `reachable-agent start` (`apps/agent/Dockerfile`, `fly.toml`) | The six server variables |
+| LiveKit Cloud | `reachable-agent start` (`apps/agent/Dockerfile`, `livekit.toml`) | `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 
 ## Variables
 
@@ -32,16 +32,18 @@ set them only to change them, and then in both places. `REACHABLE_WEB_ORIGINS` i
 3. Check that runs get deleted: `select jobname, schedule, active from cron.job;` shows `forget-old-runs`.
 4. Settings → API Keys: copy the **secret** key (`sb_secret_…`). The project URL is under **Connect**.
 
-## 2. The agent, on Fly.io
+## 2. The agent, on LiveKit Cloud
+Use the same LiveKit project as Vercel's `LIVEKIT_` variables.
 ```sh
-brew install flyctl && fly auth login
+brew install livekit-cli && lk cloud auth          # choose that project
 cd apps/agent
-fly apps create reachable-agent          # if the name is taken, choose another and change it in fly.toml
-fly secrets import --stage               # paste NAME=value for the six variables, then Ctrl-D
-fly deploy --ha=false                    # one machine
-fly logs                                 # wait for "registered worker"
+# .env.livekit, ignored by Git: SARVAM_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY. LiveKit adds its own keys.
+lk agent create --region ap-south --secrets-file .env.livekit .    # once: Mumbai, writes livekit.toml
+lk agent deploy .                                                  # every later version
+lk agent status                                                    # and lk agent logs
 ```
-**Stop any `reachable-agent` on your own computer that uses the same LiveKit project,** or it takes some of the calls.
+To change a secret: `lk agent update-secrets --secrets-file .env.livekit` (the agent restarts).
+**Never run `reachable-agent` on your own computer against this project,** or it takes some of the calls. For local work, point `.env` at a local LiveKit server.
 Deploy when nobody is searching: a call in progress gets up to five minutes to finish.
 
 ## 3. Vercel settings
@@ -73,13 +75,14 @@ uv run --project apps/agent scripts/smoke.py https://reachable-bharat.vercel.app
 | `500` from everything | `SUPABASE_URL` or `SUPABASE_SECRET_KEY` is missing on Vercel. The API won't start without them. |
 | `health` … `store: false` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and whether the first migration ran |
 | `health` … `livekit: false` | The three `LIVEKIT_` variables on Vercel |
-| `no event within 30 s` | `fly logs`. The agent is down, or has another Supabase or LiveKit project than Vercel. |
+| `no event within 30 s` | `lk agent logs`. The agent is down, or has another Supabase or LiveKit project than Vercel. |
 | `429` | The limits. Each smoke test uses one of the day's `/try` calls; five in ten minutes is the most from one address. |
 
 ## Costs and limits
 - **To spend less, or stop:** set `REACHABLE_DAILY_SEARCHES` and `REACHABLE_DAILY_TRIES` on Vercel (0 stops them) and redeploy. Recordings go on working.
 - At 15 searches and 30 `/try` calls the worst day is about ₹550; see `docs/BUSINESS.md` for a normal one.
-- The Fly machine is on all the time: check the price of `shared-cpu-2x` with 2 GB before you start. One machine takes four runs at once
-  (`REACHABLE_RUNS_AT_ONCE`); the next visitor is told that no agent is free.
+- LiveKit Cloud's free Build plan has 1,000 agent session minutes a month and five sessions at once. The agent sleeps when idle, so the
+  first search after a quiet spell can wait 10–20 s. One agent takes four runs at once (`REACHABLE_RUNS_AT_ONCE`); the next visitor is told
+  that no agent is free.
 - Supabase pauses free projects with little activity over 7 days, and emails about a week before. Watch for that mail until judging ends, or
   use a paid plan.

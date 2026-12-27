@@ -24,7 +24,7 @@ It calls one shop at a time. When a shop says no, it asks who else might have it
 You hear the calls, see the prices and decide whether to look farther.
 
 **Try it** in the [web app](https://reachable-bharat.vercel.app/app) or open [`/replay/pune-budget`](https://reachable-bharat.vercel.app/replay/pune-budget) for the Marathi calls with English captions.
-The public site plays saved searches. You can [run the agent locally](#run-it-locally) against simulated shops.
+On the live site you can also start a real search. The agent phones simulated shops, two searches per visitor and 15 a day in all. You can also [run the agent locally](#run-it-locally).
 
 ## A drill in Narhe, Pune
 
@@ -83,11 +83,11 @@ We haven’t tested noisy shops or phone lines. Native speakers still need to ch
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.svg">
-  <img alt="The browser loads Next.js and saved replays on Vercel. Awaiting deployment are FastAPI on Vercel, Supabase for runs and events, and the LiveKit agent on Fly.io in Mumbai. The agent calls Sarvam APIs." src="docs/readme/architecture-light.svg" width="100%">
+  <img alt="The browser loads Next.js and saved replays on Vercel. A live search goes to FastAPI on Vercel, which opens a LiveKit room. The LiveKit agent, on LiveKit Cloud in Mumbai, joins it and calls Sarvam APIs. Supabase stores runs and events." src="docs/readme/architecture-light.svg" width="100%">
 </picture>
 </p>
 
-Vercel serves the site and replays. The public `/api/health` route still returns an HTML error page. [The deployment guide](docs/DEPLOY.md) covers the remaining services.
+Vercel serves the site, the replays and the API. The agent runs on LiveKit Cloud in Mumbai and joins each search's LiveKit room. Supabase, also in Mumbai, keeps live runs for 24 hours. [The deployment guide](docs/DEPLOY.md) has the setup.
 
 Each step produces a [run event](docs/CONTRACT.md). A referral adds a lead. A proposal pauses
 the search until the buyer answers. The same code rebuilds the screen from a saved file or a live

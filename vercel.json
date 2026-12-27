@@ -12,7 +12,7 @@
       "functions": {
         "**/*.py": {
           "maxDuration": 60,
-          "excludeFiles": "{tests/**,runs/**,supabase/**,.pytest_cache/**,.ruff_cache/**,Dockerfile,fly.toml}",
+          "excludeFiles": "{tests/**,runs/**,supabase/**,.pytest_cache/**,.ruff_cache/**,Dockerfile,livekit.toml}",
           "regions": [
             "bom1"
           ]
