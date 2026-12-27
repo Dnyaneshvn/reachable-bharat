@@ -81,3 +81,144 @@ Written by Claude on 26 Dec 2026, not yet read by a native speaker. `{n}` become
 ## Also, on the landing
 
 “Didn’t say” in the other languages: ta சொல்லவில்லை, te చెప్పలేదు, kn ಹೇಳಲಿಲ್ಲ, bn বলেননি. Nothing on the landing shows it today.
+
+## Anywhere (frontend-09, 27 Dec 2026)
+
+| Key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `app.town.note` | Shops in a demo search are simulated, wherever it is. | डेमो शोधातली दुकाने काल्पनिक असतात, ठिकाण कोणतेही असो. | डेमो खोज की दुकानें काल्पनिक होती हैं, जगह कोई भी हो। |
+| `place.search` | Search any place in India | भारतातील कोणतेही ठिकाण शोधा | भारत में कोई भी जगह खोजिए |
+| `place.looking` | Looking for places | ठिकाणे शोधत आहे | जगहें ढूँढ रहे हैं |
+| `place.none` | No place in India by that name. | या नावाचे भारतात कोणतेही ठिकाण सापडले नाही. | इस नाम की कोई जगह भारत में नहीं मिली। |
+| `place.failed` | Places can't be searched right now. Choose one below. | सध्या ठिकाणे शोधता येत नाहीत. खालीलपैकी एक निवडा. | अभी जगहें नहीं खोजी जा सकतीं। नीचे से एक चुनिए। |
+| `place.towns` | Or one of these | किंवा यांपैकी एक | या इनमें से एक |
+| `place.locate` | Use my location | माझे ठिकाण वापरा | मेरी लोकेशन इस्तेमाल कीजिए |
+| `place.locating` | Finding where you are | तुम्ही कुठे आहात ते शोधत आहे | आप कहाँ हैं, यह पता कर रहे हैं |
+| `place.refused` | Your location wasn't shared. Search for the place instead. | तुमचे ठिकाण शेअर झाले नाही. त्याऐवजी ठिकाण शोधा. | आपकी लोकेशन शेयर नहीं हुई। इसके बजाय जगह खोजिए। |
+| `place.unfound` | Your location couldn't be found. Search for the place instead. | तुमचे ठिकाण सापडले नाही. त्याऐवजी ठिकाण शोधा. | आपकी लोकेशन नहीं मिली। इसके बजाय जगह खोजिए। |
+| `place.outside` | That location is outside India. Search for a place in India. | हे ठिकाण भारताबाहेर आहे. भारतातील ठिकाण शोधा. | यह जगह भारत से बाहर है। भारत में कोई जगह खोजिए। |
+| `place.nothing` | No named place near your location. Search for it instead. | तुमच्या ठिकाणाजवळ नाव असलेले ठिकाण सापडले नाही. त्याऐवजी ते शोधा. | आपकी लोकेशन के पास कोई नाम वाली जगह नहीं मिली। इसके बजाय उसे खोजिए। |
+| `place.calls` | Calls in {lang} | कॉल {lang}मध्ये | कॉल {lang} में |
+| `place.fallback` | Calls in Hindi: {lang} isn't supported yet. | कॉल हिंदीमध्ये: {lang} अजून उपलब्ध नाही. | कॉल हिंदी में: {lang} अभी उपलब्ध नहीं है। |
+| `place.fallback.state` | Calls in Hindi: the language of {state} isn't supported yet. | कॉल हिंदीमध्ये: {state}ची भाषा अजून उपलब्ध नाही. | कॉल हिंदी में: {state} की भाषा अभी उपलब्ध नहीं है। |
+| `mode.label` | Shops to show | कोणती दुकाने दाखवायची | कौन सी दुकानें दिखाएँ |
+| `mode.demo` | Demo | डेमो | डेमो |
+| `mode.real` | Real shops | खरी दुकाने | असली दुकानें |
+| `real.next` | Next: Reachable will phone these shops through Sarvam Voice Agents. | पुढे: Reachable ही दुकाने Sarvam Voice Agents मार्फत फोन करेल. | आगे: Reachable इन दुकानों को Sarvam Voice Agents से फ़ोन करेगा। |
+| `real.until` | Until then, try the demo: the same search with simulated shops. | तोपर्यंत डेमो वापरून पाहा: हाच शोध, काल्पनिक दुकानांसोबत. | तब तक डेमो आज़माइए: वही खोज, काल्पनिक दुकानों के साथ। |
+| `real.button` | Calling with Sarvam Voice Agents: next | Sarvam Voice Agents सोबत कॉल: पुढे | Sarvam Voice Agents से कॉल: आगे |
+| `real.demo` | Try the demo in {place} | {place} इथे डेमो वापरून पाहा | {place} में डेमो आज़माइए |
+| `real.failed` | Real shops couldn't load right now | खरी दुकाने सध्या लोड होऊ शकली नाहीत | असली दुकानें अभी लोड नहीं हो सकीं |
+| `real.none` | OpenStreetMap has no shops of these kinds within 5 km. | OpenStreetMap वर 5 km च्या आत अशी दुकाने नाहीत. | OpenStreetMap पर 5 km के अंदर ऐसी दुकानें नहीं हैं। |
+| `real.list` | Real shops near {place}, from OpenStreetMap | {place} जवळची खरी दुकाने, OpenStreetMap वरून | {place} के पास की असली दुकानें, OpenStreetMap से |
+| `area.loading` | Getting this place ready… | हे ठिकाण तयार होत आहे… | यह जगह तैयार हो रही है… |
+| `area.failed` | Couldn't load this place right now. {again}, or pick Pune, Phaltan or Baramati. | हे ठिकाण सध्या लोड होऊ शकले नाही. {again}, किंवा पुणे, फलटण किंवा बारामती निवडा. | यह जगह अभी लोड नहीं हो सकी। {again}, या पुणे, फलटण या बारामती चुनिए। |
+| `area.again` | Try again | पुन्हा प्रयत्न करा | फिर कोशिश कीजिए |
+| `area.nostreets` | OpenStreetMap's roads couldn't load, so the map has no streets. The demo still works. | OpenStreetMap चे रस्ते लोड झाले नाहीत, त्यामुळे नकाशावर रस्ते नाहीत. डेमो तरीही चालतो. | OpenStreetMap की सड़कें लोड नहीं हुईं, इसलिए नक्शे पर सड़कें नहीं हैं। डेमो फिर भी चलता है। |
+| `area.demo` | {n} invented shops around {place}, each simulated. The agent is real. | {place} भोवती {n} दुकाने, सगळी काल्पनिक. एजंट खरा आहे. | {place} के आसपास {n} दुकानें, सभी काल्पनिक। एजेंट असली है। |
+| `shop.simulated` | Simulated | काल्पनिक | काल्पनिक |
+| `km.about` | about {km} km | सुमारे {km} km | लगभग {km} km |
+| `kind.hardware` | Hardware | हार्डवेअर | हार्डवेयर |
+| `kind.electrical` | Electrical | इलेक्ट्रिकल | इलेक्ट्रिकल |
+| `kind.electronics` | Electronics | इलेक्ट्रॉनिक्स | इलेक्ट्रॉनिक्स |
+| `kind.mobile` | Mobile phones | मोबाईल | मोबाइल |
+| `kind.chemist` | Chemist | औषधांचे दुकान | दवा की दुकान |
+| `kind.appliances` | Appliances | घरगुती उपकरणे | घरेलू उपकरण |
+| `kind.kitchenware` | Kitchenware | भांडी | बर्तन |
+| `kind.building` | Building material | बांधकाम साहित्य | बिल्डिंग मटीरियल |
+| `kind.paint` | Paint | रंग | पेंट |
+| `kind.auto` | Auto parts | वाहनांचे सुटे भाग | ऑटो पार्ट्स |
+| `kind.furniture` | Furniture | फर्निचर | फ़र्नीचर |
+| `kind.bags` | Bags | बॅगा | बैग |
+| `kind.fabric` | Fabric | कापड | कपड़ा |
+| `kind.surgical` | Surgical | सर्जिकल | सर्जिकल |
+| `kind.general` | General store | किराणा दुकान | जनरल स्टोर |
+
+State names: तमिळनाडू / तमिलनाडु, कर्नाटक, तेलंगणा / तेलंगाना, आंध्र प्रदेश, गुजरात, पश्चिम बंगाल, केरळ / केरल.
+
+Language names come from the browser (`Intl.DisplayNames`), not from us. Chrome gives, in Marathi: तामिळ, कन्नड, तेलगू, गुजराती, बंगाली, मल्याळम, उडिया, पंजाबी; in Hindi: तमिल, कन्नड़, तेलुगू, गुजराती, बंगाली, मलयालम, ओड़िया, पंजाबी. If any is wrong we can fix it in our own table.
+
+"Simulated" is now काल्पनिक in both, by the owner's choice (27 Dec). It changed in these older lines too, so the page uses one word: `how.note`, `foot.honest`, `app.hitch.mic`, `app.demo`, `app.demo.you`, `app.demo.live`, `app.demo.plan`, `recorded.simulated`. "Synthetic voice" keeps कृत्रिम (`synthetic.*`, `voice.*`, `hard.note`, `built.text`).
+
+## frontend-10 (layout), 27 Dec: 71 lines
+
+| key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `start.title` | What do you need, and where? | तुम्हाला काय हवं आहे, आणि कुठे? | आपको क्या चाहिए, और कहाँ? |
+| `start.examples` | For example | उदाहरणार्थ | उदाहरण के लिए |
+| `start.example.1` | 750 W drill machine, up to ₹3,000 | 750 वॅट ड्रिल मशीन, ₹3,000 पर्यंत | 750 वॉट ड्रिल मशीन, ₹3,000 तक |
+| `start.example.2` | Double-bed mosquito net | डबल बेडची मच्छरदाणी | डबल बेड की मच्छरदानी |
+| `start.example.3` | Two 9 W LED bulbs | 9 वॅटचे दोन LED बल्ब | 9 वॉट के दो LED बल्ब |
+| `panel.label` | Your searches and settings | तुमचे शोध आणि सेटिंग्ज | आपकी खोजें और सेटिंग्स |
+| `panel.fold` | Fold the panel | पॅनेल मिटवा | पैनल समेटें |
+| `panel.unfold` | Open the panel | पॅनेल उघडा | पैनल खोलें |
+| `panel.menu` | Menu | मेनू | मेनू |
+| `panel.close` | Close | बंद करा | बंद करें |
+| `panel.find` | Search your searches | तुमच्या शोधांमध्ये शोधा | अपनी खोजों में खोजें |
+| `panel.find.none` | None of your searches has that. | तुमच्या कोणत्याही शोधात हे नाही. | आपकी किसी खोज में यह नहीं है। |
+| `panel.today` | Today | आज | आज |
+| `panel.earlier` | Earlier | आधीचे | पहले की |
+| `panel.examples` | Examples | उदाहरणे | उदाहरण |
+| `panel.examples.all` | Show all {n} | सगळी {n} दाखवा | सभी {n} दिखाएँ |
+| `panel.empty` | Your searches will be listed here. They're kept only in this browser. | तुमचे शोध इथे दिसतील. ते फक्त या ब्राउझरमध्ये ठेवले जातात. | आपकी खोजें यहाँ दिखेंगी। वे सिर्फ़ इसी ब्राउज़र में रखी जाती हैं। |
+| `list.found` | Found | मिळाले | मिल गया |
+| `list.none` | Not found | मिळाले नाही | नहीं मिला |
+| `list.stopped` | Stopped | थांबवला | रोका गया |
+| `list.open` | Open | चालू | चालू |
+| `settings` | Settings | सेटिंग्ज | सेटिंग्स |
+| `settings.speaks` | Call the shops in | दुकानांना फोन या भाषेत | दुकानों को कॉल इस भाषा में |
+| `settings.english` | English under each line | प्रत्येक ओळीखाली इंग्रजी | हर लाइन के नीचे अंग्रेज़ी |
+| `settings.sound` | Sound | आवाज | आवाज़ |
+| `settings.on` | On | चालू | चालू |
+| `settings.off` | Off | बंद | बंद |
+| `settings.shops` | Shops | दुकाने | दुकानें |
+| `settings.forget` | Delete my history | माझा इतिहास हटवा | मेरा इतिहास मिटाएँ |
+| `settings.forget.ask` | Delete every search kept in this browser? It can't be undone. | या ब्राउझरमध्ये ठेवलेले सगळे शोध हटवायचे? हे परत आणता येणार नाही. | इस ब्राउज़र में रखी सारी खोजें मिटा दें? यह वापस नहीं होगा। |
+| `settings.forget.yes` | Delete them | हटवा | मिटाएँ |
+| `settings.forget.no` | Keep them | राहू द्या | रहने दें |
+| `settings.forget.done` | Deleted. | हटवले. | मिटा दिया। |
+| `settings.forget.empty` | Nothing is kept yet. | अजून काहीही ठेवलेले नाही. | अभी कुछ भी रखा नहीं है। |
+| `result.hear` | Hear the call | कॉल ऐका | कॉल सुनें |
+| `result.hear.close` | Close the call | कॉल बंद करा | कॉल बंद करें |
+| `result.all` | See everything | सगळं पाहा | सब कुछ देखें |
+| `time.min` | min | मि | मिनट |
+| `time.s` | s | से | सेकंड |
+| `record.title` | Everything in this search | या शोधातलं सगळं | इस खोज में सब कुछ |
+| `record.back` | Back | मागे | वापस |
+| `record.asked` | What was asked | काय मागितलं | क्या माँगा गया |
+| `record.questions` | The agent's questions | एजंटचे प्रश्न | एजेंट के सवाल |
+| `record.skipped` | Skipped | वगळला | छोड़ दिया |
+| `record.unanswered` | Not answered | उत्तर दिलं नाही | जवाब नहीं दिया |
+| `record.call` | Call {n} | कॉल {n} | कॉल {n} |
+| `record.again` | again, try {n} | पुन्हा, प्रयत्न {n} | फिर से, कोशिश {n} |
+| `record.rang` | Rang {s} s | {s} सेकंद वाजला | {s} सेकंड घंटी बजी |
+| `record.talked` | Talked {time} | {time} बोलणं झालं | {time} बात हुई |
+| `record.has.yes` | Has it: yes | आहे का: हो | है क्या: हाँ |
+| `record.has.no` | Has it: no | आहे का: नाही | है क्या: नहीं |
+| `record.has.unknown` | Has it: not known | आहे का: माहीत नाही | है क्या: पता नहीं |
+| `record.sure` | {n}% sure | {n}% खात्री | {n}% भरोसा |
+| `record.over` | over your limit | तुमच्या मर्यादेपेक्षा जास्त | आपकी सीमा से ज़्यादा |
+| `record.noted` | Noted: {note} | नोंद: {note} | नोट: {note} |
+| `record.named` | Named {shop} | {shop} चं नाव सांगितलं | {shop} का नाम बताया |
+| `record.from` | Named by {shop} | {shop} ने सुचवलं | {shop} ने सुझाया |
+| `record.ask.widen_area` | It asked before going farther | पुढे जाण्याआधी विचारलं | आगे जाने से पहले पूछा |
+| `record.ask.over_budget` | Over your limit, so it asked first | तुमच्या मर्यादेपेक्षा जास्त, म्हणून आधी विचारलं | आपकी सीमा से ज़्यादा, इसलिए पहले पूछा |
+| `record.ask.change_item` | It asked before changing what it looks for | शोधायची वस्तू बदलण्याआधी विचारलं | ढूँढने की चीज़ बदलने से पहले पूछा |
+| `record.yes` | You said yes | तुम्ही हो म्हणालात | आपने हाँ कहा |
+| `record.no` | You said no | तुम्ही नाही म्हणालात | आपने ना कहा |
+| `record.waiting` | No answer yet | अजून उत्तर नाही | अभी जवाब नहीं |
+| `record.end` | The end | शेवट | अंत |
+| `record.took` | Took {time} · calls: {n} | वेळ {time} · कॉल: {n} | समय {time} · कॉल: {n} |
+| `record.calls` | Calls: {n} | कॉल: {n} | कॉल: {n} |
+| `record.going` | It was still going when it was left. | सोडला तेव्हा शोध चालू होता. | छोड़ते समय खोज चल रही थी। |
+| `record.said` | What it said at the end | शेवटी काय सांगितलं | आख़िर में क्या कहा |
+| `record.loading` | Getting this search… | शोध आणत आहे… | खोज ला रहे हैं… |
+| `record.lost` | This search couldn't be opened. | हा शोध उघडता आला नाही. | यह खोज खुल नहीं सकी। |
+
+## frontend-10 fixes, 27 Dec: 3 lines
+
+| key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `list.none.within` | Not found within {price} | {price} च्या आत मिळाले नाही | {price} के अंदर नहीं मिला |
+| `app.none.over.one` | One shop has it, but for more than {price}. | एका दुकानात आहे, पण {price} पेक्षा जास्त किमतीला. | एक दुकान में है, पर {price} से ज़्यादा में। |
+| `app.none.over.other` | {n} shops have it, but for more than {price}. | {n} दुकानांत आहे, पण {price} पेक्षा जास्त किमतीला. | {n} दुकानों में है, पर {price} से ज़्यादा में। |

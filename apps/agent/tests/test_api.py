@@ -336,7 +336,7 @@ def test_only_searches_take_commands(search: TestClient, tmp_path: Path) -> None
 @pytest.mark.parametrize(
     "bad",
     [{}, {"text": " "}, {"text": "छत्री", "origin": {**PHALTAN, "lat": 18.52}},
-     {"text": "छत्री", "max_price_inr": 0}, {"text": "छत्री", "buyer_lang": "pa-IN"}, {"text": "x" * 301}],
+     {"text": "छत्री", "max_price_inr": 0}, {"text": "छत्री", "buyer_lang": "as-IN"}, {"text": "x" * 301}],
 )  # fmt: skip
 def test_bad_searches(search: TestClient, bad: dict) -> None:
     assert search.post("/api/search", json=bad).json()["error"]["code"] == "invalid_request"

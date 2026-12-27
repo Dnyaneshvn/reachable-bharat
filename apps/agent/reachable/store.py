@@ -27,8 +27,9 @@ from reachable.runlog import read_events
 
 logger = logging.getLogger("reachable.store")
 
-Kind = Literal["demo", "try"]
+Kind = Literal["demo", "try", "phone"]
 KEEP = timedelta(hours=24)  # the migration says the same
+_AREA_KEY = r"-?\d{1,3}\.\d{3},-?\d{1,3}\.\d{3}"  # as `anywhere.area.area_id` writes it, and the table checks
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,7 @@ class KeptCall:
 class Quota:
     """How many uses one visitor, and everybody together, get since when. None is no limit."""
 
-    kind: Literal["plan", "demo", "try", "dictate", "photo"]
+    kind: Literal["plan", "demo", "try", "dictate", "photo", "place", "area", "new-area"]
     visitor_max: int
     visitor_since: datetime
     all_max: int | None
@@ -86,6 +87,12 @@ class Store(Protocol):
         """Checks and counts in one step. Returns how many the visitor has left, or raises `DailyLimit`."""
 
     async def give_back(self, run_id: str) -> None: ...
+
+    async def read_area(self, key: str) -> dict[str, Any] | None:
+        """A built area (`anywhere/service.py`), or None if there is none or it is past its time."""
+
+    async def keep_area(self, key: str, built: dict[str, Any], expires_at: datetime) -> None:
+        """Replaces one with the same key: a rebuild after it expired."""
 
     async def forget_old(self) -> None: ...
 
@@ -167,8 +174,18 @@ class SupabaseStore:
     async def give_back(self, run_id: str) -> None:
         await self._send("DELETE", "uses", params={"run": f"eq.{run_id}"})
 
+    async def read_area(self, key: str) -> dict[str, Any] | None:
+        return await self._call("read_area", p_key=key)
+
+    async def keep_area(self, key: str, built: dict[str, Any], expires_at: datetime) -> None:
+        row = {"key": key, "built": built, "expires_at": expires_at.isoformat()}
+        await self._send(
+            "POST", "areas", params={"on_conflict": "key"}, json=row, timeout=20,
+            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )  # fmt: skip
+
     async def forget_old(self) -> None:
-        await self._call("forget_old_runs")
+        await self._call("forget_old_runs")  # areas too
 
     async def check(self) -> None:
         await self._send("GET", "runs", params={"select": "id", "limit": "1"})
@@ -271,10 +288,43 @@ class FileStore:
         with self._uses() as db:
             db.execute("DELETE FROM uses WHERE run = ?", (run_id,))
 
+    def _area(self, key: str) -> Path:
+        if not re.fullmatch(_AREA_KEY, key):
+            raise ValueError("not an area key")
+        return self.log_directory / "areas" / f"{key.replace(',', '_')}.json"
+
+    @staticmethod
+    def _area_expired(kept: dict[str, Any]) -> bool:
+        return datetime.fromisoformat(kept["expires_at"]) <= datetime.now(UTC)
+
+    async def read_area(self, key: str) -> dict[str, Any] | None:
+        path = self._area(key)
+        try:
+            kept = json.loads(path.read_text(encoding="utf-8"))
+            if not self._area_expired(kept):
+                return kept["built"]
+        except (FileNotFoundError, ValueError, KeyError, TypeError):
+            return None
+        with suppress(FileNotFoundError):
+            path.unlink()
+        return None
+
+    async def keep_area(self, key: str, built: dict[str, Any], expires_at: datetime) -> None:
+        path = self._area(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")
+        kept = {"expires_at": expires_at.isoformat(), "built": built}
+        part.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
+        os.replace(part, path)  # a reader never sees half of one
+
     async def forget_old(self) -> None:
         for path in self.log_directory.glob("run_*"):
             with suppress(FileNotFoundError):
                 if self._expired(path):
+                    path.unlink()
+        for path in self.log_directory.glob("areas/*.json"):
+            with suppress(FileNotFoundError, ValueError, KeyError, TypeError):
+                if self._area_expired(json.loads(path.read_text(encoding="utf-8"))):
                     path.unlink()
         with self._uses() as db:
             db.execute("DELETE FROM uses WHERE at < ?", ((datetime.now(UTC) - 2 * KEEP).timestamp(),))

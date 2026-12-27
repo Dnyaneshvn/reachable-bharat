@@ -84,7 +84,7 @@ class LanguageRouter:
 # A full stop after an initial or a short title doesn't end a sentence: "एस.टी. स्टँड", "डॉ. जोशी", "रु. 500".
 _SHORT = """
     एस टी एम डॉ रु श्री कि मी नं Rs No Dr Mr Mrs எஸ் டி டாக்டர் ரூ கி மீ ఎస్ టి డా రూ కి మీ ಎಸ್ ಟಿ ಡಾ ರೂ ಕಿ ಮೀ
-    এস টি ডা রু কি মি એસ ટી ડૉ રૂ કિ મી
+    এস টি ডা রু কি মি એસ ટી ડૉ રૂ કિ મી എസ് ടി ഡോ രൂ ਐਸ ਟੀ ਡਾ ਰੁ ଏସ ଟି ଡା
 """.split()
 _ABBREVIATION = re.compile(rf"(?:^|[\s.(])(?:{'|'.join(_SHORT)}|[A-Za-z])\.$")
 _END = re.compile(r"[।?!.]+[\"'”’)]*(?=\s)|\n+")

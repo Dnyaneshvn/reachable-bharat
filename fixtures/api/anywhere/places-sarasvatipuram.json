@@ -1,0 +1,89 @@
+{
+ "places": [
+  {
+   "id": "osm-n1001766995",
+   "name": "Sarasvatipuram",
+   "area": "Mysuru",
+   "district": "Mysuru taluk",
+   "state": "Karnataka",
+   "lat": 12.301,
+   "lng": 76.63,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n3276242889",
+   "name": "Saraswati Puram",
+   "area": "Arasikere",
+   "district": "Arasikere taluku",
+   "state": "Karnataka",
+   "lat": 13.31,
+   "lng": 76.259,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n4749454216",
+   "name": "Saraswatipura",
+   "area": null,
+   "district": "Kaduru taluk",
+   "state": "Karnataka",
+   "lat": 13.511,
+   "lng": 75.965,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n4565034159",
+   "name": "Saraswathipuram",
+   "area": "Hassan",
+   "district": "Hasana taluk",
+   "state": "Karnataka",
+   "lat": 13.017,
+   "lng": 76.099,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n3311194760",
+   "name": "Saraswathipuram",
+   "area": "Bengaluru",
+   "district": "Bangalore North",
+   "state": "Karnataka",
+   "lat": 12.975,
+   "lng": 77.632,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n2326608421",
+   "name": "Saraswatipura",
+   "area": "Hubli",
+   "district": "Hubballi Urban Taluku",
+   "state": "Karnataka",
+   "lat": 15.361,
+   "lng": 75.102,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  }
+ ],
+ "attribution": "© OpenStreetMap contributors"
+}

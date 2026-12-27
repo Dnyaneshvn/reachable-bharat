@@ -1,0 +1,1 @@
+{"name":"reachable-launch","private":true,"type":"module","dependencies":{"remotion":"4.0.551","@remotion/three":"4.0.551","@remotion/cli":"4.0.551","@react-three/fiber":"9.8.2","three":"0.188.0"}}

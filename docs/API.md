@@ -17,6 +17,9 @@ covers how to start a run, receive its events and answer it.
 | `POST /api/dictate` | Turns a spoken request into text |
 | `POST /api/photo` | Finds the item on a photo of a label or list |
 | `POST /api/search` | Plans a search among the simulated shops of the demo town |
+| `GET /api/places` | Places in India for the search box |
+| `GET /api/places/reverse` | The place at the buyer's location |
+| `GET /api/area` | The map, the invented shops and the real shops around a place |
 | `POST /api/search/:id/start` | Begins calling |
 | `POST /api/search/:id/stop` | Calls nobody else |
 | `POST /api/search/:id/answer` | The buyer accepts or declines a proposal |
@@ -49,6 +52,139 @@ The demo towns, for the picker. `languages` are what the shops there speak, the 
 In this order, the first one being the default to show: `pune` (15 shops), `phaltan` (20) and `baramati` (3). `center` is where the buyer is, so for Pune
 it is Narhe. There is no town per language: the Tamil, Telugu, Kannada, Bengali and
 Gujarati shops are in Phaltan. Pune has one trader who speaks Gujarati.
+
+## Anywhere
+A search from any place in India, not only the three towns. **Being built (backend-12)**: the shapes below are fixed,
+and every response has a fixture in [`fixtures/api/anywhere/`](../fixtures/api/anywhere/) to build against. The two
+places in them are Gandhipuram in Coimbatore (Tamil Nadu) and Sarasvatipuram in Mysuru (Karnataka). Their roads,
+localities and real shops are real, from OpenStreetMap on 2026-12-27; their invented shops are examples, and the real
+response will have others.
+
+One place, two modes:
+- **Demo**: `demo.shops`, invented around the place and marked `simulated: true`, and the same live search as in the
+  towns, with real calls to simulated shopkeepers in the place's language.
+- **Real shops**: `real.shops`, the real shops near the place, from OpenStreetMap: name, kind, position and distance.
+  **Nothing else, not even a phone number. They are never called** and never appear in a run.
+
+Wherever real shops or a new place's roads are shown, credit **"© OpenStreetMap contributors"** (`attribution`).
+
+**Coordinates of a place are rounded to 3 decimals** (about 100 m), by the server too: round the browser's location
+before sending it. A shop's position isn't rounded, so it stays on its road.
+
+### The `Place` of a place
+```json
+{ "id": "osm-n295998158", "name": "Gandhipuram", "area": "Coimbatore", "district": "Coimbatore North",
+  "state": "Tamil Nadu", "lat": 11.018, "lng": 76.968,
+  "language": { "lang": "ta-IN", "state": "Tamil Nadu", "fallback": false } }
+```
+- `area`: the city or town it is part of, `district`: the district or taluk, as OpenStreetMap has them. Either may be
+  `null`. `state` is always there. Names are in English where OpenStreetMap has them.
+- `language.lang` is the language of the calls there, from the state: Maharashtra Marathi, Tamil Nadu Tamil,
+  Telangana and Andhra Pradesh Telugu, Karnataka Kannada, West Bengal Bengali, Gujarat Gujarati, Kerala and
+  Lakshadweep Malayalam (`ml-IN`), Punjab Punjabi (`pa-IN`), Odisha Odia (`od-IN`), and Hindi in Uttar
+  Pradesh, Bihar, Madhya Pradesh, Rajasthan, Haryana, Delhi, Chandigarh, Himachal Pradesh, Uttarakhand, Jharkhand
+  and Chhattisgarh.
+- **`fallback: true`**: the state's language isn't one we call in, so `lang` is `hi-IN`. Say so in one line ("Calls
+  in Hindi: Assamese isn't supported yet"). `state_lang` is the state's own language when the contract has a code
+  for it; since Malayalam, Punjabi and Odia were added (backend-13), none is left, so today it is always left out.
+  The buyer can still choose another `call_lang`.
+
+### `GET /api/places?q=gandhipu`
+For the search box, as the buyer types. `q` is 2 to 80 characters. Send it once the buyer stops typing for about 250 ms,
+and drop answers to older requests.
+```json
+{ "places": [ Place, … ], "attribution": "© OpenStreetMap contributors" }
+```
+Up to 8, best match first, only in India and only places (cities, towns, villages, localities), not streets or
+buildings. `[]` when nothing matches. From Photon (photon.komoot.io) through our API; the browser never calls it.
+Fixtures: `places-gandhipu.json`, `places-sarasvatipuram.json`, `places-none.json`.
+
+### `GET /api/places/reverse?lat=11.018&lng=76.968`
+For "Use my location": the named place nearest to that point. `{ "place": Place }`, whose `lat` and `lng` are that
+place's, so the search starts there. `422 outside_india` for a point outside India, `404 not_found` if there is no
+named place within about 5 km. Fixtures: `reverse-coimbatore.json`, `reverse-outside.json`.
+
+### `GET /api/area?lat=11.018&lng=76.968`
+Everything the map and both modes need. Send the `lat` and `lng` of a `Place`. The first time anybody asks for a point
+it takes **up to about 30 s**, because the shops are written for it then; after that about 50 ms, for 24 hours. Show the
+map's loading state till then. Fixtures: `area-gandhipuram.json`, `area-sarasvatipuram.json`, and
+`area-real-unavailable.json` (OpenStreetMap's shops couldn't be fetched).
+```json
+{
+  "id": "11.018,76.968",
+  "place": Place,
+  "center": { "name": "Gandhipuram", "lat": 11.018, "lng": 76.968 },
+  "radius_km": 5,
+  "map": { "status": "ok", "origin": { "lat": 11.018, "lng": 76.968 }, "unit": 1,
+           "roads": [[2, 12, -40, 3, 18, …]], "water": [[…]], "buildings": [] },
+  "demo": {
+    "shops": [
+      { "id": "sim-selvam-hardware", "name": "Selvam Hardware", "name_local": "செல்வம் ஹார்ட்வேர்", "kind": "hardware",
+        "place": { "name": "Cross Cut Road, Gandhipuram", "lat": 11.01934, "lng": 76.96585 },
+        "phone_masked": "+91 94••• ••318", "road_km": 0.6, "road_estimate": true,
+        "zone": "Gandhipuram", "language": "ta-IN", "simulated": true }
+    ],
+    "farther": [ { "name": "Kuniamuthur", "name_local": "குனியமுத்தூர்", "lat": 10.962, "lng": 76.952, "radius_km": 1.5, "road_km": 8.2 } ]
+  },
+  "real": {
+    "status": "ok",
+    "shops": [ { "id": "osm-n4567", "name": "…", "name_local": "…", "kind": "hardware", "lat": 11.0172, "lng": 76.9661, "road_km": 0.4, "road_estimate": true } ]
+  },
+  "attribution": "© OpenStreetMap contributors",
+  "expires_at": "2026-12-28T09:30:00.000Z"
+}
+```
+- **`map`** is a town map like `public/map/<town>.json` (`lib/map/load.ts`, `TownData`), so the same code draws it,
+  with one difference: **x and y are metres east and north of `map.origin`**, not of Phaltan.
+  `x = (lng − origin.lng) × 111,320 × cos(origin.lat)`, `y = (lat − origin.lat) × 110,665`, in whole `unit` metres,
+  delta-encoded, road rows starting with the road class (0 widest to 4). Main roads reach about 9 km out, small streets
+  about 1.6 km round the centre. **`buildings` is always `[]`**, and `water` may be. `status: "unavailable"` when
+  OpenStreetMap couldn't be reached: `roads` and `water` are then `[]`, `real.status` is `unavailable` too, and the
+  demo still works.
+- **`demo.shops`**: the invented shops a buyer could find in a list, usually 6, and 4 when the map couldn't load
+  (then only near ones). Names, people and stock are made
+  up, in the place's language (`name_local`) with English beside them (`name`), and no name is a real shop's there.
+  Each stands on a real road, never on a real shop's spot. Never their stock. `zone` is `center.name` for those near
+  the buyer, within `radius_km`, else the `name` of one of `farther`. A shop that is on no list doesn't appear here,
+  only in a search's `lead.added`, when another shop names it, like Ranvata in Pune.
+- **`demo.farther`**: real localities further away, where a search can ask to go on (`proposal.raised`, `to_area`).
+- **`real.shops`**: up to 40 real shops within 5 km, nearest first. `kind` is one of `hardware`, `electrical`,
+  `electronics`, `mobile`, `chemist`, `appliances`, `kitchenware`, `building`, `paint`, `auto`, `furniture`, `bags`,
+  `fabric`, `surgical`, `general`. `name_local` only where OpenStreetMap has the name in the place's script.
+  `status: "unavailable"` with `shops: []`: show "Real shops couldn't load right now", and keep Demo working.
+- **Every `road_km` here is an estimate**, the straight line × 1.3, with `road_estimate: true`: show "about 3.2 km".
+- `expires_at`: when this area's shops and map are forgotten. Asking again after that may give other invented shops.
+
+### `POST /api/search` with a `place`
+Send `place` instead of `town`:
+```json
+{ "text": "750 வாட் டிரில் மெஷின்", "buyer_lang": "ta-IN", "place": { "lat": 11.018, "lng": 76.968 }, "radius_km": 5 }
+```
+- `place` is the `lat` and `lng` of a `Place`, rounded. `town` and `place` together are `400 invalid_request`.
+- The shops are the area's, as `GET /api/area` gave them for that point (it is built here if nobody asked yet).
+- `call_lang` defaults to the area's `language.lang`. Questions come as with `town`.
+- `radius_km` (default 5): shops further than that are only called after the buyer accepts a `proposal.raised` for one
+  of `demo.farther`.
+- The events are the same as in a town: `run.started` has `synthetic_shopkeeper: true` and `origin` is `center`.
+  `lead.added` has the shop as in `demo.shops` (`id`, `name`, `name_local`, `kind`, `place`, `phone_masked`) and
+  `road_estimate: true` with its `road_km`. To draw the map of a run, `GET /api/area` with `origin`'s `lat` and `lng`.
+- `422 outside_india` for a point outside India, `503 unavailable` if the area can't be built (Sarvam down).
+
+### Limits
+Counted per visitor a day, like the others, and set with these:
+- `REACHABLE_VISITOR_PLACE_LOOKUPS` (default 300): `/api/places` and `/api/places/reverse` together.
+  `REACHABLE_DAILY_PLACE_LOOKUPS` (default 5,000) for everybody.
+- `REACHABLE_VISITOR_AREAS` (default 20): `/api/area`. `REACHABLE_DAILY_NEW_AREAS` (default 100) for everybody: how
+  many new areas get their shops written a day, because that spends credits.
+
+At a limit, `429 rate_limited` or `daily_cap` with `retry_after_s`, as elsewhere. Photon, Nominatim or Overpass
+being down is `503 unavailable` for `/api/places` and `/reverse`, and only a `status: "unavailable"` in `/api/area`.
+
+### What is kept
+Nothing about who looked where. A place's map, real shops and invented shops are kept for 24 hours under its rounded
+point, for everybody, then deleted: in Supabase's `areas` table, so every API instance gives the same shops (10 minutes
+when OpenStreetMap was down). Typed searches are kept for an hour in memory. A run keeps its `origin`, and
+expires after 24 hours like every run.
 
 ## `POST /api/dictate`
 Speak the request instead of typing it. The body is the recording: `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg` or `audio/wav`, at most 15 seconds and 1 MB.
@@ -98,9 +234,10 @@ simulated**, so `run.started` carries `synthetic_shopkeeper: true` and the UI mu
 
 | Field | Required | Notes |
 |---|---|---|
-| `text` | yes | Up to 300 characters, in any of the eight languages. A price limit written in it ("under 1500") counts if `max_price_inr` is left out. |
-| `buyer_lang` | no | `mr-IN` (default), `hi-IN`, `en-IN`, `ta-IN`, `te-IN`, `kn-IN`, `bn-IN` or `gu-IN`: the language of proposals and the summary. What was tested is in `docs/LANGUAGES.md`. |
-| `call_lang` | no | The same eight: the language calls open in. After that the agent follows the shopkeeper. Three shops answer in Hindi in Pune, two in Phaltan and one in Baramati. Tamil, Telugu, Kannada, Bengali and Gujarati each have two shops in Phaltan, which are only called when `call_lang` is theirs. |
+| `text` | yes | Up to 300 characters, in any of the eleven languages. A price limit written in it ("under 1500") counts if `max_price_inr` is left out. |
+| `buyer_lang` | no | `mr-IN` (default), `hi-IN`, `en-IN`, `ta-IN`, `te-IN`, `kn-IN`, `bn-IN`, `gu-IN`, `ml-IN`, `pa-IN` or `od-IN` (Odia: `or` in a browser): the language of proposals and the summary. What was tested is in `docs/LANGUAGES.md`. |
+| `call_lang` | no | The same eleven: the language calls open in. After that the agent follows the shopkeeper. Three shops answer in Hindi in Pune, two in Phaltan and one in Baramati. Tamil, Telugu, Kannada, Bengali and Gujarati each have two shops in Phaltan, which are only called when `call_lang` is theirs. Malayalam, Punjabi and Odia have no shops in the demo towns: use them with a `place` in Kerala, Punjab or Odisha. |
+| `place` | no | `{ "lat", "lng" }` of a place from `/api/places`, instead of `town`: see "Anywhere". |
 | `town` | no | An `id` from `/api/towns`. Distances are from its centre. Any other is `400 invalid_request`: "no demo town 'satara', only pune, phaltan, baramati". **Send it to get questions**: a request without it searches from Phaltan and asks nothing. |
 | `origin` | no | Old, use `town`. Only a point in Phaltan is accepted. |
 | `radius_km` | no | Default 5, up to 50, by road. Phaltan and Baramati are 25 km apart. A search in Pune stays in Pune. No shop beyond it is called without an accepted proposal. |
@@ -144,6 +281,17 @@ same connection share their 2. Only `/start` counts; planning is limited to 20 a
 { "error": { "code": "daily_cap", "message": "…", "retry_after_s": 30211, "recorded_run": "demo-found" } }
 ```
 `rate_limited` is this visitor's own limit, `daily_cap` everybody's.
+
+### The service key: scheduled repeat searches
+Our scheduled agent on Sarvam Managed Agents (`docs/COWORK.md`) sends `Authorization: Bearer <REACHABLE_SERVICE_KEY>`.
+It never comes from a browser: CORS doesn't allow the header, and the key is only on the server and in Sarvam's Custom API.
+- **Its own limit.** With the key, every endpoint counts the caller as one visitor of its own, `service:cowork`, not by
+  address, with `REACHABLE_SERVICE_SEARCHES` searches a day (default 5). They still count towards the 15 for everybody.
+- **No questions.** `/api/search` asks none (`"questions": 0`): the request it sends already has the answers in it.
+- **Nobody watches the run.** `run.started` has `started_by: "cowork"`. The search doesn't stop when nobody is in the room,
+  and it **declines every proposal itself**, at once: `proposal.answered` with `accepted: false, automatic: true`.
+- A wrong key, a key of another scheme, or any bearer token when the server has no key: `401 wrong_key`. Without the
+  header nothing changes.
 
 ## `POST /api/search/:id/start` and `/stop`
 No body needed. `200 OK` with `run_id`. Pressing twice is harmless. After 5 minutes without a start the run ends as `stopped`, and
@@ -215,6 +363,49 @@ Works for live runs, and finished ones until they expire. `404` after that. A re
 ```
 `events` is in `seq` order. `live` is a `live` object while the run is going, and `null` once it has ended.
 
+## `POST /api/phone/call`: ring a real phone (Voice Agents)
+Rings a phone through Sarvam Voice Agents, with our agent asking for the item. The person who answers is the
+shopkeeper. The call is a normal run: watch `/api/runs/:id/events`. **Not tried against Voice Agents yet.**
+
+```json
+{ "phone": "+91 90000 00001", "item": "750 வாட் டிரில் மெஷின்", "lang": "ta-IN", "max_price_inr": 5000 }
+```
+Only the owner, until there is sign-in: `Authorization: Bearer <REACHABLE_PHONE_OWNER_KEY>`, checked before
+anything else, so a stranger learns nothing about the other settings.
+`201`: `{ "run_id", "attempt_id", "phone_masked": "+91 90••• ••001", "max_duration_s": 120 }`.
+
+Refused, before anything is sent anywhere:
+| Status | `code` | When |
+|---|---|---|
+| 401 | `unauthorized` | no owner key, a wrong one, or none set on our side |
+| 503 | `real_calls_off` | `REACHABLE_REAL_CALLS` isn't `on` |
+| 400 | `invalid_number` | not a whole Indian number |
+| 403 | `number_not_allowed` | not in `REACHABLE_PHONE_ALLOWLIST`. The answer never repeats the number. |
+| 503 | `not_configured` | a Voice Agents setting is missing; the message names the variables, never a value |
+| 429 | `daily_cap` | 3 calls a day for everybody together |
+| 502 | `call_failed` | Voice Agents didn't take it; the run ends `failed`, and it doesn't count |
+
+**The run:** `run.started`, `brief.set`, `lead.added` (shop `phone`, "Your phone", with `phone_masked`),
+`call.started`, `call.status: dialing`. During the call Voice Agents' tools may add `verdict.hint` (what the
+agent says it heard: **not a verdict**) and `referral.captured` + `lead.added`. **The turns and the verdict come
+only at the end**, when its webhook brings the transcript: `call.status: connected`, the `call.turn`s (turn IDs
+`call-1-v1`…), `call.ended`, `verdict.set` judged from that transcript, `run.ended`. With no transcript the
+verdict is `unknown`, whatever the hint said. Voice Agents has no live feed of turns. Unanswered, busy or failed: `call.status` says which,
+`reached: false`, and the verdict is `unknown` with `p_yes: null`.
+
+**Called by Voice Agents only** (`X-Reachable-Secret: <REACHABLE_PHONE_SECRET>` or `Authorization: Bearer …`,
+else `401`). Each takes `run_id` and answers `{"say": …}` for the agent to follow:
+- `POST /api/phone/brief` `{run_id}`: the item, budget, language and intro line.
+- `POST /api/phone/verdict` `{run_id, has_item?, price_inr?}`: kept as a `verdict.hint`. Always answers "Saved.
+  Thank them, say goodbye and end the call." At the end the verdict is Prism's on the real transcript, and a
+  price counts only if it is a number in the shopkeeper's own turns (the hinted one if they said it).
+- `POST /api/phone/referral` `{run_id, name, place_hint?}`.
+- `POST /api/phone/ended`: the webhook. Checked by `metadata.token`, a keyed hash of the run that went out with
+  the call. Sent twice, kept once.
+
+After the 2 minutes (plus 30 s of ringing), or once `REACHABLE_REAL_CALLS` is off, every tool answers "end the
+call now". Numbers are masked in every event and log line.
+
 ## `POST /api/try`
 The visitor plays the shopkeeper. **Joining the room makes it ring; publishing the microphone answers.** Ask for
 microphone permission before calling this, so the prompt doesn't use up the ringing time.
@@ -222,7 +413,7 @@ microphone permission before calling this, so the prompt doesn't use up the ring
 ```json
 { "lang": "mr-IN", "item": "डबल बेडची मच्छरदाणी" }
 ```
-Both are optional. `lang` is only the agent's opening language, one of the same eight as `call_lang` (anything else is
+Both are optional. `lang` is only the agent's opening language, one of the same eleven as `call_lang` (anything else is
 `invalid_request`); after that it follows the visitor. `item` is up to 100 characters; left out, the agent asks for the demo
 item in `lang`. An item in another script is translated first, which takes about a second: "पाच लिटरचा प्रेशर कुकर" with
 `kn-IN` is asked for as "ಐದು ಲೀಟರ್ ಪ್ರೆಶರ್ ಕುಕರ್", and `brief.set` says so.
@@ -320,6 +511,7 @@ Every error has the same shape. `message` is English, for logs; show your own te
 | Status | `code` | When |
 |---|---|---|
 | 400 | `invalid_request` | Malformed body, or a value we don't take |
+| 401 | `wrong_key` | An `Authorization` header that isn't the service key |
 | 404 | `not_found` | No such run, proposal or shop |
 | 409 | `already_answered` | The proposal or question has a different answer, or its run has ended |
 | 409 | `no_plan_yet` | `/start` while the buyer is still being asked |
@@ -328,6 +520,7 @@ Every error has the same shape. `message` is English, for logs; show your own te
 | 415 | `wrong_type` | Not one of the accepted file types |
 | 422 | `not_heard`, `no_label` | Nothing usable in the recording or the photo |
 | 422 | `needs_detail` | `text` isn't something a shop sells; carries `question` |
+| 422 | `outside_india` | A place or point that isn't in India |
 | 429 | `rate_limited` | Too many searches or calls from this visitor; carries `retry_after_s` |
 | 429 | `daily_cap` | Everybody's searches, or calls on `/try`, are used up for today; carries `retry_after_s` and `recorded_run` |
 | 503 | `unavailable` | Sarvam, LiveKit or Supabase is down, or credits ran out. Offer a replay. |

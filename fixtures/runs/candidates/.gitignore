@@ -1,0 +1,3 @@
+# Runs that may become fixtures: scripts/save_run.py --into fixtures/runs/candidates. Never in git.
+*
+!.gitignore

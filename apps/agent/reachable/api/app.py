@@ -24,10 +24,17 @@ from livekit import api
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from reachable import settings
+from reachable.anywhere import geo
+from reachable.anywhere.service import AreaCache, Built, area_for
+from reachable.anywhere.town import register
+from reachable.api import service
 from reachable.api.limits import (
     TRY_WINDOW_SECONDS,
+    count_area,
     count_dictation,
+    count_new_area,
     count_photo,
+    count_place_lookup,
     count_search,
     count_try,
     may_plan,
@@ -37,6 +44,8 @@ from reachable.api.limits import (
 from reachable.brief import Brief, NeededBy, demo
 from reachable.demo_town.town import BY_ID, HOME, TOWN_LOCAL, TOWNS, shops
 from reachable.events import Place, RunEvent
+from reachable.phone.routes import PhoneError
+from reachable.phone.routes import router as phone_routes
 from reachable.sarvam import dictate
 from reachable.search.clarify import look_for_gaps, questions
 from reachable.search.order import COMMANDS, SEARCH, NotAnItem
@@ -55,13 +64,14 @@ RECORDED_SEARCH = "demo-found"
 
 async def forget_on_time(store: Store) -> None:
     while True:
-        await store.forget_old()
+        await store.forget_old()  # runs and areas
         await asyncio.sleep(600)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     store = app.state.store = open_store()
+    app.state.areas = AreaCache(store)
     # Supabase does this itself, on a schedule (supabase/migrations).
     forgetting = asyncio.create_task(forget_on_time(store)) if isinstance(store, FileStore) else None
     yield
@@ -86,6 +96,11 @@ def the_store(request: Request) -> Store:
 
 
 def visitor(request: Request) -> str:
+    try:
+        if by_key := service.caller(request):
+            return by_key
+    except service.WrongKey as error:
+        raise ApiError(401, "wrong_key", "That key isn't valid here.") from error
     address = request.client.host if request.client else "unknown"
     if settings.ON_VERCEL:
         # Vercel overwrites this header, so it can't be made up. Anywhere else it could be.
@@ -93,8 +108,18 @@ def visitor(request: Request) -> str:
     return visitor_id(address)
 
 
+def the_areas(request: Request) -> AreaCache:
+    return request.app.state.areas
+
+
 Runs = Annotated[Store, Depends(the_store)]
 Visitor = Annotated[str, Depends(visitor)]
+Areas = Annotated[AreaCache, Depends(the_areas)]
+
+
+def outside() -> httpx.AsyncClient:
+    """For Photon, Nominatim, Overpass and Sarvam. The tests give it recorded answers."""
+    return httpx.AsyncClient()
 
 
 class ApiError(Exception):
@@ -107,6 +132,14 @@ class ApiError(Exception):
 @app.exception_handler(ApiError)
 async def api_error(_: Request, error: ApiError) -> JSONResponse:
     return JSONResponse(error.body, error.status)
+
+
+@app.exception_handler(PhoneError)
+async def phone_error(_: Request, error: PhoneError) -> JSONResponse:
+    return JSONResponse({"error": {"code": error.code, "message": str(error)}}, error.status)
+
+
+app.include_router(phone_routes)
 
 
 @app.exception_handler(httpx.HTTPError)
@@ -286,6 +319,9 @@ _WHICH_ONE: dict[Spoken, str] = {
     "kn-IN": "ಇದರಲ್ಲಿ ಯಾವುದನ್ನು ಹುಡುಕಬೇಕು?",
     "bn-IN": "এর মধ্যে কোনটা খুঁজব?",
     "gu-IN": "આમાંથી કઈ વસ્તુ શોધું?",
+    "ml-IN": "ഇതിൽ ഏതാണ് തിരയേണ്ടത്?",
+    "pa-IN": "ਇਹਨਾਂ ਵਿੱਚੋਂ ਕਿਹੜੀ ਚੀਜ਼ ਲੱਭਾਂ?",
+    "od-IN": "ଏଥିରୁ କେଉଁଟା ଖୋଜିବି?",
 }
 
 
@@ -317,6 +353,13 @@ async def photo(
     return {"text": None, "read": label.read, "question": question}
 
 
+class At(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lat: Annotated[float, Field(ge=-90, le=90)]
+    lng: Annotated[float, Field(ge=-180, le=180)]
+
+
 class SearchFor(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -324,6 +367,7 @@ class SearchFor(BaseModel):
     buyer_lang: Spoken = "mr-IN"
     call_lang: Spoken = "mr-IN"
     town: str | None = None
+    place: At | None = None  # anywhere in India, instead of a town (docs/API.md, "Anywhere")
     # From before there was a choice of towns. A page that sends no `town` can't show our questions either, so
     # it doesn't get any. Goes once /app sends `town`.
     origin: Place = Place(**HOME.model_dump(exclude={"radius_km"}))
@@ -331,6 +375,12 @@ class SearchFor(BaseModel):
     max_price_inr: Annotated[int, Field(gt=0, le=1_000_000)] | None = None
     needed_by: NeededBy | None = None
     source: Literal["text", "voice", "photo"] = "text"
+
+    @model_validator(mode="after")
+    def a_town_or_a_place(self) -> Self:
+        if self.town and self.place:
+            raise ValueError("send town or place, not both")
+        return self
 
     @field_validator("town")
     @classmethod
@@ -363,6 +413,79 @@ async def towns() -> dict[str, Any]:
     return {"towns": listed}
 
 
+ATTRIBUTION = {"attribution": "© OpenStreetMap contributors"}
+
+
+@app.get("/api/places")
+async def places(store: Runs, visitor: Visitor, q: Annotated[str, Query(max_length=80)]) -> dict[str, Any]:
+    """For the search box, as the buyer types. Through here, never from the browser to Photon."""
+    if len(q.strip()) < 2:
+        raise ApiError(400, "invalid_request", "q: at least 2 characters")
+    await count_lookup(store, visitor)
+    try:
+        async with outside() as client:
+            return {"places": await geo.search(client, q.strip()), **ATTRIBUTION}
+    except geo.Unavailable as error:
+        raise ApiError(503, "unavailable", "Could not look up places.") from error
+
+
+Lat = Annotated[float, Query(ge=-90, le=90)]
+Lng = Annotated[float, Query(ge=-180, le=180)]
+
+
+@app.get("/api/places/reverse")
+async def reverse(store: Runs, visitor: Visitor, lat: Lat, lng: Lng) -> dict[str, Any]:
+    """For "Use my location". Only the rounded point is used."""
+    await count_lookup(store, visitor)
+    try:
+        async with outside() as client:
+            return {"place": await geo.reverse(client, lat, lng)}
+    except geo.OutsideIndia as error:
+        raise ApiError(422, "outside_india", "That point isn't in India.") from error
+    except geo.NotFound as error:
+        raise ApiError(404, "not_found", "No named place near there.") from error
+    except geo.Unavailable as error:
+        raise ApiError(503, "unavailable", "Could not look up places.") from error
+
+
+async def count_lookup(store: Store, visitor: str) -> None:
+    try:
+        await count_place_lookup(store, visitor)
+    except DailyLimit as limit:
+        raise over_limit(limit) from limit
+
+
+@app.get("/api/area")
+async def area(store: Runs, areas: Areas, visitor: Visitor, lat: Lat, lng: Lng) -> dict[str, Any]:
+    """The map, the invented shops and the real ones round a place. Slow the first time anybody asks."""
+    try:
+        await count_area(store, visitor)
+    except DailyLimit as limit:
+        raise over_limit(limit) from limit
+    async with outside() as client:
+        return (await place_for(At(lat=lat, lng=lng), client, store, areas, visitor)).response
+
+
+async def place_for(at: At, client: httpx.AsyncClient, store: Store, areas: AreaCache, visitor: str) -> Built:
+    async def count_new() -> None:
+        try:
+            await count_new_area(store, visitor)
+        except DailyLimit as limit:
+            raise over_limit(limit) from limit
+
+    try:
+        built = await area_for(client, at.lat, at.lng, cache=areas, count_new=count_new)
+    except geo.OutsideIndia as error:
+        raise ApiError(422, "outside_india", "That place isn't in India.") from error
+    except geo.NotFound as error:
+        raise ApiError(404, "not_found", "No named place near there.") from error
+    except (geo.Unavailable, httpx.HTTPError) as error:
+        logger.error("area: %r", error)
+        raise ApiError(503, "unavailable", "Could not build that place just now.") from error
+    register(built.town)  # so this process can plan a search there
+    return built
+
+
 _WHAT_ITEM: dict[Spoken, str] = {
     "mr-IN": "कोणती वस्तू शोधायची आहे? उदाहरणार्थ, पाच लिटरचा प्रेशर कुकर.",
     "hi-IN": "कौन सी चीज़ ढूँढनी है? जैसे, पाँच लीटर का प्रेशर कुकर।",
@@ -372,29 +495,41 @@ _WHAT_ITEM: dict[Spoken, str] = {
     "kn-IN": "ಯಾವ ವಸ್ತು ಹುಡುಕಬೇಕು? ಉದಾಹರಣೆಗೆ, ಐದು ಲೀಟರ್ ಪ್ರೆಶರ್ ಕುಕ್ಕರ್.",
     "bn-IN": "কোন জিনিস খুঁজব? যেমন, পাঁচ লিটারের প্রেশার কুকার।",
     "gu-IN": "કઈ વસ્તુ શોધવી છે? જેમ કે, પાંચ લિટરનું પ્રેશર કૂકર.",
+    "ml-IN": "ഏത് സാധനമാണ് തിരയേണ്ടത്? ഉദാഹരണത്തിന്, അഞ്ച് ലിറ്റർ പ്രഷർ കുക്കർ.",
+    "pa-IN": "ਕਿਹੜੀ ਚੀਜ਼ ਲੱਭਣੀ ਹੈ? ਜਿਵੇਂ, ਪੰਜ ਲੀਟਰ ਦਾ ਪ੍ਰੈਸ਼ਰ ਕੁੱਕਰ।",
+    "od-IN": "କେଉଁ ଜିନିଷ ଖୋଜିବାକୁ ହେବ? ଯେମିତି, ପାଞ୍ଚ ଲିଟରର ପ୍ରେସର କୁକର।",
 }
 
 
 @app.post("/api/search", status_code=201)
-async def search(store: Runs, visitor: Visitor, body: SearchFor) -> dict[str, Any]:
+async def search(store: Runs, areas: Areas, visitor: Visitor, body: SearchFor) -> dict[str, Any]:
     """Plans a search. Nobody is called before `/start`, and only that counts towards the day's limit."""
     try:
         left = await may_plan(store, visitor)
     except DailyLimit as limit:
         raise over_limit(limit) from limit
     try:
-        async with httpx.AsyncClient() as client:
-            looking = asyncio.create_task(gaps_in(body, client))
+        async with outside() as client:
+            built = await place_for(body.place, client, store, areas, visitor) if body.place else None
+            town = built.town.key if built else BY_ID[body.town or HOME.name.lower()]
+            call_lang = body.call_lang
+            if built and "call_lang" not in body.model_fields_set:
+                call_lang = built.response["place"]["language"]["lang"]
+            # Nobody is there to answer a question in a scheduled search: its request already has the answers.
+            unattended = service.is_service(visitor)
+            looking = asyncio.create_task(gaps_in(body, client, ask=not unattended))
             try:
                 order = await plan(
-                    body.text, client, Meter(), buyer_lang=body.buyer_lang, call_lang=body.call_lang,
+                    body.text, client, Meter(), buyer_lang=body.buyer_lang, call_lang=call_lang,
                     max_price_inr=body.max_price_inr, needed_by=body.needed_by,
-                    max_distance_km=body.radius_km, town=BY_ID[body.town or HOME.name.lower()],
+                    max_distance_km=body.radius_km, town=town,
                 )  # fmt: skip
                 asked = questions(await looking, order.brief, body.buyer_lang)
             finally:
                 looking.cancel()
-            order = order.model_copy(update={"questions": asked, "source": body.source})
+            update = {"questions": asked, "source": body.source, "area": built.town if built else None,
+                      "started_by": service.STARTED_BY if unattended else None}  # fmt: skip
+            order = order.model_copy(update=update)
     except NotAnItem as error:
         message = "That isn't something a shop sells."
         raise ApiError(422, "needs_detail", message, question=_WHAT_ITEM[body.buyer_lang]) from error
@@ -412,8 +547,8 @@ async def search(store: Runs, visitor: Visitor, body: SearchFor) -> dict[str, An
     }
 
 
-async def gaps_in(body: SearchFor, client: httpx.AsyncClient) -> dict[str, Any]:
-    if not body.town:
+async def gaps_in(body: SearchFor, client: httpx.AsyncClient, *, ask: bool = True) -> dict[str, Any]:
+    if not ask or (not body.town and not body.place):
         return {}
     try:
         return await asyncio.wait_for(look_for_gaps(body.text, body.buyer_lang, client, Meter()), 6)

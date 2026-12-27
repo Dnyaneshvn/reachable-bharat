@@ -1,0 +1,7 @@
+footage/
+node_modules/
+
+.cache/
+out/
+sound/
+narrator/*.wav

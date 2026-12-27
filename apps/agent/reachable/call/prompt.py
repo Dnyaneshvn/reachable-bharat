@@ -16,6 +16,9 @@ _DISCLOSURE: dict[Spoken, str] = {
     "kn-IN": "ನಮಸ್ಕಾರ, ನಾನು ರೀಚಬಲ್‌ನ AI ಅಸಿಸ್ಟೆಂಟ್ ಮಾತಾಡ್ತಿದ್ದೀನಿ, ಒಬ್ಬ ಗ್ರಾಹಕರಿಗಾಗಿ ಫೋನ್ ಮಾಡಿದ್ದೀನಿ.",
     "bn-IN": "নমস্কার, আমি রিচেবলের AI অ্যাসিস্ট্যান্ট বলছি, একজন ক্রেতার জন্য ফোন করেছি।",
     "gu-IN": "નમસ્તે, હું રીચેબલની AI આસિસ્ટન્ટ બોલું છું, એક ગ્રાહક માટે ફોન કર્યો છે.",
+    "ml-IN": "നമസ്കാരം, ഞാൻ റീച്ചബിളിന്റെ AI അസിസ്റ്റന്റാണ്, ഒരു കസ്റ്റമർക്ക് വേണ്ടി വിളിക്കുകയാണ്.",
+    "pa-IN": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਰੀਚੇਬਲ ਦੀ AI ਅਸਿਸਟੈਂਟ ਬੋਲ ਰਹੀ ਹਾਂ, ਇੱਕ ਗਾਹਕ ਲਈ ਫ਼ੋਨ ਕੀਤਾ ਹੈ।",
+    "od-IN": "ନମସ୍କାର, ମୁଁ ରିଚେବଲର AI ଆସିଷ୍ଟାଣ୍ଟ କହୁଛି, ଜଣେ ଗ୍ରାହକଙ୍କ ପାଇଁ ଫୋନ କରିଛି।",
 }
 # When they ask who is calling, also after the first sentence. Fixed words too: it has to be true every time.
 _WHO: dict[Spoken, str] = {
@@ -27,6 +30,9 @@ _WHO: dict[Spoken, str] = {
     "kn-IN": "ನಾನು ರೀಚಬಲ್‌ನ AI ಅಸಿಸ್ಟೆಂಟ್, ಒಬ್ಬ ಗ್ರಾಹಕರಿಗಾಗಿ ಫೋನ್ ಮಾಡಿದ್ದೀನಿ.",
     "bn-IN": "আমি রিচেবলের AI অ্যাসিস্ট্যান্ট, একজন ক্রেতার জন্য ফোন করেছি।",
     "gu-IN": "હું રીચેબલની AI આસિસ્ટન્ટ છું, એક ગ્રાહક માટે ફોન કર્યો છે.",
+    "ml-IN": "ഞാൻ റീച്ചബിളിന്റെ AI അസിസ്റ്റന്റാണ്, ഒരു കസ്റ്റമർക്ക് വേണ്ടി വിളിക്കുകയാണ്.",
+    "pa-IN": "ਮੈਂ ਰੀਚੇਬਲ ਦੀ AI ਅਸਿਸਟੈਂਟ ਹਾਂ, ਇੱਕ ਗਾਹਕ ਲਈ ਫ਼ੋਨ ਕੀਤਾ ਹੈ।",
+    "od-IN": "ମୁଁ ରିଚେବଲର AI ଆସିଷ୍ଟାଣ୍ଟ, ଜଣେ ଗ୍ରାହକଙ୍କ ପାଇଁ ଫୋନ କରିଛି।",
 }
 _ASKS_WHO = re.compile(
     r"कोण\s+(?:बोल|आहात|आहेस)|तुम्ही\s+कोण(?!त)|(?:कुठून|कुठनं)\s+(?:बोल|फोन)"
@@ -37,7 +43,10 @@ _ASKS_WHO = re.compile(
     r"|ఎవరు\s+మాట్లాడ|(?:మీరు|మీరెవరు|నువ్వు)\s*ఎవరు|మీరెవరు|ఎవరండి|ఎక్కడ(?:ి)?\s*నుం(?:చి|డి)\s+(?:మాట్లాడ|ఫోన్|కాల్)"
     r"|ಯಾರು\s+(?:ಮಾತ|ಫೋನ್)|(?:ನೀವು|ತಾವು)\s+ಯಾರು|ಎಲ್ಲಿಂದ\s+(?:ಮಾತ|ಫೋನ್|ಕಾಲ್)"
     r"|কে\s+বলছ|আপনি\s+কে(?![\u0980-\u09ff])|কোথা(?:\s+)?(?:থেকে)\s+(?:বল|ফোন)"
-    r"|કોણ\s+(?:બોલ|છો)|(?:તમે|આપ)\s+કોણ|ક્યાંથી\s+(?:બોલ|ફોન)",
+    r"|કોણ\s+(?:બોલ|છો)|(?:તમે|આપ)\s+કોણ|ક્યાંથી\s+(?:બોલ|ફોન)"
+    r"|ആരാ(?:ണ്)?\s*(?:സംസാരി|വിളി)|(?:നിങ്ങൾ|താങ്കൾ)\s+ആര|എവിടെ\s*(?:നിന്ന്|നിന്നാ)\s+(?:വിളി|സംസാരി)"
+    r"|ਕੌਣ\s+(?:ਬੋਲ|ਹੈ|ਹੋ)|(?:ਤੁਸੀਂ|ਤੁਸੀ|ਆਪ)\s+ਕੌਣ|ਕਿੱਥੋਂ\s+(?:ਬੋਲ|ਫ)"
+    r"|କିଏ\s+(?:କହୁ|ବୋଲୁ)|(?:ଆପଣ|ତୁମେ)\s+କିଏ|କେଉଁଠୁ\s+(?:କହୁ|ଫୋନ)",
     re.IGNORECASE,
 )
 # Said before the AI intro again when it didn't reach them whole. Nothing else is said until it has.
@@ -45,11 +54,14 @@ _SORRY: dict[Spoken, str] = {
     "mr-IN": "माफ करा, लाईन तुटली.", "hi-IN": "माफ़ कीजिए, लाइन टूट गई थी।", "en-IN": "Sorry, the line broke.",
     "ta-IN": "மன்னிக்கணும், லைன் கட் ஆயிடுச்சு.", "te-IN": "క్షమించండి, లైన్ కట్ అయింది.",
     "kn-IN": "ಕ್ಷಮಿಸಿ, ಲೈನ್ ಕಟ್ ಆಯ್ತು.", "bn-IN": "দুঃখিত, লাইনটা কেটে গিয়েছিল।", "gu-IN": "માફ કરજો, લાઇન કપાઈ ગઈ.",
+    "ml-IN": "ക്ഷമിക്കണം, ലൈൻ കട്ടായി.", "pa-IN": "ਮਾਫ਼ ਕਰਨਾ, ਲਾਈਨ ਕੱਟ ਗਈ ਸੀ।", "od-IN": "କ୍ଷମା କରିବେ, ଲାଇନ କଟିଯାଇଥିଲା।",
 }  # fmt: skip
 _AGAIN: dict[Spoken, str] = {lang: f"{sorry} {_WHO[lang]}" for lang, sorry in _SORRY.items()}
 # "AI assistant", however Saaras writes it.
 _AI = re.compile(
-    r"\bA\.?I\b|assist|एआय|एआई|असिस्|ஏஐ|அசிஸ்|ఏఐ|అసిస్|ಎಐ|ಅಸಿಸ್|এআই|অ্যাসিস|এসিস|એઆઈ|આસિસ", re.IGNORECASE
+    r"\bA\.?I\b|assist|एआय|एआई|असिस्|ஏஐ|அசிஸ்|ఏఐ|అసిస్|ಎಐ|ಅಸಿಸ್|এআই|অ্যাসিস|এসিস|એઆઈ|આસિસ|എഐ|അസിസ്|ਏਆਈ|ਅਸਿਸ"
+    r"|ଏଆଇ|ଆସିଷ|ଆସିସ",
+    re.IGNORECASE,
 )
 _ASK: dict[Spoken, str] = {
     "mr-IN": "तुमच्याकडे {item} आहे का?",
@@ -60,16 +72,21 @@ _ASK: dict[Spoken, str] = {
     "kn-IN": "ನಿಮ್ಮ ಹತ್ರ {item} ಇದೆಯಾ?",
     "bn-IN": "আপনার কাছে {item} আছে?",
     "gu-IN": "તમારી પાસે {item} છે?",
+    "ml-IN": "നിങ്ങളുടെ അടുത്ത് {item} ഉണ്ടോ?",
+    "pa-IN": "ਕੀ ਤੁਹਾਡੇ ਕੋਲ {item} ਹੈ?",
+    "od-IN": "ଆପଣଙ୍କ ପାଖରେ {item} ଅଛି କି?",
 }
 _STILL_THERE: dict[Spoken, str] = {
     "mr-IN": "हॅलो, ऐकू येतंय का?", "hi-IN": "हैलो, आवाज़ आ रही है?", "en-IN": "Hello, can you hear me?",
     "ta-IN": "ஹலோ, கேக்குதா?", "te-IN": "హలో, వినిపిస్తోందా?", "kn-IN": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
-    "bn-IN": "হ্যালো, শুনতে পাচ্ছেন?", "gu-IN": "હેલો, સંભળાય છે?",
+    "bn-IN": "হ্যালো, শুনতে পাচ্ছেন?", "gu-IN": "હેલો, સંભળાય છે?", "ml-IN": "ഹലോ, കേൾക്കാമോ?",
+    "pa-IN": "ਹੈਲੋ, ਆਵਾਜ਼ ਆ ਰਹੀ ਹੈ?", "od-IN": "ହେଲୋ, ଶୁଣିପାରୁଛନ୍ତି କି?",
 }  # fmt: skip
 _THANKS: dict[Spoken, str] = {
     "mr-IN": "बरं, धन्यवाद!", "hi-IN": "ठीक है, धन्यवाद!", "en-IN": "All right, thank you!",
     "ta-IN": "சரி, நன்றி!", "te-IN": "సరే, ధన్యవాదాలు!", "kn-IN": "ಸರಿ, ಧನ್ಯವಾದಗಳು!",
-    "bn-IN": "ঠিক আছে, ধন্যবাদ!", "gu-IN": "સારું, આભાર!",
+    "bn-IN": "ঠিক আছে, ধন্যবাদ!", "gu-IN": "સારું, આભાર!", "ml-IN": "ശരി, നന്ദി!", "pa-IN": "ਠੀਕ ਹੈ, ਧੰਨਵਾਦ!",
+    "od-IN": "ଠିକ ଅଛି, ଧନ୍ୟବାଦ!",
 }  # fmt: skip
 
 
@@ -159,11 +176,11 @@ What to find out
 thing. If they only have a different kind, that is a no, with a note. As soon as you know, call \
 record_availability. If their answer isn't about the item, you don't know yet: ask for the item once more.
 2. If yes: ask the price, unless they already said it. When they say it, call record_price, and say \
-the price back once to check it, like "₹1350" and whether that is right.
-3. If no: ask once if they know another shop that might have it. If they name one, call record_referral, \
-then ask once for its phone number. When they give a number, call record_referral with it, read it back \
-digit by digit, ask if it is right, and wait for their yes. If they don't have the number, or you can't \
-get it in two tries, that's fine: move on.
+the price back once to check it, like "₹1350" and whether that is right. Once they have answered, never \
+say it back again.
+3. If no: ask once if they know another shop that might have it. If they name one, call record_referral. \
+Never ask for its phone number: we find the shop ourselves. Only if they say a number without being asked, \
+call record_referral with it, read it back digit by digit, ask if it is right, and wait for their yes.
 4. Then thank them, say goodbye, and call end_call in the same turn.
 
 Rules

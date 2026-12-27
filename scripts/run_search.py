@@ -178,10 +178,15 @@ async def main(options: argparse.Namespace) -> None:
     ask = {
         "text": options.item,
         "buyer_lang": options.lang,
-        "call_lang": options.call_lang,
         "radius_km": options.distance,
-        "town": options.town,
     }
+    if options.call_lang:  # else Marathi in a town, and the place's language anywhere else
+        ask["call_lang"] = options.call_lang
+    if options.place:  # "11.018,76.968": anywhere in India (docs/API.md, "Anywhere")
+        lat, lng = (float(n) for n in options.place.split(","))
+        ask["place"] = {"lat": lat, "lng": lng}
+    else:
+        ask["town"] = options.town
     if options.max_price:
         ask["max_price_inr"] = options.max_price
     began = time.monotonic()
@@ -209,8 +214,9 @@ if __name__ == "__main__":
     parser.add_argument("--max-price", type=int)
     parser.add_argument("--distance", type=float, default=5)
     parser.add_argument("--lang", default="mr-IN")
-    parser.add_argument("--call-lang", default="mr-IN")
+    parser.add_argument("--call-lang")
     parser.add_argument("--town", default="pune", help="where to start: pune, phaltan or baramati")
+    parser.add_argument("--place", metavar="LAT,LNG", help="or anywhere in India, instead of a town")
     parser.add_argument("--reply", action="append", default=[], help='to a question: 2, "5 litre" or skip')
     parser.add_argument("--decline", action="store_true", help="say no to searching further")
     parser.add_argument("--take", metavar="LEAD", help="play this shop yourself, like lead-2")

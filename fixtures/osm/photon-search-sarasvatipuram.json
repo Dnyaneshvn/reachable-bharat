@@ -1,0 +1,151 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1001766995,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "district",
+    "name": "Sarasvatipuram",
+    "city": "Mysuru",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "570001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.6298055,
+     12.3006471
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 3276242889,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "district",
+    "name": "Saraswati Puram",
+    "city": "Arasikere",
+    "county": "Arasikere taluku",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "573103",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.258545,
+     13.3102438
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 4749454216,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "city",
+    "name": "Saraswatipura",
+    "county": "Kaduru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "577548",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     75.9652006,
+     13.510911
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 4565034159,
+    "osm_key": "place",
+    "osm_value": "neighbourhood",
+    "type": "locality",
+    "name": "Saraswathipuram",
+    "district": "Hemavathi Nagar",
+    "city": "Hassan",
+    "county": "Hasana taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "573201",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.0990796,
+     13.0174291
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 3311194760,
+    "osm_key": "place",
+    "osm_value": "neighbourhood",
+    "type": "locality",
+    "name": "Saraswathipuram",
+    "district": "Agaram",
+    "city": "Bengaluru",
+    "county": "Bangalore North",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "560008",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.6316363,
+     12.9748063
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 2326608421,
+    "osm_key": "place",
+    "osm_value": "neighbourhood",
+    "type": "locality",
+    "name": "Saraswatipura",
+    "district": "Padmaraj Nagar",
+    "city": "Hubli",
+    "county": "Hubballi Urban Taluku",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "580020",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     75.1016613,
+     15.3606077
+    ]
+   }
+  }
+ ]
+}

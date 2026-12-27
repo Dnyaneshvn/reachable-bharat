@@ -122,6 +122,13 @@ class CallRecord:
         said = [n for t in self._turns.values() if t.speaker == "shop" for n in prices_in(t.text)]
         return said if self.price_inr is None or self.price_inr in said else [*said, self.price_inr]
 
+    def shop_said(self) -> str:
+        return " ".join(t.text for t in self._turns.values() if t.speaker == "shop")
+
+    @property
+    def any_referral(self) -> bool:
+        return bool(self.referrals or self._unconfirmed)
+
     def numbers_said(self) -> set[int]:
         """Every number the shopkeeper said, a price or not."""
         return whole_numbers(" ".join(t.text for t in self._turns.values() if t.speaker == "shop"))
@@ -140,9 +147,20 @@ class CallRecord:
         if (said := self.prices_said()) and price_inr not in self.numbers_said():
             return f"Not saved: they said ₹{said[-1]}, not ₹{price_inr}. Save the price they said."
         self.price_inr = price_inr
-        return (
-            f"Saved. If you haven't yet, say it back once, written as ₹{price_inr}, and ask if it is right."
-        )
+        if self._read_back(price_inr):
+            # Tamil, 2026-12-27: the agent read ₹4000 back, heard yes, saved it, then read it back again.
+            return "Saved. You read it back and they answered: don't say it again. Thank them, say goodbye."
+        return f"Saved. Say it back once, written as ₹{price_inr}, and ask if it is right."
+
+    def _read_back(self, price: int) -> bool:
+        """The agent said this price and the shopkeeper spoke after it."""
+        said = False
+        for turn in self._turns.values():
+            if turn.speaker == "agent" and price in prices_in(turn.text):
+                said = True
+            elif turn.speaker == "shop" and said:
+                return True
+        return False
 
     def record_referral(
         self,
@@ -164,7 +182,9 @@ class CallRecord:
         referral = Referral(name, local, place or None)
         if not digits_in(phone or ""):
             self._save(referral)
-            return "Saved. If you haven't yet, ask once for its phone number. No number is fine too."
+            # We look the shop up ourselves. Asking for its number cost a turn in each referral of 2026-12-27,
+            # and nobody knew it.
+            return "Saved. Don't ask for its phone number. Thank them."
 
         self._unconfirmed = referral
         national = normalise_phone(phone or "")

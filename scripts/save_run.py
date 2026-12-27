@@ -35,8 +35,11 @@ def note_who_answered(name: str, calls: dict[str, KeptCall], path: Path = voices
 
 
 async def main(run_id: str, name: str, with_audio: bool, into: Path | None = None) -> None:
-    if not re.fullmatch(r"(live|demo|pune)-[a-z0-9-]+", name):
-        sys.exit("The name must look like live-found (one call), or demo-found or pune-near (a search).")
+    if not re.fullmatch(r"(live|demo|pune|anywhere)-[a-z0-9-]+", name):
+        sys.exit(
+            "The name must look like live-found (one call), or demo-found, pune-near or anywhere-coimbatore"
+            " (a search)."
+        )
     store = open_store()
     events, kept = await store.read(run_id), await store.read_calls(run_id)
     await store.aclose()

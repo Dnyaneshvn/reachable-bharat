@@ -1,0 +1,6 @@
+{
+ "error": {
+  "code": "outside_india",
+  "message": "That point isn't in India."
+ }
+}

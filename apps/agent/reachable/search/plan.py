@@ -15,11 +15,11 @@ import httpx
 from reachable.brief import Brief, NeededBy
 from reachable.call.language import DEVANAGARI, scripts
 from reachable.call.numbers import whole_numbers
-from reachable.demo_town.town import HOME, TOWNS, TownShop, shops
+from reachable.demo_town.town import HOME, NAMES, TOWNS, TownShop, shops
 from reachable.events import Lang
-from reachable.sarvam import ask_json, ask_prism
+from reachable.sarvam import ask_json, ask_prism, translate, transliterate
 from reachable.search.order import NotAnItem, SearchOrder
-from reachable.spoken import NAME, SCRIPT, written_in
+from reachable.spoken import NAME, SCRIPT, letters, written_in
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.search")
@@ -124,7 +124,9 @@ def arrange(likely: dict[str, float], call_lang: Lang = "mr-IN", town: str = HOM
 
 
 def who_sells(item_en: str, call_lang: Lang = "mr-IN", town: str = HOME.name) -> dict[str, Any]:
-    size = "an Indian city" if town == "Pune" else "a small Indian town"
+    size = (
+        "an Indian city" if town == "Pune" else "an Indian town" if town in NAMES else "a small Indian town"
+    )
     questions = {
         shop.id: {
             "type": "noul",
@@ -168,11 +170,13 @@ async def plan(
             names = {lang: answer[key].strip() for lang, key in keys.items()}
             if not all(names.values()):
                 raise KeyError("a name is missing")
-            if not fits(names[call_lang], call_lang):
-                # "750 वॉటల మిక్సీ": Telugu with Devanagari letters in it (2026-12-26).
+            if not local_name_ok(names[call_lang], call_lang):
+                logger.warning(
+                    "item name refused in %s, attempt %d: %r", call_lang, attempt, names[call_lang]
+                )
                 if attempt == 1:
-                    raise KeyError(f"{names[call_lang]!r} is in two scripts")
-                names[call_lang] = names["en-IN"]
+                    raise KeyError("the item's name is not in the call's script")
+                names[call_lang] = await in_its_script(names["en-IN"], call_lang, client, meter)
             if attempt == 1 and any(answer["max_price_inr"] in whole_numbers(n) for n in names.values()):
                 # "Have you got a drill up to 3000 rupees?" A shop that had it for 4,200 then sounded unclear,
                 # and shops needn't know what the buyer would pay (2026-12-26). Once only: it may be a size.
@@ -203,7 +207,37 @@ async def plan(
 
 def fits(item: str, lang: Lang) -> bool:
     """Can it be said in the middle of a sentence in `lang`? English words can, in all of them."""
-    return not scripts(item).keys() - {"LATIN", SCRIPT.get(lang, "Devanagari").upper()}
+    return not scripts(item).keys() - {"LATIN", letters(lang) if lang in SCRIPT else "DEVANAGARI"}
+
+
+def local_name_ok(name: str, lang: Lang) -> bool:
+    """Not "750 वॉటల మిక్సీ" (Telugu with Devanagari in it, 2026-12-26). And for a language that has its own
+    `item_local`, not English alone: the one Odia search planned "5 litre pressure cooker" as the Odia name
+    (2026-12-27), so the agent asked for it in English. Marathi and Hindi are left as they were."""
+    if not fits(name, lang):
+        return False
+    return lang in _KEYS or lang not in SCRIPT or letters(lang) in scripts(name)
+
+
+async def in_its_script(english: str, lang: Lang, client: httpx.AsyncClient, meter: Meter) -> str:
+    """When 105B twice gave no usable name. First the English words in the call's letters ("டிரில் மெஷின்"),
+    as shops say them, by transliteration; then Mayura `formal`, which gave "ପାଞ୍ଚ ଲିଟର ପ୍ରେସର କୁକର" where
+    `modern-colloquial` gave "5 litre pressure cooker" back in Odia, Malayalam and Punjabi (2026-12-27). Last,
+    the English one, which every language can say in the middle of a sentence."""
+    ways = {
+        "transliteration": lambda: transliterate(client, english, lang, meter=meter),
+        "Mayura formal": lambda: translate(client, english, "en-IN", lang, meter=meter, mode="formal"),
+    }
+    for way, ask in ways.items():
+        try:
+            name = await ask()
+        except (httpx.HTTPError, KeyError, ValueError):
+            logger.warning("%s could not name %r in %s", way, english, lang, exc_info=True)
+            continue
+        if len(name) <= 150 and local_name_ok(name, lang):
+            return name
+        logger.warning("item name refused in %s, from %s: %r", lang, way, name)
+    return english
 
 
 async def name_item(item: str, lang: Lang, client: httpx.AsyncClient, meter: Meter) -> str:
@@ -222,7 +256,10 @@ async def name_item(item: str, lang: Lang, client: httpx.AsyncClient, meter: Met
             client, system, [{"role": "user", "content": item}], schema, meter=meter, temperature=0
         )
         name = str(named["item"]).strip()
-        return name if name and len(name) <= 150 and fits(name, lang) else item
+        if name and len(name) <= 150 and fits(name, lang):
+            return name
+        logger.warning("item name refused in %s: %r", lang, name)
+        return item
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         logger.warning("could not name an item in %s", lang, exc_info=True)
         return item

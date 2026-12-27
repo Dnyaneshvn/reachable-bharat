@@ -29,20 +29,21 @@ anything.
 ## Events
 | `type` | Payload | Notes |
 |---|---|---|
-| `run.started` | `buyer_lang: Lang`, `origin: Place`, `synthetic_shopkeeper?: boolean` | first event of every run. `synthetic_shopkeeper: true`: the shops are simulated (the demo town), and the UI must say so |
+| `run.started` | `buyer_lang: Lang`, `origin: Place`, `synthetic_shopkeeper?: boolean`, `started_by?: "cowork"` | first event of every run. `synthetic_shopkeeper: true`: the shops are simulated (the demo town), and the UI must say so. `started_by: "cowork"`: a repeat search our scheduled agent started (`docs/COWORK.md`), labelled "Repeat search · Cowork"; nobody watches it, so it has no questions and declines every proposal |
 | `brief.question` | `question_id`, `about: "size" \| "budget" \| "needed_by"`, `text: string`, `text_en?: string`, `options: { id, label, label_en? }[]` (2 to 4) | before the plan, one at a time, at most 3, often none. `text` and `label` are in `buyer_lang`. The run waits for the answer |
 | `brief.answer` | `question_id`, `answer: string \| null`, `option_id?: string` | what they chose or typed; `option_id` is left out if they typed it. `null`: they pressed "Search anyway", and no more questions come |
 | `brief.set` | `item: string`, `item_en?: string`, `must_have: string[]`, `budget_inr?: number`, `needed_by?: "today" \| "tomorrow" \| "week"`, `area: Place & { radius_km: number }`, `source: "text" \| "voice" \| "photo"` | after the questions, with the answers in it: a size in `item`, the rest as limits. `must_have` also has `needed_by` as a phrase in the language of the calls. May be sent again if the buyer edits it |
-| `lead.added` | `lead_id`, `shop: Shop`, `source: "buyer" \| "map" \| "referral"`, `referred_by?: lead_id`, `road_km?: number` | |
+| `lead.added` | `lead_id`, `shop: Shop`, `source: "buyer" \| "map" \| "referral"`, `referred_by?: lead_id`, `road_km?: number`, `road_estimate?: boolean` | `road_estimate: true`: `road_km` is the straight line × 1.3, not a route, so show "about 3.2 km". Only around a place chosen anywhere in India (`/api/area`) |
 | `call.started` | `call_id`, `lead_id`, `attempt: number` | |
 | `call.status` | `call_id`, `status: "dialing" \| "ringing" \| "connected" \| "no_answer" \| "busy" \| "failed"` | |
 | `call.turn` | `call_id`, `turn_id`, `speaker: "agent" \| "shop"`, `text`, `lang: Lang`, `gloss_en?`, `final: boolean` | partials (`final: false`) may be replaced by the final with the same `turn_id`. **The final may come again with `gloss_en`**, about a second later, everything else unchanged; some turns never get English |
 | `tone.applied` | `call_id`, `turn_id`, `style: "repair" \| "brisk" \| "calm_exit" \| "grateful"`, `reason: string` | only when not neutral; `reason` is short, shown in the UI |
 | `call.ended` | `call_id`, `duration_s: number`, `reached: boolean` | |
 | `verdict.set` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `p_yes: number \| null`, `price_inr?: number`, `note?: string` | `p_yes` from Sarvam Prism; `unknown` when not reached, or when they never said whether they have it. **`yes` without `price_inr` is shown as "Has it, price not confirmed"**, never as no price and never with a guess |
+| `verdict.hint` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `price_inr?: number` | Calls to a phone only (Voice Agents): what the agent said it heard, during the call. **Not a verdict**: the `verdict.set` when the call ends is judged from the transcript and may differ. The reducer leaves it in `events` only |
 | `referral.captured` | `call_id`, `from_lead_id`, `name: string`, `place_hint?: string`, `phone_masked?: string` | normally followed by a `lead.added` with `source: "referral"` |
 | `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget"`, `message: string`, `message_en?: string`, `to_area?: Place & { radius_km }`, `new_leads?: number` | the run is paused until answered |
-| `proposal.answered` | `proposal_id`, `accepted: boolean` | |
+| `proposal.answered` | `proposal_id`, `accepted: boolean`, `automatic?: boolean` | `automatic: true`: declined by the rule for a run nobody watches, not by a person. Only in a run with `started_by` |
 | `summary.ready` | `lang: Lang`, `text: string`, `text_en: string`, `audio_url?: string`, `picks: { lead_id, price_inr?, road_km? }[]` | |
 | `run.ended` | `reason: "found" \| "exhausted" \| "declined" \| "stopped"` | last event. `exhausted`: every lead tried, no widening possible. `declined`: the buyer said no to a proposal. |
 

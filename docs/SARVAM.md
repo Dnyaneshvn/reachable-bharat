@@ -375,3 +375,130 @@ Not known which it is: Sarvam that morning, or the cloud room. Neither run was k
 - **Try 2, local LiveKit, 07:47:** Bulbul stopped after 20 frames on the intros of calls 2 and 3 (07:48:02 and
   07:48:43). Both times the sentence said again came whole, and the run was kept as `pune-budget`. ₹4.95.
   All 6 stalls today: the agent's voice, the first sentence of a call, after 11–20 frames.
+
+## Anywhere in India: shops written by 105B, and a Tamil search, 2026-12-27
+backend-12. Cap 15 credits; **about ₹19 spent, over the cap**: the one search below cost ₹16.89, more than the
+₹5–11 searches before it.
+- **105B writes an area's 8 invented shops** (`anywhere/invent.py`), one forced tool call each, in parallel,
+  `max_tokens` 900. Gandhipuram (Tamil): 5.3 s, ₹0.15; again 4.8 s, ₹0.17. Through the API with retries and
+  Prism's check: Gandhipuram 18.8 s and 18.2 s, Sarasvatipuram (Kannada) 23.6 s and 12.3 s. Not metered there;
+  estimated ₹0.3 each from the runs that were.
+  105B kept picking names a real shop nearby starts with (Murugan, Vetri, Karpaga, Giri, Vishal): the retry
+  is told the refused name, and a name may not start with a real shop's first word. "Shree", "Sri", "New"
+  and the like don't count as that word.
+- **Prism checks each local item name means its English one** (`noul`, one question per item). It caught
+  "சீலிங் ஃபோன்" (ceiling *phone*) for "ceiling fan" and "நக அவுது" for "claw hammer".
+- **Mayura is poor at a few words alone.** Tamil, `formal`: a 500 on "brass padlock", "steel tiffin box with
+  3 tiers", "mixer grinders", "drill machines"; "claw hammer" came back as a wrong word. `modern-colloquial`
+  gave them back in English. Kannada `formal`: "angle grinders" became ಅಟ್ಟಣಿಗೆ (wrong). So items go
+  formal, then colloquial, then stay English. About ₹0.2.
+- **Transliteration** (`POST /transliterate`, no model): "Ranvata Hardware" → "ರಣ್ವಾಟಾ ಹಾರ್ಡ್‌ವೇರ್",
+  "Bhakkam Hardware" → "பாக்ம் ஹார்ட்வேர்" (close, not exact). Used for a fallback shop's name. Its price
+  is not in the notes; we meter it as Mayura. Two calls, under ₹0.01.
+- **One Tamil search from Gandhipuram, local LiveKit, 17:19–17:24**: "750 வாட் டிரில் மெஷின்", budget ₹3,000.
+  6 calls (50, 38, 31, 30, 36, 85 s), 320 s, **₹16.89** (agent ₹11.51, simulated shops ₹5.38). **Not found.**
+  Kept as `fixtures/runs/candidates/anywhere-coimbatore-v1`. What went wrong, each fixed since, offline:
+  1. The first shop named Sakthi Tools; `sarvam-105b-conversations` put that in `record_availability`'s
+     note and never called `record_referral`, so nobody rang it. Now a known shop named whole in the shop's
+     words is a referral.
+  2. Vadavalli's "13 mm drill machine" for ₹2,600 was judged not a 750 watt one. The drill's name must now
+     say 750 watt.
+  3. An appliance shop kept offering its 750 watt mixer. The check refused each reply, and the fallback said
+     "say again" for 85 s. Now "say again" once, then "we don't keep it".
+  Saaras wrote that Tamil "say again" as romanised Tamil ("Enna sonneenga? Thirumba sollunga.").
+- **Then, with ₹15 more approved:** both areas' shops written three more times, 17:30–17:37. The
+  first two (through the API, not metered, estimated ₹0.5 each round) showed that 105B puts "750 watt" in
+  the item's size, never its name, so every drill shop fell back to a template, and that an example in the
+  prompt ("13 mm, 750 watt") turned up as a torch's size. The third, metered: **Gandhipuram 13.7 s, ₹0.22;
+  Sarasvatipuram 11.6 s, ₹0.32**. Mayura `formal` gave a 500 on "home tool kit".
+- **The second Tamil search, 17:38, broke before its first call**: the API still held the Gandhipuram shops
+  of an earlier build, planned with them, and the worker, sent only the new ones, stopped on a `KeyError`.
+  Planning only, not metered, under ₹0.1. Fixed offline (`anywhere/town.register` replaces an earlier
+  build). As agreed, no third try, and **the Kannada search was not run**.
+- **Today's total for backend-12: about ₹20.6** (₹19 before the approval, about ₹1.6 after it).
+
+## Malayalam, Punjabi and Odia, 2026-12-27
+backend-13. Cap ₹20; **about ₹8.6 spent**. Local LiveKit only (`ws://127.0.0.1:7890`).
+- **Codes, from Sarvam's docs read today:** Bulbul takes `ml-IN`, `pa-IN` and `od-IN` (not `or-IN`). Realtime
+  Saaras and Dictate say `or-IN` for Odia; Mayura, `/transliterate` and text language ID say `od-IN`, and text
+  language ID calls the script `Orya`. Ours is `od-IN` everywhere inside; `or` only for OpenStreetMap's
+  `name:or` (`anywhere/osm.name_tag`) and the browser.
+- **Bulbul v4-flash voices** used for the invented shops: Malayalam `anagha_ml_companion`, `midhun_ml_companion`,
+  `nimisha_ml_companion`, `sreejith_ml_customer`; Punjabi `anand_pa_conversation`, `anand_pa_customer`,
+  `harpreet_pa_narration`, `jaspal_pa_banking`; Odia `ashis_or_customer`, `ipsita_or_customer`,
+  `manas_or_customer`, `snigdha_or_customer`, `subhashree_or_customer`. Odia voice IDs say `or`. LiveKit's
+  plugin 1.9.7 lists only the Punjabi ones; `reachable/bulbul.py` adds the others and Bulbul took them.
+  The agent kept `ritu_hi_customer`, which spoke all three languages.
+- **Prices, just before 18:20 IST** (`scripts/price_round_trip.py ml-IN pa-IN od-IN`): the agent's "₹{n}, is that right?" with
+  1,350, 2,650 and 4,200 in words, Bulbul then Saaras REST (`saaras:v4`, `codemix`, language `unknown`).
+  **9 of 9 heard right**, about ₹0.85.
+
+  | | Bulbul said | Saaras wrote |
+  |---|---|---|
+  | ml 1,350 | ആയിരത്തി മുന്നൂറ്റി അമ്പത് രൂപ, ശരിയല്ലേ? | `ml-IN` ₹1350 ശരിയല്ലേ? |
+  | ml 2,650 | രണ്ടായിരത്തി അറുനൂറ്റി അമ്പത് രൂപ, ശരിയല്ലേ? | `ml-IN` ₹2650 ശരിയല്ലേ? |
+  | ml 4,200 | നാലായിരത്തി ഇരുനൂറ് രൂപ, ശരിയല്ലേ? | `ml-IN` ₹4200 ശരിയല്ലേ? |
+  | pa 1,350 | ਇੱਕ ਹਜ਼ਾਰ ਤਿੰਨ ਸੌ ਪੰਜਾਹ ਰੁਪਏ, ਠੀਕ ਹੈ ਨਾ? | `pa-IN` ₹1350, ਠੀਕ ਹੈ ਨਾ? |
+  | pa 2,650 | ਦੋ ਹਜ਼ਾਰ ਛੇ ਸੌ ਪੰਜਾਹ ਰੁਪਏ, ਠੀਕ ਹੈ ਨਾ? | `hi-IN` ₹2650, ठीक है ना? |
+  | pa 4,200 | ਚਾਰ ਹਜ਼ਾਰ ਦੋ ਸੌ ਰੁਪਏ, ਠੀਕ ਹੈ ਨਾ? | `hi-IN` ₹4200, ठीक है ना? |
+  | od 1,350 | ଏକ ହଜାର ତିନି ଶହ ପଚାଶ ଟଙ୍କା, ଠିକ ତ? | `od-IN` ₹1350 ଠିକ୍ ତ? |
+  | od 2,650 | ଦୁଇ ହଜାର ଛଅ ଶହ ପଚାଶ ଟଙ୍କା, ଠିକ ତ? | `od-IN` ₹2650, ଠିକ୍ ତ? |
+  | od 4,200 | ଚାରି ହଜାର ଦୁଇ ଶହ ଟଙ୍କା, ଠିକ ତ? | `od-IN` ₹4200 ଠିକ୍ ତ? |
+
+  Punjabi in the agent's Hindi voice was labelled Hindi 2 times of 3. The call code goes by letters, and digits
+  alone never change the language, so it did not matter here.
+- **Three areas written by 105B, 18:20 IST, metered:** Edappally, Kochi 11.8 s ₹0.39; Sarabha Nagar,
+  Ludhiana 9.5 s ₹0.19; Satya Nagar, Bhubaneswar 7.4 s ₹0.15.
+- **Three searches, one call each**, a 5 litre pressure cooker up to ₹3,000, typed in the language:
+
+  | Place | Language | Shop, km | Outcome | Call | Search | Cost (agent + shops) |
+  |---|---|---|---|---|---|---|
+  | Edappally, Kochi, 18:20 | ml-IN | Meera Kitchenware, 1.7 | yes, ₹2,500 | 31 s | 45 s | ₹1.82 (1.35 + 0.47) |
+  | Sarabha Nagar, Ludhiana, 18:24 | pa-IN | Gurmukh Kitchenware, 1.6 | yes, ₹1,450 | 45 s | 57 s | ₹2.92 (2.01 + 0.91) |
+  | Satya Nagar, Bhubaneswar, 18:26 | od-IN | Bhagyalaxmi Kitchenware, 1.7 | yes, ₹1,200 | 32 s | 45 s | ₹2.20 (1.57 + 0.63) |
+
+  Kept as `fixtures/runs/candidates/anywhere-kochi-ml`, `anywhere-ludhiana-pa` and `anywhere-bhubaneswar-od`.
+  In Odia the item stayed English ("5 litre pressure cooker"). I first took it for a name refused as mixed
+  script twice; it wasn't, as nothing was logged, and the planner's warnings do reach the API's log. 105B had
+  written the Odia name in Latin letters, which counted as fitting. The same request alone gave
+  "5 ଲିଟର ପ୍ରେସର କୁକର" 4 times of 4 (4 chat calls, ₹0.06). Fixed later the same day (below).
+- The first Punjabi search was refused by our own per-visitor limit (2 a day) before anything was spent; the local
+  API was restarted with `REACHABLE_VISITOR_SEARCHES=4`.
+- **Total for backend-13: about ₹8.6** (prices ₹0.85, areas ₹0.73, searches ₹6.94, planner checks ₹0.06).
+
+## Referrals in Tamil and Kannada, and Mayura for an item's name, 2026-12-27
+After backend-13, asked in chat (no prompt file). The ₹13 left of backend-12's approval; **about ₹8.4 spent**. Local LiveKit only.
+- **Areas are kept in the store** now (`areas` table, `apps/agent/supabase/migrations/20261227120000_areas.sql`,
+  not run on the live project). The two areas built at 17:37 today were moved to the new file layout, so no
+  credits went on rebuilding them and the shops were the same.
+- **Tamil, Gandhipuram, 18:50 IST**: "750 வாட் டிரில் மெஷின்", budget ₹5,000 (Thirumalai's drill is ₹4,000).
+  Muthu Hardware (0.7 km): no, "திருமலை Hardware-ல கிடைக்கும்" → referral → Thirumalai Hardware (2.7 km, on no
+  map): yes, **₹4,000**. 2 calls (35, 41 s), 96 s, **₹4.08** (agent ₹2.72, shops ₹1.36).
+  `fixtures/runs/candidates/anywhere-coimbatore`. The agent read the price back twice.
+- **Kannada, Sarasvatipuram, 18:52 IST**: "750 ವ್ಯಾಟ್ ಡ್ರಿಲ್ ಮೆಷಿನ್", budget ₹5,000. Vinayaka Hardware (0.7 km):
+  no, Veerabhadra Hardware → Veerabhadra (2.5 km): yes, **₹4,000**. 2 calls (30, 31 s), 79 s, **₹3.67** (agent
+  ₹2.46, shops ₹1.21). `fixtures/runs/candidates/anywhere-mysuru`.
+  In both, the agent asked the first shop for the other shop's phone number; it didn't know it.
+- **Mayura for an item's name**, en → od/ml/pa, 5 names, 3 rounds, about ₹0.7 (₹20 per 10,000 characters):
+  `modern-colloquial` gave all five back in English, unchanged. `formal` gave "ପାଞ୍ଚ ଲିଟର ପ୍ରେସର କୁକର",
+  "750 ୱାଟ୍‌ ଡ୍ରିଲ୍‌ ମେସିନ୍‌", "ଡବଲ୍‌ ବେଡ୍‌ ମଶା ନେଟ୍‌" (mosquito *net*, where the Odia lines say ମଶାରି),
+  "അഞ്ച് ലിറ്റർ പ്രഷർ കുക്കർ", "ਪੰਜ ਲੀਟਰ ਦਾ ਪ੍ਰੈਸ਼ਰ ਕੁੱਕਰ".
+- **Total: about ₹8.4** (searches ₹7.75, Mayura ₹0.7). About ₹4.6 of the ₹13 left.
+
+## Voice Agents, read again 2026-12-27 ("Call my phone" built, no call made)
+From docs.sarvam.ai today, not yet tried against the API:
+- `POST https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{workspace}/outbounds`, header `X-API-Key`
+  ("your workspace API key", from Voice Agents → Settings → API Key). The docs don't say whether it is the same
+  key as `api-subscription-key`. Body: `app_config` (`app_id`, `app_version`, `connection_config`
+  {`connection_id`, `agent_phone_number`}, `agent_variables`, `app_overrides.initial_language_name`),
+  `user_config.user_phone_number` (`+91…` in the examples), `webhook_config` {`url`, `metadata`}. Answer:
+  `{"attempt_id"}`. Only a 422 is documented.
+- Webhook: `status` `connected | no_answer | busy | failed`, `duration`, `interaction_transcript`
+  [{`role`, `en_text`}], `webhook_config` echoed back with its `metadata`. A webhook given with the call is not
+  signed and takes no headers; saved webhooks can be signed (`Sarvam-Signature`).
+- HTTPS tools: custom headers and bearer auth, up to 30 s, call-context variables from an `@` picker. How the
+  model fills a tool's body isn't documented. **The tool editor has no Call Transcript variable** (seen in the
+  dashboard by the owner, 27 Dec 2026, though the docs list one), so tools get only what the agent fills in.
+- No API to create an agent; it is made in the dashboard. Max call length is an agent setting (up to 60 min).
+- Every connected call is recorded; no switch to turn that off is documented.
+- Still needed before any call: a phone connection (a rented number needs KYC), and a public URL for our API.

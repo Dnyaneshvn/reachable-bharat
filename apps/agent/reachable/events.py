@@ -94,6 +94,7 @@ class RunStarted(_Event):
     buyer_lang: Lang
     origin: Place
     synthetic_shopkeeper: bool | None = None
+    started_by: Literal["cowork"] | None = None
 
 
 class QuestionOption(_Model):
@@ -137,6 +138,8 @@ class LeadAdded(_Event):
     source: Literal["buyer", "map", "referral"]
     referred_by: str | None = None
     road_km: NonNegative | None = None
+    # The straight line × 1.3, not a route. Only around a place chosen on the map (`/api/area`).
+    road_estimate: bool | None = None
 
 
 class CallStarted(_Event):
@@ -191,6 +194,17 @@ class VerdictSet(_Event):
     note: str | None = None
 
 
+class VerdictHint(_Event):
+    """What the agent said it heard, during a call to a phone (Voice Agents' `save_verdict` tool). Not a
+    verdict: that comes in `verdict.set`, judged from the transcript when the call ends."""
+
+    type: Literal["verdict.hint"] = "verdict.hint"
+    lead_id: str
+    call_id: str
+    has_item: Literal["yes", "no", "unknown"]
+    price_inr: NonNegative | None = None
+
+
 class ReferralCaptured(_Event):
     type: Literal["referral.captured"] = "referral.captured"
     call_id: str
@@ -214,6 +228,7 @@ class ProposalAnswered(_Event):
     type: Literal["proposal.answered"] = "proposal.answered"
     proposal_id: str
     accepted: bool
+    automatic: bool | None = None
 
 
 class SummaryReady(_Event):
@@ -242,6 +257,7 @@ RunEvent = Annotated[
     | ToneApplied
     | CallEnded
     | VerdictSet
+    | VerdictHint
     | ReferralCaptured
     | ProposalRaised
     | ProposalAnswered

@@ -75,7 +75,10 @@ async def ask_prism(
     return {name: value["noul"] for name, value in answer["answers"].items()}
 
 
-async def translate(client: httpx.AsyncClient, text: str, source: Lang, target: Lang, *, meter: Meter) -> str:
+async def translate(
+    client: httpx.AsyncClient, text: str, source: Lang, target: Lang, *, meter: Meter,
+    mode: str = "modern-colloquial",
+) -> str:  # fmt: skip
     """By Mayura. `modern-colloquial` keeps shop names as they are and sounds like a shop, while `formal`
     renamed the shops ("Shinde's merchants"). All three modes gave the same English (2026-12-26)."""
     text = text[:1000]
@@ -83,7 +86,7 @@ async def translate(client: httpx.AsyncClient, text: str, source: Lang, target: 
         f"{settings.SARVAM_URL}/translate",
         headers=_headers(),
         json={
-            "model": settings.TRANSLATE_MODEL, "input": text, "mode": "modern-colloquial",
+            "model": settings.TRANSLATE_MODEL, "input": text, "mode": mode,
             "source_language_code": source, "target_language_code": target,
         },
         timeout=6,
@@ -94,6 +97,24 @@ async def translate(client: httpx.AsyncClient, text: str, source: Lang, target: 
     if not translated:
         raise ValueError("Mayura sent nothing back")
     return translated
+
+
+async def transliterate(client: httpx.AsyncClient, text: str, target: Lang, *, meter: Meter) -> str:
+    """An English name in `target`'s script, as it sounds: "Ranvata Hardware" became "ರಣ್ವಾಟಾ ಹಾರ್ಡ್‌ವೇರ್"
+    (2026-12-27), where Mayura kept it in English or translated what it means. Takes no model."""
+    text = text[:1000]
+    response = await client.post(
+        f"{settings.SARVAM_URL}/transliterate",
+        headers=_headers(),
+        json={"input": text, "source_language_code": "en-IN", "target_language_code": target},
+        timeout=6,
+    )
+    response.raise_for_status()
+    meter.add("agent", "mayura_chars", len(text))  # priced as Mayura is, not checked
+    said = response.json()["transliterated_text"].strip()
+    if not said:
+        raise ValueError("transliteration sent nothing back")
+    return said
 
 
 @dataclass(frozen=True)

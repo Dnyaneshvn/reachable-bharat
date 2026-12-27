@@ -7,7 +7,7 @@ import re
 from difflib import SequenceMatcher
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,6 +36,10 @@ TOWN_LOCAL = {  # by script
     },
 }  # fmt: skip
 TownName = Literal["Pune", "Phaltan", "Baramati"]
+# A place chosen anywhere in India (reachable/anywhere) joins TOWNS, AREAS and shops() under a key that is no
+# name: two searches in two Ram Nagars may be on one worker. These say what to call it.
+NAMES: dict[str, str] = {}
+REGIONS: dict[str, str] = {}
 # Parts of a city. The buyer is asked about one at a time, so they agree to Katraj and not to "Pune".
 AREAS: dict[str, Area] = {
     "Narhe": NARHE,
@@ -95,6 +99,9 @@ class SoldOut(_Strict):
 
 
 class Refers(_Strict):
+    # The YAML says `for`; a shop sent on to the worker in a search order says `what` (backend-12).
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
     to: str
     what: str = Field(alias="for")
     what_en: str = Field(alias="for_en")
@@ -105,13 +112,15 @@ class TownShop(_Strict):
     name: str
     name_local: str
     kind: str
-    town: TownName
-    area: Literal["Narhe", "Dhayari", "Sinhgad Road", "Katraj", "Bibwewadi", "Market Yard"] | None = None
+    town: str  # one of TOWNS
+    area: str | None = None  # one of AREAS
     place: Place
-    road_km: dict[TownName, float]  # from where the buyer is. A town that isn't here is too far to offer.
+    road_km: dict[str, float]  # from where the buyer is. A town that isn't here is too far to offer.
     phone_masked: MaskedPhone
     listed: bool = True
-    language: Literal["mr-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN"]
+    language: Literal[
+        "mr-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN", "ml-IN", "pa-IN", "od-IN"
+    ]
     voice: str
     temperament: Literal["helpful", "busy", "curt"]
     picks_up: float = Field(default=1, ge=0, le=1)
@@ -127,7 +136,8 @@ class TownShop(_Strict):
 
     @property
     def where(self) -> str:
-        return f"{self.area}, {self.town}" if self.area else self.town
+        town = zone_name(self.town)
+        return f"{zone_name(self.area)}, {town}" if self.area and self.area != self.town else town
 
     def event(self) -> dict[str, object]:
         """The `shop` of a `lead.added`: what a caller could know. Never the stock."""
@@ -139,12 +149,22 @@ class TownShop(_Strict):
 
 @cache
 def shops() -> dict[str, TownShop]:
+    """Those of the demo towns, and of any place `register`ed in this process since."""
     files = sorted((Path(__file__).parent / "shops").glob("*.yaml"))
     loaded = [
         TownShop.model_validate({"id": f.stem, **yaml.safe_load(f.read_text(encoding="utf-8"))})
         for f in files
     ]
+    for shop in loaded:
+        if shop.town not in get_args(TownName) or {*shop.road_km} - {*get_args(TownName)}:
+            raise ValueError(f"{shop.id}: no demo town {shop.town}")
+        if shop.area is not None and shop.area not in AREA_LOCAL:
+            raise ValueError(f"{shop.id}: no part of Pune called {shop.area}")
     return {shop.id: shop for shop in loaded}
+
+
+def zone_name(zone: str) -> str:
+    return NAMES.get(zone, zone)
 
 
 def _like(a: str, b: str) -> float:
@@ -170,9 +190,20 @@ def find(name: str, name_local: str | None = None, town: str = HOME.name) -> Tow
     return ranked[0] if best >= 0.75 and best - second >= 0.08 else None
 
 
+def named_in(text: str, town: str) -> list[TownShop]:
+    """The shops of `town` whose whole name is in what somebody said, in either alphabet."""
+    said = text.casefold()
+    return [
+        shop for shop in shops().values()
+        if town in shop.road_km
+        and any(len(name) >= 6 and name.casefold() in said for name in (shop.name, shop.name_local))
+    ]  # fmt: skip
+
+
 def area(zone: str) -> Area:
     return AREAS.get(zone) or TOWNS[zone]
 
 
 def local_name(zone: str, script: str) -> str:
-    return (AREA_LOCAL.get(zone) or TOWN_LOCAL[zone])[script]
+    """In the buyer's script, or as it is called in English when there is no such name."""
+    return (AREA_LOCAL.get(zone) or TOWN_LOCAL.get(zone) or {}).get(script) or zone_name(zone)

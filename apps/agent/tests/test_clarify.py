@@ -14,7 +14,7 @@ from reachable.search.clarify import _ANY_SIZE, _DATE, _PRICE, questions
 from reachable.search.desk import Desk
 from reachable.search.loop import begin
 from reachable.search.order import NotAnItem, SearchOrder
-from reachable.spoken import SCRIPT, SPOKEN
+from reachable.spoken import SPOKEN, letters
 
 COOKER = {
     "size_given": "", "size_matters": True, "size_question": "What size?", "size_question_en": "What size?",
@@ -54,7 +54,7 @@ def test_a_useless_answer_from_the_model_asks_nothing(broken: dict[str, Any]) ->
 def test_every_language_has_its_own_words(lang: str) -> None:
     price, date = _PRICE[lang], _DATE[lang]
     for text in (_ANY_SIZE[lang], *price, date[0], *date[1].values()):
-        assert set(scripts(text.replace("{n}", ""))) <= {SCRIPT[lang].upper()}
+        assert set(scripts(text.replace("{n}", ""))) <= {letters(lang)}
     assert "{n}" in price[1]
     asked = questions({**COOKER, "size_matters": False}, BRIEF, lang)
     assert [len(q.options) for q in asked] == [3, 3]

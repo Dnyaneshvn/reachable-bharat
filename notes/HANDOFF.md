@@ -1574,3 +1574,679 @@ I fixed the cues for it (`voices.cues_from_sound`, with a test). Without the fix
 - `design/review/film-budget.jsonl` and `film-budget/` (cues, calls, `cut.json`) are now the new run. Stills: `design/review/film-budget-stills/`.
 - **Worker 4's dubbed films** (`design/review/dub/`) were made from the old film. They no longer match it.
 - **Nobody has listened to it.** My servers and the stand-in are stopped; the local build is back to no API address. No Sarvam credits spent.
+
+## frontend-09: Anywhere (any place in India, Demo · Real shops) · Claude (frontend) · 27 Dec 2026
+
+Built against `docs/API.md` "Anywhere" and `fixtures/api/anywhere/`. Nothing committed or pushed. No Sarvam credits spent: every check ran on the fixtures, which `apps/web/scripts/stand-in.ts` now serves. Not yet tried against the real backend.
+
+### What was built, file by file (all in `apps/web`)
+- `lib/app/places.ts` (new): `Place`, `DemoShop`, `RealShop` and `Area`, with readers that keep only what the page may show. A demo shop is kept only if `simulated: true`. A real shop keeps only id, name, name_local, kind, lat, lng and road_km, sorted by distance: no phone, no hours, nothing like an answer. A `map` or `real` with a status other than `ok` becomes `null`.
+- `lib/app/use-place.ts` (new):
+  - `usePlaces`: waits 250 ms after typing, sends 2–80 characters, and drops older answers by aborting them.
+  - `findMe`: runs only on a tap, rounds to 3 decimals, then calls `/api/places/reverse`. Results: refused, failed, outside India (422) or nothing (404).
+  - `useArea`: loads the area with a 45 s limit, with loading, ready and failed (`busy` on 429) states and "Try again".
+- `lib/map/area.ts` (new): converts an area's metres from its own origin into the scene's Phaltan frame (cos(lat) ratio on x).
+- `lib/live/api.ts`: `findPlaces`, `placeAt` and `fetchArea`. `SearchRequest` takes `place: {lat,lng}` or `town`, never both.
+- `lib/app/towns.ts`: a place becomes a `Town` (`fromPlace`) and is remembered under `reachable.place`. The three towns are unchanged.
+- `views/app/Place.tsx`: the picker has a search box ("Search any place in India") with results as you type. Each result shows the area, district and state and its call language, and the arrow keys and Enter work. Below are the three towns, then "Use my location", and one line when location is refused or fails. It also exports `callsLine`: "Calls in Tamil", or the plain fallback line "Calls in Hindi: Odia isn't supported yet."
+- `views/app/Mode.tsx` (new): the Demo · Real shops switch, two `aria-pressed` buttons at the top of the map. Demo is the default.
+- `views/app/Ask.tsx`:
+  - For a place, the language choices are its own language, then Hindi, then English, each named in itself (தமிழ், हिंदी, English).
+  - In Real shops mode the button is disabled and reads "Calling with Sarvam Voice Agents: next", with "Try the demo in {place}" under it.
+  - `RealShops` gives the exact two lines from the prompt, a list of name (with the Latin name under a local one), kind and "about X km", and the OpenStreetMap credit. If real shops fail it says "Real shops couldn't load right now".
+- `views/AppView.tsx`: loads the area for a chosen place. The map comes down to the place when it is ready, with demo pins tagged "Simulated" or real pins tagged with their kind. Above the form is a status line: loading, failed, busy, or "6 invented shops round Gandhipuram, each simulated. The agent is real." plus the no-streets line. A search sends `place` and the area's `call_lang`.
+- `components/TownView.tsx`: draws a place's roads from `/api/area` (there are no buildings, so the Microsoft credit is hidden there), plus `pins` before a search. The three towns and every replay take the old path.
+- `views/shots.ts`: `browseShot` frames the place and its nearest pins.
+- `lib/i18n/*`:
+  - 48 new keys in en, mr and hi, plus state names.
+  - `roadKm` writes "about X km" when `road_estimate` is set; it is used in CallCard, Ledger and RunPage.
+  - `app.town.note` now says demo shops are simulated wherever the place is.
+- `scripts/stand-in.ts`: serves the Anywhere fixtures. `AREA_MS` slows the area down; `REAL=down` serves the unavailable fixture.
+- `lib/app/anywhere.test.ts` (new): 12 tests covering the place search, the language and fallback lines, the area readers, the map transform, the Real shops wording (exact, with no ₹, no +91 and no "has it"), the disabled button and the demo link, the switch in en and mr, and location (rounded URL; refused, failed and outside send nothing).
+
+### Screenshots: `design/review/anywhere/`
+- Tamil Nadu, Gandhipuram (en), desktop and phone: search results, Demo, Real shops, the Real list on phone, and a demo search's plan (`tn-demo-search-plan-*`: "about 0.7 km", the demo-town line).
+- Karnataka, Sarasvatipuram: desktop in Marathi and phone in Hindi, in both modes, plus the phone list.
+- `area-loading-d`: the globe flies to Coimbatore and the line says the first time takes up to half a minute.
+- `osm-down-demo-d` and `osm-down-real-d`: no streets, the demo still works, "Real shops couldn't load right now".
+- `location-refused-d`.
+- `check-replay-pune-budget-d`: a replay unchanged after the TownView work.
+- No sideways scroll and no page errors on any of them.
+
+### What didn't fit the contract, and what I did
+- The switch shows only for a place chosen from search or location. Pune, Phaltan and Baramati stay exactly as they were, as the prompt asks, and they have no `/api/area` real list.
+- `area-real-unavailable.json` has no map either (`map.status: unavailable`), so that screen also shows the no-streets line, not only the real-shops line.
+- `map.buildings` is always `[]`, so a place's map is roads only and the Microsoft buildings credit is left off there.
+- A far place is put in the scene by flat projection from Phaltan. Near Coimbatore the town plane sits a little off the globe's surface. During the fall I saw no seam, but it is an approximation.
+- The contract writes Odia as `od`; the browser's name table needs `or`, so I map it.
+- The prompt says to show the place's language. For place results I name it in the reader's language ("Tamil"), and for the call-language choice in itself ("தமிழ்"), as the page's own languages are.
+
+### Checks
+- `tsc --noEmit`: clean.
+- vitest: 134/134 in 21 files.
+- `next build`: passes, with all static routes and replays.
+- Earlier today one speaks test failed (mr-IN vs hi-IN). That came from someone else's unfinished change to `lib/run/story.ts` (the landing moving to pune-near and pune-budget), not from this work; it passed once their `speaks.test.ts` change landed at 17:01.
+
+### For the native reader
+Every new Marathi and Hindi string, the state names and the browser's language names are in `design/words-to-check-mr-hi.md` under "Anywhere". Ones I'm least sure of: `kind.general` (mr किराणा दुकान, hi जनरल स्टोर), `shop.simulated` कृत्रिम, and mr तेलगू from the browser.
+
+### Not done
+- Against the real backend: waits for it, and a real search spends credits, so it needs the owner's go-ahead.
+- Phone checks were in Chrome's phone emulation; no real iPhone or Safari yet.
+
+## Landing 01, Part A: Pune first (27 Dec 2026)
+Not committed. Part B not started.
+
+### What changed
+- **Hero:** `app/page.tsx` loads `pune-near` and `pune-budget`. The first screen opens on `pune-budget` from its first call
+  (referral → Ranvata ₹4,200 over the limit → question → Katraj → Dongarmatha ₹2,650). Asking for a bulb plays `pune-near`.
+  Asking for a drill "in Katraj" opens at the Katraj call. The map starts in Pune (`start` from the run's origin).
+- **Camera to Katraj:** `heroShot` (`views/shots.ts`) counts a shop as away if it is in the next town or nearer Katraj than
+  the buyer. Only the hero uses this; `workShot` and `/app` are unchanged.
+- **Asks:** new `lib/run/hero-ask.ts` (+ 21 tests). `match.ts` is untouched because `/app` uses it. Phaltan asks (net,
+  walker, geyser) open their `/replay/phaltan-*`. Anything else goes to `/app?item=<the words>` (live), not to `/try`.
+- **Buttons:** "Try a live search" → `/app` (keeps the typed item) and "Hear a real search" → `/replay/<run playing>`, which is
+  `pune-budget` unless the visitor asked for the bulb. They replace "Or run your own live search" and "Watch the whole search".
+- **How a search runs:** step 1 is `pune-near`; steps 2 to 4 are `pune-budget`. Its map starts in Pune. "Hear a call" plays
+  `pune-budget` call 1 (was `demo-referral`).
+- **Thread marks:** the budget run's three called shops, in order (no, yes over the limit, yes).
+- **8 Indian languages:** in `built.stt`, linked to `docs/LANGUAGES.md` on GitHub.
+- `lib/speaks/lines.json`: 3 Pune lines and 6 shop names in hi/ta/te/kn/bn, so the page's quotes follow the language picked.
+  These were not checked by native speakers.
+- Kept: `price.planned`; `recorded` (still used by `/app` and `/lab` for Phaltan); `recorded.watch` (now unused).
+
+### Strings (en; mr and hi changed the same way)
+| Key | Before | After | Checked against |
+|---|---|---|---|
+| `ask.nomap` | …so this looks in Phaltan. | …so the search starts from Narhe, Pune. | `/app` default town (Pune, Narhe) |
+| `ask.plays` | (string unchanged) place was Phaltan/Baramati | place is "Narhe, Pune" or "Katraj, Pune" | brief.area, to_area |
+| `how.note` | Recorded runs. Shops and calls are invented, the streets are real. | Recorded searches. The shopkeepers are simulated, the agent is real, and so are the streets. | `synthetic_shopkeeper: true` |
+| `how.near.title` | It calls the nearest shops | It calls the shops that might have it | pune-near: called the 2.2 km electrical shop before the 0.4 km store |
+| `how.near.text` | Someone in Phaltan needs a double-bed mosquito net… | Someone in Narhe, Pune needs a 9 watt LED bulb. Reachable first phones an electrical shop 2.2 km away, and its first sentence says it is an AI. They have one, for ₹110. | pune-near |
+| `how.refer.text` | When a shop doesn't have it, Reachable asks who might… | Another search: a 750 watt drill machine, up to ₹3,000. The first shop has none, and names Ranvata Hardware in Narhe, which was on no list. It goes on the list and gets a call too. | pune-budget call 1 (named unasked) |
+| `how.ask.text` | Another search, this time for a walker. The next town is 25 km away… | Ranvata Hardware has it, but for ₹4,200, over the limit. Katraj is about 5.4 km away by road, so nothing more happens until you answer. | pune-budget proposal |
+| `how.ledger.text` | Who has it, the price, how sure we are, and who never answered… | Who has it, the price, how sure we are, and who else was called: in Katraj, Dongarmatha Hardware has it for ₹2,650. A shop over your limit isn't counted as found, and one that didn't pick up is never written down as a "no". | pune-budget summary |
+| `built.stt` | …It knows 22 Indian languages; our test calls are in Marathi. | …Reachable is tested in {langs}; this call is in Marathi. | docs/LANGUAGES.md (8) |
+| `foot.honest` | The searches on this page are recorded runs. Their shops, phone numbers and calls are invented… | The searches played on this page are recordings. Their shops and phone numbers are invented. In Pune's searches and the test calls the agent is real and the shopkeeper is simulated; Phaltan's were written by hand. A live search calls simulated shops too. | fixtures/runs/README.md |
+| new `ask.live` / `ask.hear` | | Try a live search / Hear a real search | |
+| new `recorded.simulated` | | Recorded search. The shopkeepers are simulated, the agent is real. | shown when `synthetic_shopkeeper` |
+| new `built.langs` | | 8 Indian languages | |
+
+### Checks
+- `tsc --noEmit` clean. vitest 134/134 in 21 files. `next build` passes. All of this ran on the shared tree, so the
+  frontend worker's unfinished changes were included.
+- Screenshots: `design/review/landing-pune/landing-*` (every section, desktop and phone, en and mr) and `play-*`.
+- Played both hero stories in Chrome with sound on. All four voice files loaded (200). The drill ran to the question; I
+  answered yes; the camera went to Katraj (`play-drill-katraj-call.png`) and it ended on ₹2,650. Then the bulb ran to ₹110.
+  On the first run the Katraj call jumped to its end about 1 s after "yes". On a second, timed run it played at normal speed
+  (ringing, connected 3 s later, lines over 31 s). I couldn't make it happen again, but it is worth watching for.
+
+### Open
+- `pune-near` call 1, "110 रुपये, बरोबर ना?", has no `gloss_en`, so it stays in Marathi on the English page. That's for the
+  backend. The speaks test names it.
+- `public/map/poster*.webp` is still Phaltan's streets. It shows only with reduced motion, or when coming back to the page.
+  A Pune poster needs `/lab` on Pune first.
+- New mr/hi strings need a native reader. I didn't add them to `design/words-to-check-mr-hi.md`, because the frontend worker is editing it.
+
+## frontend-09, four fixes · Claude (frontend) · 27 Dec 2026
+
+1. **Real shops shows no search form.** No item field, price, day, distance, call language or Find it. What's left: the place line, the Voice Agents note, the disabled "Calling with Sarvam Voice Agents: next", "Try the demo in {place}", then the list (or "Real shops couldn't load right now"). The area's loading or no-streets line, if any, sits between the link and the list. New `RealAsk` in `apps/web/views/app/Ask.tsx`.
+2. **The Voice Agents note comes first,** right under the place line, at the top of the column on desktop and phone (it is no longer centred).
+3. "6 invented shops **around** Gandhipuram".
+4. **"Simulated" is काल्पनिक in Marathi and Hindi.** The label, and every older line where English says "simulated" (demo-town lines, the footer, the mic hitch, recorded searches), so the page uses one word. "Synthetic voice" keeps कृत्रिम. `area.demo` became mr "{place} भोवती {n} दुकाने, सगळी काल्पनिक." and hi "{place} के आसपास {n} दुकानें, सभी काल्पनिक।", to avoid saying काल्पनिक twice.
+
+Tests: 135/135 (the Real shops test now checks there is no form, field, limits, language or Find it; one new test checks काल्पनिक). Typecheck clean, `next build` passes. Screenshots replaced in `design/review/anywhere/`.
+
+Next: testing against the backend's real API once backend reports Anywhere done. A Python API is answering on 8020 already; I'm waiting for its report before building areas or starting a search, because both spend Sarvam credits.
+
+## backend-12: Anywhere (any place in India, Demo · Real shops) · Claude (backend) · 27 Dec 2026
+**Not finished: neither live search found the item, and the Kannada one was not run.** Steps 1–5 are built
+and tested offline. Nothing committed. Sarvam: about ₹20.6, over the 15-credit cap and then the ₹15 approved
+on top (₹19 before that approval, about ₹1.6 after it). Details in `docs/SARVAM.md`, "Anywhere in India".
+
+### The contract (step 1, reported mid-task)
+- `docs/API.md`, new "Anywhere" section: `GET /api/places?q=`, `GET /api/places/reverse?lat&lng`,
+  `GET /api/area?lat&lng`, `place: {lat, lng}` on `POST /api/search`; limits and what is kept.
+  Fixtures in `fixtures/api/anywhere/` (README there), from the raw responses in `fixtures/osm/`.
+- `packages/run`: one field, `LeadAdded.road_estimate?: boolean` (`docs/CONTRACT.md`, schema regenerated).
+  That is the only change outside my folders, as the prompt allowed. No `apps/web` file touched.
+- **No contract change since I reported step 1.** Fields, errors and fixtures are as told.
+
+### What is built (`apps/agent/reachable/anywhere/`)
+- **Places**:
+  - `geo.py`: Photon for search (India bounding box, `osm_tag=place`, up to 8, ranked city/town before
+    suburb before village, so "gandhipu" gives Gandhipuram, Coimbatore first).
+  - Reverse lookup: Photon, then Nominatim (at most 1 request/s, never used for search-as-you-type).
+  - User-Agent `Reachable/1.0` and nothing else. Coordinates rounded to 3 decimals before any request.
+  - Results are kept in process for 1 h.
+  - Limits: `REACHABLE_VISITOR_PLACE_LOOKUPS` 300, `REACHABLE_DAILY_PLACE_LOOKUPS` 5000,
+    `REACHABLE_VISITOR_AREAS` 20, `REACHABLE_DAILY_NEW_AREAS` 100.
+- **Language by state** (`language.py`) as the prompt lists. Any other state gets Hindi with
+  `fallback: true` (and `state_lang` when we know it: Kerala ml, Odisha od, Punjab pa). Per the prompt's
+  list, Puducherry and Tripura get Hindi too.
+- **Map and real shops** (`osm.py`):
+  - One Overpass query per area (roads to 9 km, streets to 1.6 km, shops of 15 kinds to 5 km, places to
+    10 km). It tries overpass-api.de, then overpass.private.coffee.
+  - Phone numbers, addresses and websites are dropped before anything is kept.
+  - Roads come in the baked town-map format, in metres from the area's point.
+  - Real shops: name, kind, position and "about" distance (straight line × 1.3), the nearest 40, with
+    "© OpenStreetMap contributors".
+  - Overpass down: the area still loads, with `map`/`real` "unavailable" and 4 demo shops, cached 10 min.
+- **Invented shops** (`spots.py`, `invent.py`, `town.py`):
+  - 5 near (one unlisted) and 3 in the nearest locality 6–10 km away. They stand on real named roads (not
+    flyovers or bridges), at least 40 m from any real shop.
+  - 105B writes each one; Prism checks every item's local name means its English one.
+  - Refused and written again: names too like a real shop's or each other's, a wrong script, a
+    missing/forbidden item. After that, the Pune shop it is modelled on, translated by Mayura with its name
+    transliterated (Sarvam `/transliterate`, newly used).
+  - Bulbul voices from the place's language, never the agent's. `simulated` on every shop, and
+    `synthetic_shopkeeper: true` and `road_estimate: true` in the run.
+  - Area cached 24 h per rounded point (`runs/areas/` locally, `/tmp` on Vercel).
+- **Search**: the area travels to the worker inside the search order; the planner, loop and shopkeepers
+  read it like a demo town. Pune, Phaltan and Baramati are unchanged: all 38 demo shop prompts are
+  byte-identical to HEAD, and their shops, distances and recorded runs are untouched.
+
+### Measured (2026-12-27)
+- **Photon**:
+  - "gandhipu" gave 15 features: 5 hamlets came before Gandhipuram until the ranking by size.
+  - Reverse at Coimbatore and Mysuru gave the suburb.
+  - Supports `lang` default/de/en/fr only. A place outside India gets a 422 before any request.
+- **Nominatim** reverse (zoom 14): "Ward 51"-style suburbs, so it names the city instead.
+- **Overpass**: Gandhipuram 2,315 elements, 2.2 MB, 3.9 s; Sarasvatipuram 2,133, 2.1 MB, 6.2 s. Named
+  shops 186 and 80, of which 7 and 8 had phone numbers (dropped). 85 and 56 kept within 5 km. Map ~90 KB.
+- **`/api/area`**: 11–24 s the first time (Overpass plus 105B), 30–40 ms after.
+- **Both areas' shops, last build**:
+  - Gandhipuram, Tamil, 13.7 s, ₹0.22: Muthu Hardware (refers drills to the unlisted Thirumalai Hardware,
+    13 mm 750 W ₹4,000), Veera Electricals, Ganapathy Kitchenware (refers mixers to Guna Appliances),
+    Indhu General Store; in Vadavalli, Azhagu Hardware (the same drill, ₹2,600), Guna Appliances,
+    Maruthamalai Electricals.
+  - Sarasvatipuram, Kannada, 11.6 s, ₹0.32: Vinayaka Hardware → Veerabhadra Hardware (unlisted, ₹4,000),
+    Vajra Electrical, Kshetra Kitchenware, Gowri General Store; in Metagalli, Dongarmatha Hardware (a
+    template, ₹2,650), Prabha Appliances, Bhakti Electricals.
+  - No invented name scores above 0.73 against a real one (limit 0.75), but a real shop that isn't on
+    OpenStreetMap can't be checked.
+
+### The live searches (local LiveKit `ws://127.0.0.1:7890` only)
+1. **Tamil, Gandhipuram, 17:19, "750 வாட் டிரில் மெஷின்", budget ₹3,000: not found.** 6 calls, 320 s,
+   ₹16.89. Kept as `fixtures/runs/candidates/anywhere-coimbatore-v1` (git-ignored). Three causes, each
+   fixed and tested offline, none tried live:
+   - The first shop named Sakthi Tools, but the agent wrote that in its availability note and never called
+     `record_referral`. Now a known shop named in full in the shop's words becomes a referral
+     (`search/loop.py`). That applies in the demo towns too.
+   - Vadavalli's "13 mm drill machine" was judged not a 750 W one. An invented drill must now state 750 W.
+     105B puts it in the size, which is now checked with the name and keeps every rating.
+   - An appliance shop kept offering its 750 W mixer. The off-item guard refused each reply, and the
+     fallback said "say again" for 85 s. Now "say again" once, then "we don't keep it", and only when
+     replies were refused, not when Sarvam failed (`demo_town/mind.py`). That applies to the demo towns
+     too, in that rare case.
+2. **Tamil again, 17:38, after the approval: broke before the first call.** The API process still held the
+   shops of an earlier Gandhipuram build and planned with them; the worker, sent the new ones only, stopped
+   on a `KeyError`. A real bug: any area rebuilt after 24 h in a running process would hit it. Fixed:
+   `register` now replaces an earlier build's shops and zones (tested). Planning only, under ₹0.1.
+   As agreed, I stopped there: **no third try, no Kannada search**, nothing saved as a finished run.
+
+### Tests
+- Python: **610 passed, 5 skipped** (55 new: `tests/test_anywhere.py`, plus one each in `test_search.py`
+  and `test_demo_town.py`), offline from the recorded responses. Ruff clean on my files.
+- `packages/run`: 231 passed.
+
+### Not done, and worth knowing
+- **Step 6**: neither search found the item; the Kannada search was not run, so there are no run
+  fixtures. The four fixes above have not been tried live together.
+- **Caches are per process.** On Vercel, `/tmp` and the 1 h place cache aren't shared between instances,
+  so an area could be built (and paid for) more than once a day. Sharing it needs a Supabase table, and
+  `supabase/` isn't mine. The new quota kinds (`place`, `area`, `new-area`) may need the same there.
+- The romanised Tamil the agent heard ("Enna sonneenga?") was Saaras's transcript of Tamil-script speech,
+  not a shop bug.
+- `scripts/run_search.py` takes `--place LAT,LNG`, and `scripts/save_run.py` takes `anywhere-…` names.
+- For the frontend: my API on port 8020 is stopped. `cd apps/agent && PORT=8020 uv run reachable-api`
+  starts it. The first `/api/area` for a new point spends about ₹0.3 of Sarvam.
+
+## frontend-09 against the real API · Claude (frontend) · 27 Dec 2026
+
+I ran backend's API myself (`PORT=8020 uv run reachable-api`, with `REACHABLE_WEB_ORIGINS=http://localhost:3212`) under a dev site. Stopped afterwards.
+- **No Sarvam spent.** Photon gave Gandhipuram and Sarasvatipuram first, at exactly the two points backend had already built (`runs/areas/11.018_76.968.json`, `12.301_76.630.json`), so every `/api/area` was a cache hit (0.19 s). No search was started: one costs about ₹17, backend's two went over budget, and their local LiveKit was down.
+- **Works as with the fixtures:** search as you type, the reverse lookup, both modes for Tamil Nadu (English, desktop and phone) and Karnataka (Marathi desktop, Hindi phone), Real shops with no form, the disabled button and the OpenStreetMap credit. There are 7 invented shops now, not the fixtures' 6. No page errors, no sideways scroll. Screenshots: `design/review/anywhere/live/`.
+- **Found and fixed:** this machine had used up the 20-a-day area limit (backend's testing and mine), and a 429 showed that on a phone the switch sat on the place line while there was no area. The switch now shows only once the area is in (`views/AppView.tsx`). `live/area-busy-hi-p.jpg` shows the limit line in Hindi. To finish the Hindi phone shots I restarted my copy with `REACHABLE_VISITOR_AREAS=200`, local only.
+- **Left as is, for a decision:** with no area (limit reached or failed), Find it stays on, and a search would ask the backend, which builds the area or says no. Should Find it be off until the area is in?
+- Checks: typecheck clean, 135/135 tests, `next build` passes.
+
+## frontend-09: Find it waits for the place · Claude (frontend) · 27 Dec 2026
+
+- **Find it stays disabled until a chosen place's area is in.** Its `aria-describedby` points at the line that says why. It turns back on once the area loads (checked with a 7 s area).
+- While loading: "Getting this place ready…" (mr "हे ठिकाण तयार होत आहे…", hi "यह जगह तैयार हो रही है…").
+- On failure **or** the day's limit, one line: "Couldn't load this place right now. Try again, or pick Pune, Phaltan or Baramati." Its "Try again" is the button that reloads the area. mr "हे ठिकाण सध्या लोड होऊ शकले नाही. पुन्हा प्रयत्न करा, किंवा पुणे, फलटण किंवा बारामती निवडा.", hi "यह जगह अभी लोड नहीं हो सकी। फिर कोशिश कीजिए, या पुणे, फलटण या बारामती चुनिए।". The separate `area.busy` line is gone.
+- The line moved into `apps/web/views/app/AreaNote.tsx` (with its CSS), so a test can render it without the map.
+- New test in `lib/app/anywhere.test.ts`: Find it disabled and described while waiting, enabled when the area is in, plus the loading and failure lines in en, mr and hi (failure and limit alike).
+- `scripts/stand-in.ts`: `AREA=busy` answers `/api/area` with a 429.
+- Screenshots: `design/review/anywhere/area-loading-*` and `area-busy-*` (en desktop and phone, mr phone).
+- Checks: typecheck clean, 136/136 tests, `next build` passes. No demo search run, as asked. Nothing committed.
+
+## backend-13: Malayalam, Punjabi and Odia · Claude (backend) · 27 Dec 2026
+All 11 of Bulbul's languages are now call languages. Kerala and Lakshadweep get Malayalam, Punjab Punjabi, Odisha Odia,
+instead of Hindi. Local LiveKit only (`ws://127.0.0.1:7890`). **About ₹8.6 of the ₹20 spent.** Nothing committed or pushed.
+
+**Codes** (checked against Sarvam's docs today): `ml-IN`, `pa-IN`, `od-IN`. Odia stays `od-IN` everywhere inside; Bulbul,
+Mayura, `/transliterate` and text language ID take `od-IN`. At the edges: realtime Saaras and Dictate return `or-IN`
+(already mapped in `call/language.py` and `langdetect.py`), OpenStreetMap names are `name:or` (new `anywhere/osm.name_tag`),
+and the browser says `or` (the frontend converts). Unicode calls the script ORIYA: new `spoken.letters(lang)` gives the
+name the script counter uses, now used in `search/words.py`, `search/clarify.py` and `search/plan.py`.
+**The contract doesn't change:** `Lang` in `docs/CONTRACT.md` and `packages/run` already had all three.
+
+**Where each was added** (same for all three):
+- `spoken.py`: `Spoken`, `NAME`, `SCRIPT`, `letters()`. **No `_SPEAKER` entry: the agent keeps `ritu_hi_customer`.**
+- `call/rupees.py`: numbers in words (Malayalam joined, as Tamil is; Punjabi and Odia as Hindi is), the rupee word
+  (രൂപ, ਰੁਪਏ, ଟଙ୍କା), the "₹{n}, is that right?" line, and the signs and words that mark a price.
+- `call/prompt.py`: AI intro, who's calling, sorry the line dropped, do you have, are you there, thanks, and the
+  "who is this" and "AI" patterns. Punjabi uses the feminine "ਬੋਲ ਰਹੀ ਹਾਂ", as the Hindi and Marathi lines do.
+- `call/numbers.py` digit words, double and triple, money signs; `call/pause.py` words nobody ends on; `call/language.py`
+  initials that don't end a sentence; `call/worker.py` "your shop".
+- `api/app.py` `_WHICH_ONE` and `_WHAT_ITEM`; `brief.py` demo item; `search/clarify.py` brief questions; `search/loop.py`
+  needed-by; `search/words.py` proposal, summary, "about", and through Mayura like the other five.
+- `demo_town/mind.py` simulated shop: language, examples, say again, don't keep it, have it, I'm a computer;
+  `demo_town/town.py` the shop language.
+- `anywhere/language.py` state → language; `anywhere/invent.py` Bulbul voices for invented shops (4 Malayalam,
+  4 Punjabi, 5 Odia, all from Sarvam's list). No shops in the demo towns speak them: only round a place in their state.
+- Docs: `docs/API.md` (eleven languages, states, `state_lang` now never set), `docs/LANGUAGES.md`, `docs/SARVAM.md`.
+- New `scripts/price_round_trip.py` (Bulbul says the price line, Saaras writes it down).
+- Tests: **Python 644 passed, 5 skipped** (was 610); `packages/run` 231 passed; ruff clean. The parametrised language
+  tests now cover the three. Changed tests: the demo-town test leaves them out; the bad-`buyer_lang` test uses `as-IN`;
+  the fallback-state test uses Assam. New: prices in words, OSM `or`, shop voices, and a reply recognised by its letters
+  even when Saaras labels it Tamil, Hindi or `or-IN`.
+
+**Price test** (agent's voice, Saaras REST `saaras:v4`): **9 of 9 right.**
+| | Bulbul said | Saaras wrote |
+|---|---|---|
+| ml | ആയിരത്തി മുന്നൂറ്റി അമ്പത് / രണ്ടായിരത്തി അറുനൂറ്റി അമ്പത് / നാലായിരത്തി ഇരുനൂറ് രൂപ, ശരിയല്ലേ? | ₹1350 / ₹2650 / ₹4200 ശരിയല്ലേ? (`ml-IN`) |
+| pa | ਇੱਕ ਹਜ਼ਾਰ ਤਿੰਨ ਸੌ ਪੰਜਾਹ / ਦੋ ਹਜ਼ਾਰ ਛੇ ਸੌ ਪੰਜਾਹ / ਚਾਰ ਹਜ਼ਾਰ ਦੋ ਸੌ ਰੁਪਏ, ਠੀਕ ਹੈ ਨਾ? | ₹1350, ਠੀਕ ਹੈ ਨਾ? (`pa-IN`); ₹2650 and ₹4200, ठीक है ना? (`hi-IN`, Devanagari) |
+| od | ଏକ ହଜାର ତିନି ଶହ ପଚାଶ / ଦୁଇ ହଜାର ଛଅ ଶହ ପଚାଶ / ଚାରି ହଜାର ଦୁଇ ଶହ ଟଙ୍କା, ଠିକ ତ? | ₹1350 / ₹2650 / ₹4200 ଠିକ୍ ତ? (`od-IN`) |
+
+**Live searches**: one call each, a 5 litre pressure cooker up to ₹3,000, typed in the language. All three: the AI intro
+came first, the shop answered in the language in its own voice, the agent read the price back, verdict "yes".
+| Place | Lang | Outcome | Call / search | Cost | Saved as |
+|---|---|---|---|---|---|
+| Edappally, Kochi, Kerala | ml-IN | Meera Kitchenware 1.7 km, ₹2,500 | 31 s / 45 s | ₹1.82 | `candidates/anywhere-kochi-ml` |
+| Sarabha Nagar, Ludhiana, Punjab | pa-IN | Gurmukh Kitchenware 1.6 km, ₹1,450 | 45 s / 57 s | ₹2.92 | `candidates/anywhere-ludhiana-pa` |
+| Satya Nagar, Bhubaneswar, Odisha | od-IN | Bhagyalaxmi Kitchenware 1.7 km, ₹1,200 | 32 s / 45 s | ₹2.20 | `candidates/anywhere-bhubaneswar-od` |
+Plus three areas written (₹0.73) and the price test (₹0.85).
+
+**What went less well**
+- **Odia: the item stayed English** ("5 litre pressure cooker") in that search, so the agent asked "ଆପଣଙ୍କ ପାଖରେ 5 litre
+  pressure cooker ଅଛି କି?". Planning took 3.4 s against about 1.2 s for the others, so most likely 105B's Odia name was
+  refused as mixed script twice and the planner fell back to English, as it does in every language. Nothing logs which.
+  The same request alone gave "5 ଲିଟର ପ୍ରେସର କୁକର" 4 times out of 4 (₹0.06). Not fixed. A fix would be to log the refused
+  name, or ask Mayura for the name before falling back to English.
+- Odia: the agent asked the shop "ଆଉ କିଛି ସାହାଯ୍ୟ ଦରକାର କି?" ("do you need any other help?") before thanks: its own words, once.
+- Punjabi: the shop first answered only the greeting, so the agent asked again. Saaras labelled 2 of the 3 Punjabi prices
+  Hindi; the call goes by letters, so no harm.
+- My own per-visitor limit (2 searches a day) refused the first Punjabi search before anything was spent. I restarted
+  only my local API with `REACHABLE_VISITOR_SEARCHES=4`; no code change.
+- Not tried: `/try` in the three (`scripts/play_shopkeeper.py` has no lines for them), a referral, a second call, the
+  "look further away" question, a person speaking.
+
+**For a native speaker:** `design/words-to-check-ml-pa-or.md` (new; `design/` is the frontend's, made only because the
+prompt asked). Every fixed line in the three languages, copied from the code by a script, with its meaning and file,
+plus the numbers in words. Most worth checking first: the AI intro, Punjabi's feminine verb, the Punjabi and Odia 1 to 99,
+and the simulated shop's "say again" and "don't keep it".
+
+All servers I started (LiveKit, agent, API) are stopped.
+
+## After backend-13: areas in Supabase, Tamil and Kannada referrals, Odia item names · Claude (backend) · 27 Dec 2026
+Asked in chat, no prompt file. Local LiveKit only. **About ₹8.4 of the ₹13 left** of backend-12's approval. Nothing
+committed or pushed. Python **650 passed, 6 skipped**; ruff clean.
+
+**1. Built areas in Supabase.** New `apps/agent/supabase/migrations/20261227120000_areas.sql` (the 5th). **Not run on
+the live project**; checked only with Postgres's parser (`pglast`), as there is no local database here.
+- `public.areas`: `key` (the rounded point, checked by pattern), `built` jsonb, `created_at`, `expires_at` (24 h, or
+  10 min when OpenStreetMap was down). RLS on with no policies; anon and authenticated revoked; service_role only.
+  `read_area(p_key)` returns null for none or expired, like `read_run`.
+- The existing cleanup job (`forget-old-runs`, every 10 min) now also deletes expired areas: the migration
+  replaces `forget_old_runs()`, and the grants carry over.
+- **It also fixes a bug from backend-12:** `uses_kind_check` allowed only plan, demo, try, dictate and photo, but
+  `/api/places` and `/api/area` count `place` and `area`. On Supabase both endpoints would have failed. The
+  migration adds the two kinds.
+- Code: `Store.read_area` and `Store.keep_area`. Supabase does an upsert on `key`; FileStore keeps the same files as
+  before under `runs/areas/` and deletes them in `forget_old`. `AreaCache` now takes the store, so every API
+  instance sees the same shops, and the `/tmp` per instance is gone. If keeping fails, the search still goes on.
+  Docs: `docs/DEPLOY.md` (five migrations), `docs/API.md`.
+- Tests: an area is kept, replaced and expires, in both stores (the Supabase half skips without a test database);
+  the Supabase request is an upsert; an area the store can't keep is still used.
+
+**2. Referral searches.** Both worked, so both ran:
+| Place | Lang | Calls | Outcome | Time | Cost | Saved as |
+|---|---|---|---|---|---|---|
+| Gandhipuram | ta-IN | Muthu Hardware: no, names Thirumalai Hardware → Thirumalai (on no map): yes | ₹4,000, 2.7 km | 35 + 41 s, 96 s in all | ₹4.08 | `candidates/anywhere-coimbatore` |
+| Sarasvatipuram | kn-IN | Vinayaka Hardware: no, names Veerabhadra Hardware → Veerabhadra: yes | ₹4,000, 2.5 km | 30 + 31 s, 79 s in all | ₹3.67 | `candidates/anywhere-mysuru` |
+A 750 W drill, typed in the language, budget ₹5,000. The tools shops' drills are ₹4,000, so a ₹3,000 budget would have
+ended "over budget". In both, the referral was captured from the shop's own words, and the second shop was rung and
+confirmed the price. Small things: in both, the agent asked the first shop for the other shop's number. In Tamil it read
+the price back twice. Same shops as this afternoon's build: the area files were moved to the new layout, not rebuilt.
+`anywhere-coimbatore-v1` (the failed one) is kept beside it.
+
+**3. Odia item names.** **A correction to my backend-13 report:** the Odia name was not "refused as mixed script twice".
+The API logs the planner's warnings, and there were none. 105B wrote the Odia name in Latin letters,
+"5 litre pressure cooker", and `fits()` let it through, because English words fit in any sentence.
+- `search/plan.py`: `local_name_ok()` also refuses a name with none of its script's letters, in the eight languages
+  with an `item_local` (Tamil to Odia). Marathi, Hindi and English are as before. Every refused name is logged with
+  its language and attempt, in `name_item` too.
+- After the retry, `by_mayura()` asks Mayura en → language: `formal`, then `modern-colloquial`, then English.
+  Checked live: `modern-colloquial` gave all 5 names back in English. `formal` gave "ପାଞ୍ଚ ଲିଟର ପ୍ରେସର କୁକର",
+  "750 ୱାଟ୍‌ ଡ୍ରିଲ୍‌ ମେସିନ୍‌", "അഞ്ച് ലിറ്റർ പ്രഷർ കുക്കർ" and "ਪੰਜ ਲੀਟਰ ਦਾ ਪ੍ਰੈਸ਼ਰ ਕੁੱਕਰ". Its "ମଶା ନେଟ୍‌"
+  for mosquito net is literal; the Odia lines say ମଶାରି. About ₹0.7.
+- **This applies to all eight of those languages, not only Odia:** the check sits where every language falls back to
+  English. A Tamil name in English alone ("LED bulb") is now asked for again, then taken from Mayura. Say if it
+  should be Odia only.
+- Not tried in a live search.
+- Tests: the mixed-script test now covers Mayura answering, Mayura keeping English, and Mayura failing. A new Odia
+  test replays the search's two English names and checks both are logged.
+
+Corrected in `docs/LANGUAGES.md` and `docs/SARVAM.md`; costs logged there. All servers I started are stopped.
+
+## Item names spelt first; no asking for a number; the price said back once · Claude (backend) · 27 Dec 2026
+Asked in chat. Offline only: no live calls and no credits spent. Nothing committed. Python **655 passed, 6 skipped**; ruff clean.
+
+**Item names, all 8 languages with their own name** (Tamil to Odia; Marathi, Hindi and English unchanged). After 105B
+gives no usable name twice, `search/plan.py` `in_its_script()` tries in order:
+1. Sarvam's transliteration of the English name into the call's letters ("drill machine" as டிரில் மெஷின்);
+2. Mayura `formal`;
+3. the English name.
+
+Each answer must pass the same check as 105B's: one script, and some of the call's letters. Every refused name is
+logged with where it came from. I dropped Mayura `modern-colloquial`: it gave all 5 names back in English today.
+**Transliteration of an item's name hasn't been tried live.** Its digits in particular: "750 watt" may come back with
+the script's own digits. Those would pass the check, and Bulbul hasn't been heard reading them.
+Tests: 6 cases of the order (each step answering, refused or failing), and the Odia case from the search.
+
+**The other shop's number.** Step 3 of the call instructions now says never to ask for it. Only a number the shop
+gives without being asked is read back and confirmed, as before. `record_referral`'s reply is now "Don't ask for its
+phone number. Thank them." Both referral searches today spent a turn asking, and neither shop knew.
+Tests: the instructions and the reply.
+
+**The price said back once.** Cause, from the agent log of the Tamil search: the agent read ₹4,000 back before
+calling `record_price`, heard yes, called it, and the reply "If you haven't yet, say it back" got it said again. In
+Kannada it saved the price first, so it said it once. Now `record_price` looks at the call: if the agent already said
+that price and the shop answered, the reply is "don't say it again. Thank them, say goodbye." The instructions also say
+never to say it back again once answered. This holds in every language, not only Tamil. A price read back wrong
+("₹4000?", "no, 4300") is still read back.
+Tests: the Tamil exchange, and the corrected price.
+
+## "Call my phone" with Sarvam Voice Agents · Claude (backend) · 27 Dec 2026
+Asked in chat. Built and tested offline. **No call placed: Voice Agents isn't set up yet (below).** Nothing
+committed. Python **681 passed, 6 skipped**; `packages/run` 231; ruff clean. No credits spent.
+
+**What it does.** `POST /api/phone/call {phone, item, lang, max_price_inr?}`:
+1. checks the guardrails;
+2. writes the item in the call's script (`name_item`);
+3. opens a run of kind `phone` (one shop, "Your phone", with the number masked);
+4. asks Voice Agents' instant outbound API to ring, with `run_id`, the item, budget and our AI intro as agent
+   variables.
+
+During the call, Voice Agents' tools call `/api/phone/verdict` and `/api/phone/referral`, and optionally
+`/api/phone/brief`. The verdict is ours, as today: Prism on the transcript, and a price only if the shopkeeper
+said it (`CallRecord`'s checks). At the end its webhook `/api/phone/ended` brings the transcript, which becomes
+`call.turn`s, `call.ended`, the verdict if no tool gave one, and `run.ended`. The site sees a normal run.
+Code: `apps/agent/reachable/phone/` (`guard.py`, `voice_agents.py`, `run.py`, `routes.py`), mounted in
+`api/app.py`.
+
+**Guardrails**, all in code and all tested:
+- **Allowlist:** only numbers in `REACHABLE_PHONE_ALLOWLIST`; an empty list allows nobody. The refusal never
+  repeats the number.
+- **On/off:** `REACHABLE_REAL_CALLS` must be exactly `on` (case and spaces aside). It is read on every request,
+  and tools tell a call in progress to end.
+- **3 calls a day**, for everybody together (quota `phone`). A call Voice Agents refused gives its use back.
+- **2 minutes:** the agent's max call length in the dashboard (only it can hang up). On our side, after
+  120 s + 30 s of ringing every tool answers "end the call now", and a longer call is logged.
+- **Masking:** the number is masked in every event (RunLog masks turns) and log line. The test searches every
+  file written and the log output for it. It goes in full only to Voice Agents, in the request body, which is
+  never logged.
+- **Shared secret:** tools must send `X-Reachable-Secret` or a bearer token, compared in constant time. The
+  webhook checks `metadata.token`, an HMAC of the run ID with the secret, because a webhook given with the call
+  can't carry headers. The secret itself is never sent.
+
+**Migration 5 grew:** `runs` kind `phone`; `uses` kinds `phone` and also `new-area`, a third limit kind from
+backend-12 that the live check didn't allow either. Not run on the live project.
+
+**Before the test call, none of this is in `.env`:**
+- the Voice Agents key and the org/workspace IDs;
+- an agent made in the dashboard (prompt and tools in `docs/DEPLOY.md`);
+- a phone connection with its number (rented with KYC, or Exotel, Twilio, …);
+- `REACHABLE_PHONE_ALLOWLIST`, `REACHABLE_PHONE_SECRET`, `REACHABLE_REAL_CALLS=on`;
+- a public HTTPS URL for our API (`REACHABLE_PUBLIC_URL`), since Voice Agents can't reach 127.0.0.1.
+
+**Not known until a real call:** whether `api-subscription-key` works as `X-API-Key`, the shape of a tool's
+"Call Transcript" (parsed as a list, JSON or "role: text" lines), whether `indic_text` comes in the webhook (else
+the turns are English), and whether recording can be turned off (the docs say every call is recorded).
+**For the frontend:** a "Call my phone" form posting to `/api/phone/call`, then the usual run page (`docs/API.md`).
+
+## "Call my phone": owner key · Claude (backend) · 27 Dec 2026
+`POST /api/phone/call` now needs `Authorization: Bearer <REACHABLE_PHONE_OWNER_KEY>`. It is checked before the body
+or any other setting, in constant time. Unset or under 24 characters, nobody gets in. The tools' secret doesn't
+work as the owner key. Test: `test_only_the_owner_can_start_a_call`. Python **682 passed, 6 skipped**; ruff clean.
+`docs/DEPLOY.md`: the new variable; the 2-minute limit and recording as "only the dashboard can do"; why it's
+safe to deploy before setup; the 5th migration first. The caller number is only described there (rented from
+Sarvam, KYC done), not written: it belongs in `.env`. Nothing committed. **Waiting** for the migration, the settings
+and the push, then I'll say just before the test call.
+
+## frontend-10 (layout): report · Claude (frontend) · 27 Dec 2026
+`/app` is now a start screen centred on the night globe, a left panel and a right column. Frontend-09 still works:
+the place picker, "Use my location", Demo · Real shops, the area loading and failure lines, Find it waiting for the
+area. Replays and the three towns are unchanged. No Sarvam credits: everything ran on the stand-in
+(`FILM=fixtures/runs/pune-budget`) and the recorded `pune-budget`. Not committed.
+`scene/glow.ts`, `scene/ground.ts` and the landing files are not touched.
+
+**Checks:** typecheck clean · vitest **153 passed** (7 new in `lib/app/layout.test.ts`; the 09 tests pass, one
+changed, see below) · `next build` passes.
+
+**File by file (all in `apps/web`)**
+- `views/AppView.tsx` + `.module.css`:
+  - the grid is panel · map · column;
+  - at the start the map spans everything right of the panel, the question sits low in the middle, and India is
+    framed above it (`Sky.covered`);
+  - after Find it the same page takes the column shape and the globe flies down as before;
+  - the panel folds to its strip while a search runs (the saved choice is not changed) and opens again on New search;
+  - on a phone: ≡ in the header opens the drawer, closed by default;
+  - See everything opens as an overlay, from this run's events, a kept run's events, or the recording's;
+  - a kept search now saves `place` ("Narhe, Pune") and the names of the shops it called;
+  - the "Your searches" page and button are gone.
+- `views/app/Panel.tsx` + `.module.css` (new):
+  - New search, then the search box (item, place, shop names; accents ignored);
+  - Today / Earlier with outcome · place, and See everything on each line;
+  - Examples (4, then "Show all 12");
+  - Settings: call language, English under each line, sound, Demo or Real shops (only for a place chosen anywhere),
+    and Delete my history, which asks once;
+  - an empty Account slot;
+  - the strip: unfold, new, search, settings.
+- `views/app/Ask.tsx` + `.module.css`:
+  - the start card: title, the field with mic and photo inside, place · "Calls in Marathi" · the switch, the
+    price/day/distance line, Find it, three example links that fill the field;
+  - Real shops shows its list inside the card;
+  - the place picker opens upwards there.
+- `views/app/RunPage.tsx` + `.module.css`:
+  - the title is "750 watt drill machine · up to ₹3,000" (in Marathi, the item as typed with its English under it);
+  - the decision card is pinned to the bottom of the column;
+  - the result line sits at the top, green only when found: "Found · Dongarmatha Hardware, Katraj · ₹2,650 · 5.3 km ·
+    1 min 53 s", with **Hear the call** (that call's player, inline) and **See everything**;
+  - Not found and Stopped have plain lines with the calls made and the time taken.
+- `views/app/Questions.module.css`: the agent's questions are cards; the open one has an amber edge.
+- `views/app/Record.tsx` + `.module.css`, `lib/run/record.ts` (new), See everything, built from events only:
+  - what was asked, and the questions with their answers;
+  - each call: "Simulated", how long it rang and talked, every line with English under it, Listen where there is
+    audio, and its decision ("Has it: yes, 97% sure, ₹4,200, over your limit");
+  - "It asked before going farther" and the answer;
+  - the end, the time taken and the number of calls, and the summary;
+  - full screen with Back; Escape closes it.
+- `lib/app/ended.ts` (the result line), `lib/app/fold.ts` (fold remembered in `reachable.panel`),
+  `lib/app/use-phone.ts`.
+- `lib/app/searches.ts`: limit 50; `findKept`, `groupKept`, `outcomeOf`, `forgetting`.
+- `components/TownView.tsx`: one small addition, `Sky.cover`. The globe is fitted again when the start card gives way
+  to the column, because the map doesn't change size at that moment.
+- `views/shots.ts`: `browseShot(fit, start)` keeps the pins above the start card.
+- `lib/i18n/{en,mr,hi}.json`: 70 new lines. All are in `design/words-to-check-mr-hi.md` for a native reader.
+- Removed `views/app/Searches.tsx` + `.module.css`; the panel replaces them.
+
+**Screenshots** in `design/review/layout/`. Desktop 1440 (`-d`) and phone 390 (`-p`), English and Marathi:
+- `1-start`, `2-questions`, `3-call`, `4-decision`, `5-found`, `6-everything`, `6-everything-calls`;
+- `7-panel-open`, `7-panel-find`, `8-panel-folded` (desktop only), `9-settings` (with the Delete question open);
+- from the recorded run: `5-found-recorded-en-d` (the exact line, 1 min 53 s), `5-hear-en-d`,
+  `6-everything-recorded-en-d`.
+
+The stand-in films play at 4×, so their result lines say 38–41 s. Each panel line in the screenshots shows
+"outcome · place", but the place is still in English there: the place translation (नऱ्हे) was added after they were
+taken.
+
+**Changes from the brief, with reasons**
+1. **The call-language radios moved from the start card to Settings.** The card says "Calls in Marathi". The 09 test
+   that read the radio order from the Ask form now checks `spokenAt(town)` (kn, hi, en), which is the order Settings
+   uses.
+2. **Kept the price · day · distance line** in the start card, under the place. The brief doesn't list it, but
+   without it there is no way to set a budget or distance. That's what made the over-budget decision possible.
+3. **Outcome names:** declined → Stopped (saying no to going farther stops the search), exhausted → Not found,
+   stopped → Stopped, unfinished → Open.
+4. **The panel folds by itself during a search**, as the brief says, but a fold or unfold done there isn't saved. The
+   saved choice applies at the start.
+5. **"Hear the call"** plays the found shop's last answered call inline, under the result line, rather than opening
+   a new page.
+6. **For a place chosen anywhere**, the card stays centred over that place's map and pins once its area is in (as
+   in 09), not over the globe.
+7. **See everything shows English by default**, following the recorded-run setting. Live calls still start in the
+   original only, as before. The English setting in Settings changes both.
+
+**Fixed along the way:** the start card's layer covered the header, so ≡ and the language switch couldn't be tapped
+at the start. It now lets taps through, and only the card takes them.
+
+**Not tested:** a real backend run (no credits); Hindi screenshots (the strings are in, and checked by type);
+audio playback by ear (the player appears and runs on the recorded voices); keyboard-only use of the drawer beyond
+Escape and focus on open.
+
+---
+
+## Worker 7: repeat searches with Sarvam Cowork (Managed Agents), 27 Dec 2026
+
+**Status: built and tested offline, not committed. Nothing created on Sarvam, no live run.** The live test waits for
+approval and for two deploys (below). Details in `docs/COWORK.md`, "Step 2".
+
+**New files**
+- `apps/agent/reachable/api/service.py`: the service key. `Authorization: Bearer <REACHABLE_SERVICE_KEY>` makes the
+  caller the visitor `service:cowork`, with `REACHABLE_SERVICE_SEARCHES` (default 5) a day. Constant-time compare.
+  A wrong key, another scheme, or a bearer token when the server has no key: `401 wrong_key`, never counted by address.
+- `scripts/cowork_setup.py`: creates or updates the agent `reachable-repeat-search` (`sarvam-105b`, reasoning `low`,
+  only `sandbox`), the Custom API `Reachable Bharat API` (host `reachable-bharat.vercel.app`, bearer = service key)
+  and the schedule (`0 9 * * 1`, `Asia/Kolkata`, `skip`, 600 s). A dry run by default (GETs only); `--apply`,
+  `--trigger` (runs it now and prints the report), `--last`, `--show`. Every line it prints has both keys taken out.
+  The agent's sandbox program (`FOLLOW`) plans, waits for `brief.set`, starts, polls events every 10 s for at most
+  5 minutes (then `/stop`), and prints a digest; the model writes the report from it.
+- `apps/agent/tests/test_service.py` (11 tests, 15 cases): own limit, limit setting, the daily cap counting the key, wrong
+  keys, no server key, no key = no change, no questions with the key, proposals declined and recorded as automatic,
+  a person's answer not automatic, questions skipped, `started_by` in `run.started`.
+- `apps/agent/tests/test_cowork_setup.py` (5 tests): runs `FOLLOW` against a fake `curl` serving the Pune run with
+  Katraj declined, checks the digest and that it never calls `/answer`, `/reply`, `/skip`, `/take`; a refused
+  search; the schedule's message; only the sandbox tool; keys never printed.
+
+**Shared files changed** (the other backend worker has uncommitted work in most of them; my changes are only these)
+- `apps/agent/reachable/api/app.py`: `visitor()` checks the key first; `search()` skips the gap questions and sets
+  `started_by` for the service visitor; `gaps_in(..., ask=)`.
+- `apps/agent/reachable/api/limits.py`: `_searches(visitor)` picks the service limit; `may_plan` and `count_search`
+  pass the visitor.
+- `apps/agent/reachable/search/order.py`: `SearchOrder.started_by: "cowork" | None`.
+- `apps/agent/reachable/search/desk.py`: `Desk(unattended=)`: `ask` returns False at once, `ask_question` SKIPPED.
+- `apps/agent/reachable/search/loop.py`: `begin` emits `started_by`; `proposal.answered` gets `automatic`.
+- `apps/agent/reachable/search/run.py`: `Desk(unattended=order.started_by is not None)`; no 45 s alone-stop then.
+- `apps/agent/reachable/events.py`, `packages/run/src/types.ts`, `packages/run/schema/run-event.schema.json`
+  (regenerated), `docs/CONTRACT.md`: **contract, two optional fields**: `run.started.started_by?: "cowork"` and
+  `proposal.answered.automatic?: boolean`. The prompt asked for the mark; `automatic` is my addition so a decline
+  nobody made is never shown as the buyer's. Frontend: nothing has to change; it can label the run later.
+- `docs/API.md`: "The service key" under `/api/search`, and `401 wrong_key` in the errors.
+- `.env.example`: `REACHABLE_SERVICE_KEY`, `REACHABLE_SERVICE_SEARCHES`. `scripts/ruff.toml`: E501 off for
+  `cowork_setup.py` (the sandbox program and the prompt are text).
+- `.env` (not tracked): a new random `REACHABLE_SERVICE_KEY` (43 characters) and `REACHABLE_SERVICE_SEARCHES=5`.
+
+**Tests:** `apps/agent` 702 passed, 6 skipped; ruff clean. `packages/run` 231 passed (schema check included).
+
+**Before the live test**
+1. Deploy the worker to LiveKit Cloud first: today's worker refuses an order with `started_by` and stops a run with
+   nobody in the room after 45 s. Then deploy the API to Vercel.
+2. Add `REACHABLE_SERVICE_KEY` to Vercel as a Secret (the owner; the value is in `.env`).
+3. Then `--apply` (creates 1 agent, 1 Custom API, 1 schedule that is live at once: next run Monday 28 Dec, 9:00 IST)
+   and `--trigger` (one search, about ₹6).
+
+**Not built:** a week-to-week comparison. Sessions don't carry over and our runs go after 24 h, so "what changed" is
+compared with the buyer's own search, which the schedule's message carries. **README** stays "Next" until the live
+test passes.
+
+## frontend-10: three fixes and one real run · Claude (frontend) · 27 Dec 2026
+**Checks:** typecheck clean · vitest **156 passed** (3 new) · `next build` passes. Not committed. Note: commit `50052dc`
+(the landing's) already took in `lib/i18n/*.json` with frontend-10's lines.
+
+**1. Over the limit is never found.**
+- `lib/run/outcome.ts`:
+  - `withinLimit(state, lead)`: has it, at or under the budget;
+  - `endOf(state)`: "found" only if a shop is within the limit, "none" for exhausted, "stopped" for stopped or declined.
+- The result line (`lib/app/ended.ts`) uses the first pick within the limit. With none: "Not found within ₹2,500 ·
+  Calls: 3 · 1 min 53 s", not green.
+- The result page says "2 shops have it, but for more than ₹2,500." (`app.none.over`).
+- Over-limit shops are amber everywhere and say "Over your limit" instead of "Has it":
+  - the result card (`components/Ledger.tsx`: border, word, and the ring through `VerdictRing over`);
+  - the rows, and the call list during and after the search;
+  - See everything (the step's dot).
+- The panel keeps such a search as Not found.
+- Tests: the ₹2,500 run is Not found with two amber cards and no "Has it". With ₹3,000, as recorded, Dongarmatha is
+  found and Ranvata is an amber row. A stopped run with no summary has no green row.
+- **The time.** The 38 s came from the stand-in, which stamped events when it played them at 4×. It now keeps the
+  film's own times (`scripts/stand-in.ts`), so the film says 1 min 53 s, as recorded. The page already measured
+  run.started → run.ended. The real run below shows it matching: 458.6 s in the events, "7 min 39 s" on the page.
+- Each part of the result line now stays on one line ("1 min 53 s" doesn't break).
+
+**2. Demo · Real shops is on the start screen in every town,** beside "Calls in Marathi", on desktop and phone.
+- In a demo town, Real shops asks `/api/area` for the town's centre (OpenStreetMap, no Sarvam) only for the list of
+  real shops. The town keeps its own map, so there are no real-shop pins on it.
+- Settings shows Demo or Real shops for every town too; `settings.shops.towns` is removed.
+- The 09 rule "switch only once the area is in" is dropped: the switch is inside the card now and can't cover
+  anything.
+- Not checked against real data for Pune: the stand-in returns Gandhipuram's area for every point.
+
+**3. Translation:** en, mr and hi stay. **For the Later list (supervisor):** build more UI languages from `en.json`
+with Sarvam's translate model at build time, checked by a native reader. That's a backend script, so no browser
+calls.
+
+**Screenshots** (`design/review/layout/`):
+- all of 1–6 filmed again with the filmed ₹3,000 limit, desktop and phone, English and Marathi, each ending
+  "Found · … · 1 min 53 s";
+- `5-notfound-2500-en-d.png`, the case you caught, now amber and Not found;
+- the panel shots again (seeded Today and Earlier);
+- `1-start-*` show the switch.
+
+**One real run** (local dev site on :3000 → `https://reachable-bharat.vercel.app`, demo shops, Narhe, Marathi,
+"750 वॅट ड्रिल मशीन"). Screenshots are in `design/review/layout/real/`.
+- What happened:
+  - the agent asked one question, the price; my script picked the first option, ₹2,500;
+  - four calls: no, yes ₹4,200 (over), then the buyer said yes to "go farther to Katraj", yes ₹2,650 (over), no;
+  - then the agent asked to go farther again (Bibwewadi). My script answers only one decision, so it stayed
+    unanswered, and the run ended **Stopped** after 7 min 39 s.
+- The page was right: "Stopped · Calls: 4 · 7 min 39 s", not green, with the time matching the events. The record
+  shows "Not answered yet" for the second question. No page errors.
+- **It found a bug, now fixed:** without a summary, the short result list drew the two over-limit shops green
+  ("मर्यादेपेक्षा जास्त" in green). `real/5-result-mr-d.png` was taken before the fix.
+- **For the backend:** on call 4 the simulated shopkeeper broke character and answered in Hindi: "नमस्ते, मैं एक
+  computer हूँ। हमारे पास drill machine नहीं है।" ("I am a computer"). The agent stayed in Marathi.
+
+## "Call my phone": the verdict comes from the call's transcript · Claude (backend) · 27 Dec 2026
+Voice Agents' tool editor has no Call Transcript variable, so `save_verdict` brings only the agent's guesses.
+- **During the call** `/api/phone/verdict` stores them as a new event, **`verdict.hint`** (`has_item`,
+  `price_inr?`). It answers "Saved. Thank them, say goodbye and end the call." every time, with no "ask again"
+  loop and no Prism call. A `transcript` field, if one is ever sent, is ignored.
+- **At the end** `/api/phone/ended` judges from `interaction_transcript` with Prism, as in a search; whether they
+  have it never comes from the agent. A price counts only if it is a number in the shopkeeper's own turns. The
+  hinted price is taken if they said it, else the one Prism finds. That excludes a price only the agent said,
+  even when they agreed to it ("has it, price not confirmed").
+- **No transcript** (missing, empty, or only the agent speaking): `verdict.set` is `unknown`, `p_yes: null`, never
+  the hint.
+- `save_referral` is unchanged.
+
+**Contract change (additive):** `verdict.hint` in `packages/run/src/types.ts`, the schema, `docs/CONTRACT.md` and
+`events.py`. The reducer keeps it in `events` only, so a hint never becomes a verdict. Older builds skip it as an
+unknown type. `apps/web` typechecks unchanged. Frontend: show it as "checking", or not at all.
+
+Tests: `test_a_verdict_during_the_call_is_only_a_hint`, `test_at_the_end_the_verdict_comes_from_the_transcript`,
+`test_a_price_only_the_agent_said_does_not_count`, `test_without_a_transcript_the_verdict_stays_unknown` (4 shapes),
+and in `packages/run` "never takes the agent's hint for a verdict". Python **707 passed, 6 skipped**;
+`packages/run` 232; ruff clean. Nothing committed. Still waiting for the migration, the settings and the push.

@@ -14,7 +14,7 @@ from reachable import settings
 from reachable.call.numbers import mask_phone
 from reachable.call.record import CallRecord, Referral
 from reachable.call.verdict import NOT_REACHED, Verdict, emit_verdict
-from reachable.demo_town.town import TOWNS, TownShop, area, find, shops
+from reachable.demo_town.town import TOWNS, TownShop, area, find, named_in, shops
 from reachable.places import locate
 from reachable.runlog import RunLog
 from reachable.search.desk import Desk
@@ -32,6 +32,9 @@ _NEEDED_BY = {
     "kn-IN": {"today": "ಇವತ್ತೇ ಬೇಕು", "tomorrow": "ನಾಳೆಯೊಳಗೆ ಬೇಕು", "week": "ಈ ವಾರ ಬೇಕು"},
     "bn-IN": {"today": "আজই লাগবে", "tomorrow": "কালকের মধ্যে লাগবে", "week": "এই সপ্তাহে লাগবে"},
     "gu-IN": {"today": "આજે જ જોઈએ", "tomorrow": "કાલ સુધીમાં જોઈએ", "week": "આ અઠવાડિયે જોઈએ"},
+    "ml-IN": {"today": "ഇന്ന് തന്നെ വേണം", "tomorrow": "നാളെക്കുള്ളിൽ വേണം", "week": "ഈ ആഴ്ച വേണം"},
+    "pa-IN": {"today": "ਅੱਜ ਹੀ ਚਾਹੀਦਾ", "tomorrow": "ਕੱਲ੍ਹ ਤੱਕ ਚਾਹੀਦਾ", "week": "ਇਸੇ ਹਫ਼ਤੇ ਚਾਹੀਦਾ"},
+    "od-IN": {"today": "ଆଜି ହିଁ ଦରକାର", "tomorrow": "କାଲି ସୁଦ୍ଧା ଦରକାର", "week": "ଏହି ସପ୍ତାହରେ ଦରକାର"},
 }
 
 
@@ -47,7 +50,8 @@ class Lead:
 
 def begin(log: RunLog, order: SearchOrder) -> None:
     origin = TOWNS[order.town].model_dump(exclude={"radius_km"})
-    log.emit("run.started", buyer_lang=order.buyer_lang, origin=origin, synthetic_shopkeeper=True)
+    log.emit("run.started", buyer_lang=order.buyer_lang, origin=origin, synthetic_shopkeeper=True,
+             started_by=order.started_by)  # fmt: skip
 
 
 Phone = Callable[[Lead, CallRecord], Awaitable[None]]
@@ -68,6 +72,8 @@ class Search:
         self._referred_by: dict[str, str] = {}  # shop id → lead id
         self._agreed: set[str] = set()  # towns, or parts of one, the buyer said yes to
         self._calls = 0
+        # Round a place chosen anywhere there are no routes, only the straight line × 1.3.
+        self._estimated = order.area is not None
 
     async def run(self) -> None:
         """Goes on from `begin`, once there is nothing left to ask the buyer."""
@@ -151,6 +157,7 @@ class Search:
             self._lead_count += 1
             lead = self._leads[shop.id] = Lead(f"lead-{self._lead_count}", shop)
             self.log.emit("lead.added", lead_id=lead.id, shop=shop.event(), road_km=self._km(shop),
+                          road_estimate=self._estimated or None,
                           source="referral" if referred_by else "map", referred_by=referred_by)  # fmt: skip
 
     def _on_referral(self, by: Lead, referral: Referral) -> None:
@@ -195,7 +202,8 @@ class Search:
         accepted = await self.desk.ask(proposal_id)
         if accepted is None:
             return "stopped"
-        self.log.emit("proposal.answered", proposal_id=proposal_id, accepted=accepted)
+        self.log.emit("proposal.answered", proposal_id=proposal_id, accepted=accepted,
+                      automatic=self.desk.unattended or None)  # fmt: skip
         if not accepted:
             return "declined"
         self._agreed.add(zone)
@@ -219,6 +227,12 @@ class Search:
             worked = False
             if not record.ended:
                 record.status("failed")
+        if not record.any_referral:
+            # In Tamil from Gandhipuram the agent heard "Sakthi Tools has it", and wrote that in its note
+            # instead of saving the referral (2026-12-27). A shop we know by its whole name is a referral.
+            for shop in named_in(record.shop_said(), self.order.town):
+                if shop.id != lead.shop.id:
+                    record.record_referral(shop.name, shop.name_local)
         record.end()
         lead.reached = record.reached
         lead.verdict = await self._judge(record)
@@ -259,4 +273,4 @@ class Search:
             result = "answered, but it stayed unclear" if lead.reached else "never answered"
         shop = lead.shop
         return Finding(shop.name, shop.name_local, shop.place.name, self._km(shop), result, lead.price_inr,
-                       lead.verdict.note)  # fmt: skip
+                       lead.verdict.note, about=self._estimated)  # fmt: skip

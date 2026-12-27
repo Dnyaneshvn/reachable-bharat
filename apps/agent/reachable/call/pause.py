@@ -43,6 +43,9 @@ _GO_ON: dict[Lang, str] = {
     "ta-IN": "ஆனா ஆனால் ஏன்னா அல்லது aana aanaa aanal aanaal",
     "te-IN": "కానీ కాని అయితే మరియు ఎందుకంటే kaani kani kaanee ayithe ayite",
     "kn-IN": "ಆದರೆ ಆದ್ರೆ ಮತ್ತು ಅಥವಾ ಯಾಕಂದ್ರೆ aadare adare aadre adre mattu",
+    "ml-IN": "പക്ഷേ പക്ഷെ എന്നാൽ കാരണം അല്ലെങ്കിൽ pakshe ennal karanam",
+    "pa-IN": "ਪਰ ਲੇਕਿਨ ਅਤੇ ਕਿਉਂਕਿ ਜੇ ਮਤਲਬ par lekin ate kyunki matlab",
+    "od-IN": "କିନ୍ତୁ ଏବଂ କାରଣ ଯଦି ମାନେ kintu ebang karana jadi",
     "en-IN": "but and or because if",
 }
 

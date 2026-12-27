@@ -44,6 +44,12 @@ TRIES_PER_DAY = int(os.environ.get("REACHABLE_DAILY_TRIES", "30"))
 # Speaking the request instead of typing it: ₹0.13 for the longest.
 DICTATIONS_PER_VISITOR, DICTATION_SECONDS = 10, 15
 DICTATIONS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_DICTATIONS", "60"))
+# A place anywhere in India (backend-12). Looking places up costs nothing but the services' goodwill; a new
+# area costs about ₹0.2 of 105B and Prism for its shops (2026-12-27).
+PLACE_LOOKUPS_PER_VISITOR = int(os.environ.get("REACHABLE_VISITOR_PLACE_LOOKUPS", "300"))
+PLACE_LOOKUPS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_PLACE_LOOKUPS", "5000"))
+AREAS_PER_VISITOR = int(os.environ.get("REACHABLE_VISITOR_AREAS", "20"))
+NEW_AREAS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_NEW_AREAS", "100"))
 # Showing a label instead of typing: ₹0.50 each.
 PHOTOS_PER_VISITOR = 5
 PHOTOS_PER_DAY = int(os.environ.get("REACHABLE_DAILY_PHOTOS", "30"))

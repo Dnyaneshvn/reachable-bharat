@@ -16,7 +16,7 @@ from reachable.call.language import scripts
 from reachable.events import Lang
 from reachable.sarvam import ask_json
 from reachable.search.order import Option, Question
-from reachable.spoken import SCRIPT, written_in
+from reachable.spoken import letters, written_in
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.search")
@@ -63,7 +63,7 @@ WORTH_ASKING = 500  # rupees. Up to that nobody minds which shop it comes from.
 _ANY_SIZE = {
     "mr-IN": "कोणताही चालेल", "hi-IN": "कोई भी चलेगा", "en-IN": "Any is fine", "ta-IN": "எதுவும் சரி",
     "te-IN": "ఏదైనా పర్వాలేదు", "kn-IN": "ಯಾವುದಾದರೂ ಸರಿ", "bn-IN": "যেকোনো একটা হলেই হবে",
-    "gu-IN": "કોઈ પણ ચાલશે",
+    "gu-IN": "કોઈ પણ ચાલશે", "ml-IN": "ഏതായാലും മതി", "pa-IN": "ਕੋਈ ਵੀ ਚੱਲੇਗਾ", "od-IN": "ଯେକୌଣସି ଚଳିବ",
 }  # fmt: skip
 # The question, "up to ₹…", and "any price".
 _PRICE = {
@@ -75,6 +75,9 @@ _PRICE = {
     "kn-IN": ("ಹೆಚ್ಚೆಂದರೆ ಎಷ್ಟು ಬೆಲೆವರೆಗೆ ನೋಡಬಹುದು?", "₹{n} ವರೆಗೆ", "ಯಾವ ಬೆಲೆಯಾದರೂ ಸರಿ"),
     "bn-IN": ("সর্বোচ্চ কত দামের মধ্যে চাই?", "₹{n} পর্যন্ত", "যেকোনো দাম"),
     "gu-IN": ("વધુમાં વધુ કેટલા ભાવ સુધી ચાલે?", "₹{n} સુધી", "કોઈ પણ ભાવ"),
+    "ml-IN": ("പരമാവധി എത്ര വില വരെ നോക്കാം?", "₹{n} വരെ", "ഏത് വിലയും മതി"),
+    "pa-IN": ("ਵੱਧ ਤੋਂ ਵੱਧ ਕਿੰਨੀ ਕੀਮਤ ਤੱਕ ਚੱਲੇਗਾ?", "₹{n} ਤੱਕ", "ਕੋਈ ਵੀ ਕੀਮਤ"),
+    "od-IN": ("ବେଶୀରେ ବେଶୀ କେତେ ଦାମ ପର୍ଯ୍ୟନ୍ତ ଚଳିବ?", "₹{n} ପର୍ଯ୍ୟନ୍ତ", "ଯେକୌଣସି ଦାମ"),
 }
 _DATE: dict[str, tuple[str, dict[NeededBy, str]]] = {
     "mr-IN": ("कधीपर्यंत हवं आहे?", {"today": "आजच", "tomorrow": "उद्यापर्यंत", "week": "या आठवड्यात"}),
@@ -88,6 +91,9 @@ _DATE: dict[str, tuple[str, dict[NeededBy, str]]] = {
     "kn-IN": ("ಯಾವಾಗಿನೊಳಗೆ ಬೇಕು?", {"today": "ಇವತ್ತೇ", "tomorrow": "ನಾಳೆಯೊಳಗೆ", "week": "ಈ ವಾರ"}),
     "bn-IN": ("কবের মধ্যে লাগবে?", {"today": "আজই", "tomorrow": "কালকের মধ্যে", "week": "এই সপ্তাহে"}),
     "gu-IN": ("ક્યાં સુધીમાં જોઈએ?", {"today": "આજે જ", "tomorrow": "કાલ સુધીમાં", "week": "આ અઠવાડિયે"}),
+    "ml-IN": ("എപ്പോഴേക്ക് വേണം?", {"today": "ഇന്ന് തന്നെ", "tomorrow": "നാളെക്കുള്ളിൽ", "week": "ഈ ആഴ്ച"}),
+    "pa-IN": ("ਕਦੋਂ ਤੱਕ ਚਾਹੀਦਾ ਹੈ?", {"today": "ਅੱਜ ਹੀ", "tomorrow": "ਕੱਲ੍ਹ ਤੱਕ", "week": "ਇਸੇ ਹਫ਼ਤੇ"}),
+    "od-IN": ("କେବେ ସୁଦ୍ଧା ଦରକାର?", {"today": "ଆଜି ହିଁ", "tomorrow": "କାଲି ସୁଦ୍ଧା", "week": "ଏହି ସପ୍ତାହରେ"}),
 }
 
 
@@ -150,7 +156,7 @@ def _size(gaps: dict[str, Any], lang: Lang) -> Question | None:
 
 
 def _reads_as(lang: Lang, text: str) -> bool:
-    return not scripts(text).keys() - {"LATIN", SCRIPT[lang].upper()}
+    return not scripts(text).keys() - {"LATIN", letters(lang)}
 
 
 def _round(price: float) -> int:

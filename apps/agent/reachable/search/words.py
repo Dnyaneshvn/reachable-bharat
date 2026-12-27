@@ -13,11 +13,11 @@ import httpx
 
 from reachable.call.language import scripts
 from reachable.call.numbers import whole_numbers as numbers
-from reachable.demo_town.town import local_name
+from reachable.demo_town.town import local_name, zone_name
 from reachable.events import Lang
 from reachable.gloss import is_right
 from reachable.sarvam import ask_json, ask_prism, translate
-from reachable.spoken import SCRIPT, Spoken, written_in
+from reachable.spoken import SCRIPT, Spoken, letters, written_in
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.search")
@@ -87,6 +87,30 @@ _PROPOSAL: dict[Spoken, dict[str, str]] = {
         "ask": "{town} રસ્તે લગભગ {km} કિમી દૂર છે. ત્યાં હજી {n} ફોન કરું?",
         "ask_one": "{town} રસ્તે લગભગ {km} કિમી દૂર છે. ત્યાં હજી એક ફોન કરું?",
     },
+    "ml-IN": {
+        "tried": "ഇതുവരെ {called} കടകളിൽ വിളിച്ചു, പക്ഷേ നിങ്ങൾക്ക് വേണ്ടത് ഇനിയും കിട്ടിയില്ല.",
+        "tried_one": "ഇതുവരെ ഒരു കടയിൽ വിളിച്ചു, പക്ഷേ നിങ്ങൾക്ക് വേണ്ടത് ഇനിയും കിട്ടിയില്ല.",
+        "none": "നിങ്ങൾ പറഞ്ഞ ദൂരത്തിനുള്ളിൽ വിളിക്കാൻ പറ്റിയ കടയില്ല.",
+        "silent": "{silent} കടകളിൽ ഫോൺ എടുത്തില്ല.", "silent_one": "ഒരു കടയിൽ ഫോൺ എടുത്തില്ല.",
+        "ask": "{town} റോഡ് വഴി ഏകദേശം {km} കിലോമീറ്റർ ദൂരെയാണ്. അവിടെ {n} കടകളിൽ കൂടി വിളിക്കട്ടെ?",
+        "ask_one": "{town} റോഡ് വഴി ഏകദേശം {km} കിലോമീറ്റർ ദൂരെയാണ്. അവിടെ ഒരു കടയിൽ കൂടി വിളിക്കട്ടെ?",
+    },
+    "pa-IN": {
+        "tried": "ਹੁਣ ਤੱਕ {called} ਦੁਕਾਨਾਂ ਨੂੰ ਫ਼ੋਨ ਕੀਤਾ, ਪਰ ਤੁਹਾਨੂੰ ਜੋ ਚਾਹੀਦਾ ਹੈ ਉਹ ਅਜੇ ਨਹੀਂ ਮਿਲਿਆ।",
+        "tried_one": "ਹੁਣ ਤੱਕ ਇੱਕ ਦੁਕਾਨ ਨੂੰ ਫ਼ੋਨ ਕੀਤਾ, ਪਰ ਤੁਹਾਨੂੰ ਜੋ ਚਾਹੀਦਾ ਹੈ ਉਹ ਅਜੇ ਨਹੀਂ ਮਿਲਿਆ।",
+        "none": "ਤੁਹਾਡੀ ਦੱਸੀ ਦੂਰੀ ਵਿੱਚ ਫ਼ੋਨ ਕਰਨ ਵਾਲੀ ਕੋਈ ਦੁਕਾਨ ਨਹੀਂ ਹੈ।",
+        "silent": "{silent} ਦੁਕਾਨਾਂ ਨੇ ਫ਼ੋਨ ਨਹੀਂ ਚੁੱਕਿਆ।", "silent_one": "ਇੱਕ ਦੁਕਾਨ ਨੇ ਫ਼ੋਨ ਨਹੀਂ ਚੁੱਕਿਆ।",
+        "ask": "{town} ਸੜਕ ਰਾਹੀਂ ਲਗਭਗ {km} ਕਿਲੋਮੀਟਰ ਦੂਰ ਹੈ। ਉੱਥੇ {n} ਹੋਰ ਫ਼ੋਨ ਕਰਾਂ?",
+        "ask_one": "{town} ਸੜਕ ਰਾਹੀਂ ਲਗਭਗ {km} ਕਿਲੋਮੀਟਰ ਦੂਰ ਹੈ। ਉੱਥੇ ਇੱਕ ਹੋਰ ਫ਼ੋਨ ਕਰਾਂ?",
+    },
+    "od-IN": {
+        "tried": "ଏଯାଏଁ {called}ଟି ଦୋକାନକୁ ଫୋନ କଲି, କିନ୍ତୁ ଆପଣ ଯାହା ଚାହୁଁଛନ୍ତି ତାହା ଏଯାଏଁ ମିଳିନି।",
+        "tried_one": "ଏଯାଏଁ ଗୋଟିଏ ଦୋକାନକୁ ଫୋନ କଲି, କିନ୍ତୁ ଆପଣ ଯାହା ଚାହୁଁଛନ୍ତି ତାହା ଏଯାଏଁ ମିଳିନି।",
+        "none": "ଆପଣ କହିଥିବା ଦୂରତା ଭିତରେ ଫୋନ କରିବା ଭଳି ଦୋକାନ ନାହିଁ।",
+        "silent": "{silent}ଟି ଦୋକାନ ଫୋନ ଉଠାଇଲେ ନାହିଁ।", "silent_one": "ଗୋଟିଏ ଦୋକାନ ଫୋନ ଉଠାଇଲା ନାହିଁ।",
+        "ask": "{town} ରାସ୍ତାରେ ପ୍ରାୟ {km} କିଲୋମିଟର ଦୂର। ସେଠାରେ ଆଉ {n}ଟି ଫୋନ କରିବି?",
+        "ask_one": "{town} ରାସ୍ତାରେ ପ୍ରାୟ {km} କିଲୋମିଟର ଦୂର। ସେଠାରେ ଆଉ ଗୋଟିଏ ଫୋନ କରିବି?",
+    },
 }  # fmt: skip
 
 
@@ -95,7 +119,7 @@ def proposal(
 ) -> str:
     """`over`: the cheapest shop that has it for more than the limit. The buyer may rather take that one."""
     words = _PROPOSAL[lang]
-    place = town if lang == "en-IN" else local_name(town, SCRIPT[lang])
+    place = zone_name(town) if lang == "en-IN" else local_name(town, SCRIPT[lang])
     if over:
         parts = [_SUMMARY[lang]["over"].format(shop=over.name_in(lang), price=f"{over.price_inr:,}")]
     else:
@@ -124,11 +148,12 @@ class Finding:
                     "doesn't have it", "never answered", "answered, but it stayed unclear"]  # fmt: skip
     price_inr: int | None = None
     note: str | None = None
+    about: bool = False  # `road_km` is the straight line × 1.3, round a place chosen anywhere
 
     def name_in(self, lang: Lang) -> str:
         """The local name, unless the buyer reads another script: a Tamil summary with a name in Devanagari
         in it helps nobody."""
-        return self.name_local if scripts(self.name_local)[SCRIPT[lang].upper()] else self.name
+        return self.name_local if scripts(self.name_local)[letters(lang)] else self.name
 
 
 _SUMMARY: dict[Spoken, dict[str, str]] = {
@@ -196,6 +221,30 @@ _SUMMARY: dict[Spoken, dict[str, str]] = {
         "silent": "{shops}: ફોન ઉપાડ્યો નહીં, એટલે એમની પાસે છે કે નહીં એ ખબર ન પડી.",
         "declined": "તમે કહ્યું એમ આગળ શોધ્યું નહીં.",
     },
+    "ml-IN": {
+        "has": "{shop}-ൽ ഉണ്ട്, വില ₹{price}, {km} കിലോമീറ്റർ ദൂരെ.",
+        "unconfirmed": "{shop}-ൽ ഉണ്ട്, {km} കിലോമീറ്റർ ദൂരെ. വില ഉറപ്പായിട്ടില്ല.",
+        "over": "{shop}-ൽ ഉണ്ട്, പക്ഷേ വില ₹{price}, അതായത് നിങ്ങളുടെ പരിധിയേക്കാൾ കൂടുതൽ.",
+        "none": "ഫോൺ എടുത്ത കടകളിൽ നിങ്ങൾക്ക് വേണ്ടത് ഇല്ല.",
+        "silent": "{shops}: ഫോൺ എടുത്തില്ല, അതുകൊണ്ട് അവരുടെ അടുത്ത് ഉണ്ടോ എന്ന് അറിയില്ല.",
+        "declined": "നിങ്ങൾ പറഞ്ഞതുപോലെ കൂടുതൽ തിരഞ്ഞില്ല.",
+    },
+    "pa-IN": {
+        "has": "{shop} ਕੋਲ ਹੈ, ₹{price} ਵਿੱਚ, {km} ਕਿਲੋਮੀਟਰ ਦੂਰ।",
+        "unconfirmed": "{shop} ਕੋਲ ਹੈ, {km} ਕਿਲੋਮੀਟਰ ਦੂਰ। ਕੀਮਤ ਪੱਕੀ ਨਹੀਂ ਹੋਈ।",
+        "over": "{shop} ਕੋਲ ਹੈ, ਪਰ ₹{price} ਵਿੱਚ, ਯਾਨੀ ਤੁਹਾਡੀ ਹੱਦ ਤੋਂ ਵੱਧ।",
+        "none": "ਜਿਨ੍ਹਾਂ ਦੁਕਾਨਾਂ ਨੇ ਫ਼ੋਨ ਚੁੱਕਿਆ, ਉਹਨਾਂ ਕੋਲ ਤੁਹਾਨੂੰ ਜੋ ਚਾਹੀਦਾ ਹੈ ਉਹ ਨਹੀਂ ਹੈ।",
+        "silent": "{shops}: ਫ਼ੋਨ ਨਹੀਂ ਚੁੱਕਿਆ, ਇਸ ਲਈ ਪਤਾ ਨਹੀਂ ਲੱਗਾ ਕਿ ਉਹਨਾਂ ਕੋਲ ਹੈ ਜਾਂ ਨਹੀਂ।",
+        "declined": "ਤੁਹਾਡੇ ਕਹਿਣ ਤੇ ਅੱਗੇ ਨਹੀਂ ਲੱਭਿਆ।",
+    },
+    "od-IN": {
+        "has": "{shop}ରେ ଅଛି, ଦାମ ₹{price}, {km} କିଲୋମିଟର ଦୂରରେ।",
+        "unconfirmed": "{shop}ରେ ଅଛି, {km} କିଲୋମିଟର ଦୂରରେ। ଦାମ ନିଶ୍ଚିତ ହୋଇନି।",
+        "over": "{shop}ରେ ଅଛି, କିନ୍ତୁ ଦାମ ₹{price}, ଅର୍ଥାତ୍ ଆପଣଙ୍କ ସୀମାଠାରୁ ବେଶୀ।",
+        "none": "ଯେଉଁ ଦୋକାନ ଫୋନ ଉଠାଇଲେ, ସେମାନଙ୍କ ପାଖରେ ଆପଣ ଚାହୁଁଥିବା ଜିନିଷ ନାହିଁ।",
+        "silent": "{shops}: ଫୋନ ଉଠାଇଲେ ନାହିଁ, ତେଣୁ ସେମାନଙ୍କ ପାଖରେ ଅଛି କି ନାହିଁ ଜଣାପଡ଼ିଲା ନାହିଁ।",
+        "declined": "ଆପଣଙ୍କ କଥା ଅନୁସାରେ ଆଉ ଖୋଜିଲି ନାହିଁ।",
+    },
 }  # fmt: skip
 
 
@@ -216,15 +265,25 @@ def _starts_with_the_dear_one(text: str, findings: list[Finding]) -> bool:
     return bool(fits and over) and min(over) < min(fits)
 
 
+# In front of an estimated distance. The same words the proposals use.
+ABOUT: dict[Spoken, str] = {
+    "mr-IN": "साधारण", "hi-IN": "लगभग", "en-IN": "about", "ta-IN": "சுமார்", "te-IN": "దాదాపు",
+    "kn-IN": "ಸುಮಾರು", "bn-IN": "প্রায়", "gu-IN": "લગભગ", "ml-IN": "ഏകദേശം", "pa-IN": "ਲਗਭਗ", "od-IN": "ପ୍ରାୟ",
+}  # fmt: skip
+
+
 def plain_summary(lang: Lang, findings: list[Finding], *, declined: bool) -> str:
     words = _SUMMARY[lang]
+
+    def km(f: Finding) -> str:
+        return f"{ABOUT[lang]} {f.road_km}" if f.about else f"{f.road_km}"
 
     parts = []
     for f in findings:
         if f.result == "has it":
-            parts.append(words["has"].format(shop=f.name_in(lang), price=f"{f.price_inr:,}", km=f.road_km))
+            parts.append(words["has"].format(shop=f.name_in(lang), price=f"{f.price_inr:,}", km=km(f)))
         elif f.result == UNCONFIRMED:
-            parts.append(words["unconfirmed"].format(shop=f.name_in(lang), km=f.road_km))
+            parts.append(words["unconfirmed"].format(shop=f.name_in(lang), km=km(f)))
     if not any(f.result in ("has it", UNCONFIRMED) for f in findings) and any(
         f.result != "never answered" for f in findings
     ):
@@ -267,7 +326,7 @@ def _rules(findings: list[Finding], silent: str) -> str:
 # Here 105B writes only the English, and Mayura says it in the buyer's language. 105B respelled the shops
 # ("டங்கர்மதா ஹார்டுவேர்") and mixed two kinds of digits in Bengali, and Mayura did neither. It left English in
 # Hindi ("so we do not know whether उनके पास है"), so Marathi and Hindi stay with 105B (2026-12-26).
-_BY_MAYURA = ("ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN")
+_BY_MAYURA = ("ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN", "ml-IN", "pa-IN", "od-IN")
 _SILENT = "name them and say that we don't know whether they have it. Never say they don't."
 # For English that is to be translated. "Never answered" became "we never called them" in Tamil, "whether
 # they have it" became "whether they have a phone" in Bengali, and "so" stayed English in Kannada. Not for the
@@ -287,12 +346,16 @@ def _facts(lang: Lang, item: str, findings: list[Finding], *, limit: int | None)
         {
             "they_also_said" if k == "note" else k: v  # "The note is 48 inch", it wrote
             for k, v in (f.__dict__ | {"name_local": f.name_in(lang)}).items()
-            if v is not None and k != "place" and (k != "road_km" or f.result.startswith("has it"))
+            if v is not None
+            and k not in ("place", "about")
+            and (k != "road_km" or f.result.startswith("has it"))
         }
         for f in findings
         if not (somebody and f.result == "doesn't have it")
     ]
     facts: dict[str, Any] = {"item": item, "shops_called": rows}
+    if any(f.about for f in findings):
+        facts["road_km_is_a_guess"] = "the straight line × 1.3, so say about how far"
     # Or it goes on about a price that is within the limit.
     if limit and any(f.result == "has it, but over the price limit" for f in findings):
         facts["price_limit_inr"] = limit

@@ -1,0 +1,129 @@
+{
+ "run_id": "run_anywhere1",
+ "live": null,
+ "events": [
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 1,
+   "at": "2026-12-27T11:30:01.000Z",
+   "type": "run.started",
+   "buyer_lang": "ta-IN",
+   "origin": {
+    "name": "Gandhipuram",
+    "lat": 11.018,
+    "lng": 76.968
+   },
+   "synthetic_shopkeeper": true
+  },
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 2,
+   "at": "2026-12-27T11:30:02.000Z",
+   "type": "brief.set",
+   "item": "750 வாட் டிரில் மெஷின்",
+   "item_en": "750 watt drill machine",
+   "must_have": [],
+   "area": {
+    "name": "Gandhipuram",
+    "lat": 11.018,
+    "lng": 76.968,
+    "radius_km": 5
+   },
+   "source": "text"
+  },
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 3,
+   "at": "2026-12-27T11:30:03.000Z",
+   "type": "lead.added",
+   "lead_id": "lead-1",
+   "shop": {
+    "id": "sim-kalaivani-hardware",
+    "name": "Kalaivani Hardware",
+    "name_local": "கலைவாணி ஹார்டுவேர்",
+    "kind": "hardware",
+    "place": {
+     "name": "7th street Extention, Gandhipuram",
+     "lat": 11.02204,
+     "lng": 76.96583
+    },
+    "phone_masked": "+91 94••• ••318"
+   },
+   "source": "map",
+   "road_km": 0.7,
+   "road_estimate": true
+  },
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 4,
+   "at": "2026-12-27T11:30:04.000Z",
+   "type": "lead.added",
+   "lead_id": "lead-2",
+   "shop": {
+    "id": "sim-thendral-electricals",
+    "name": "Thendral Electricals",
+    "name_local": "தென்றல் எலக்ட்ரிக்கல்ஸ்",
+    "kind": "electrical",
+    "place": {
+     "name": "Sathy Main Road, Gandhipuram",
+     "lat": 11.02267,
+     "lng": 76.97185
+    },
+    "phone_masked": "+91 98••• ••062"
+   },
+   "source": "map",
+   "road_km": 0.9,
+   "road_estimate": true
+  },
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 5,
+   "at": "2026-12-27T11:30:05.000Z",
+   "type": "lead.added",
+   "lead_id": "lead-3",
+   "shop": {
+    "id": "sim-aruvi-vessels",
+    "name": "Aruvi Vessels",
+    "name_local": "அருவி பாத்திரக் கடை",
+    "kind": "kitchenware",
+    "place": {
+     "name": "Avarampalayam Road, Gandhipuram",
+     "lat": 11.0205,
+     "lng": 76.9786
+    },
+    "phone_masked": "+91 90••• ••547"
+   },
+   "source": "map",
+   "road_km": 1.5,
+   "road_estimate": true
+  },
+  {
+   "v": 1,
+   "run": "run_anywhere1",
+   "seq": 6,
+   "at": "2026-12-27T11:30:06.000Z",
+   "type": "lead.added",
+   "lead_id": "lead-4",
+   "shop": {
+    "id": "sim-nilavu-mobiles",
+    "name": "Nilavu Mobiles",
+    "name_local": "நிலவு மொபைல்ஸ்",
+    "kind": "mobile",
+    "place": {
+     "name": "West Club Road, Gandhipuram",
+     "lat": 10.99715,
+     "lng": 76.97418
+    },
+    "phone_masked": "+91 87••• ••214"
+   },
+   "source": "map",
+   "road_km": 3.1,
+   "road_estimate": true
+  }
+ ]
+}

@@ -8,6 +8,7 @@ import httpx
 from livekit.agents import AgentServer, JobContext, cli
 
 from reachable import settings
+from reachable.anywhere.town import register
 from reachable.brief import Brief
 from reachable.call.line import Line, first_of, run_call
 from reachable.call.record import CallRecord
@@ -57,6 +58,8 @@ async def answer(ctx: JobContext) -> None:
     try:
         if job.startswith(SEARCH):
             order = SearchOrder.model_validate_json(job.removeprefix(SEARCH))
+            if order.area:
+                register(order.area)
             await run_search(ctx, log, order, meter, store)
         else:
             await run_try(ctx, log, Brief.model_validate_json(job), meter)
@@ -96,7 +99,8 @@ async def run_try(ctx: JobContext, log: RunLog, brief: Brief, meter: Meter) -> N
 
 _YOUR_SHOP = {
     "mr-IN": "तुमचं दुकान", "hi-IN": "आपकी दुकान", "ta-IN": "உங்க கடை", "te-IN": "మీ షాపు",
-    "kn-IN": "ನಿಮ್ಮ ಅಂಗಡಿ", "bn-IN": "আপনার দোকান", "gu-IN": "તમારી દુકાન",
+    "kn-IN": "ನಿಮ್ಮ ಅಂಗಡಿ", "bn-IN": "আপনার দোকান", "gu-IN": "તમારી દુકાન", "ml-IN": "നിങ്ങളുടെ കട",
+    "pa-IN": "ਤੁਹਾਡੀ ਦੁਕਾਨ", "od-IN": "ଆପଣଙ୍କ ଦୋକାନ",
 }  # fmt: skip
 
 

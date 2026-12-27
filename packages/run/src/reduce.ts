@@ -126,6 +126,9 @@ function apply(state: RunState, event: RunEvent): RunState {
       return updateCall(state, event.call_id, (c) => ({ ...c, ended: event }));
     case "verdict.set":
       return { ...state, verdicts: { ...state.verdicts, [event.lead_id]: event } };
+    case "verdict.hint":
+      // Only in `events`: the verdict is `verdict.set`, and a guess must never pass for one.
+      return state;
     case "referral.captured":
       return { ...state, referrals: [...state.referrals, event] };
     case "proposal.raised": {

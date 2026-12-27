@@ -25,6 +25,10 @@ SAID = {
     "kn-IN": ("ನಾಲ್ಕು ಸಾವಿರದ ಇನ್ನೂರು", "ಎರಡು ಸಾವಿರದ ಆರುನೂರ ಐವತ್ತು", "ಸಾವಿರದ ಮುನ್ನೂರ ಐವತ್ತು"),
     "bn-IN": ("চার হাজার দুশো", "দুই হাজার ছশো পঞ্চাশ", "এক হাজার তিনশো পঞ্চাশ"),
     "gu-IN": ("ચાર હજાર બસો", "બે હજાર છસો પચાસ", "એક હજાર ત્રણસો પચાસ"),
+    # Not yet said by Bulbul: see docs/SARVAM.md for the test of these three.
+    "ml-IN": ("നാലായിരത്തി ഇരുനൂറ്", "രണ്ടായിരത്തി അറുനൂറ്റി അമ്പത്", "ആയിരത്തി മുന്നൂറ്റി അമ്പത്"),
+    "pa-IN": ("ਚਾਰ ਹਜ਼ਾਰ ਦੋ ਸੌ", "ਦੋ ਹਜ਼ਾਰ ਛੇ ਸੌ ਪੰਜਾਹ", "ਇੱਕ ਹਜ਼ਾਰ ਤਿੰਨ ਸੌ ਪੰਜਾਹ"),
+    "od-IN": ("ଚାରି ହଜାର ଦୁଇ ଶହ", "ଦୁଇ ହଜାର ଛଅ ଶହ ପଚାଶ", "ଏକ ହଜାର ତିନି ଶହ ପଚାଶ"),
 }
 
 
@@ -81,3 +85,23 @@ def test_the_price_recorded_is_one_they_said(record: CallRecord) -> None:
     record.shop_turn("नाही, 4300 ला.", "mr-IN", final=True)
     assert record.record_price(4300).startswith("Saved")
     assert record.prices_said()[-1] == 4300
+
+
+def test_a_price_read_back_and_answered_is_not_read_back_again(record: CallRecord) -> None:
+    """The Tamil referral search of 2026-12-27: "₹4000 ஆ? அப்போ அது சரியா?", yes, saved, then "சரி, ₹4000.
+    அது சரியா?" again."""
+    record.status("connected")
+    record.shop_turn("13 mm, 750W impact drill machine இருக்கு. ₹4000. 3 piece இருக்கு.", "ta-IN", final=True)
+    record.agent_turn(record.new_turn(), "₹4000 ஆ? அப்போ அது சரியா?", "ta-IN", final=True)
+    assert "Say it back once" in record.record_price(4000)  # read back, but no answer yet
+    record.shop_turn("ஆமாம், ₹4000 சரிதான்.", "ta-IN", final=True)
+    assert "don't say it again" in record.record_price(4000)
+    assert record.price_inr == 4000
+
+
+def test_a_price_read_back_wrong_is_read_back_again(record: CallRecord) -> None:
+    record.status("connected")
+    record.shop_turn("₹4000.", "ta-IN", final=True)
+    record.agent_turn(record.new_turn(), "₹4000 ஆ?", "ta-IN", final=True)
+    record.shop_turn("இல்ல, 4300.", "ta-IN", final=True)
+    assert "Say it back once, written as ₹4300" in record.record_price(4300)

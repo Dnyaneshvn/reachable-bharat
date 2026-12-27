@@ -1,0 +1,355 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 13121273870,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipur",
+    "city": "Gunthaguda",
+    "county": "Boipariguda",
+    "state": "Odisha",
+    "country": "India",
+    "postcode": "764043",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     82.4390029,
+     18.7521747
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9545255692,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipur",
+    "city": "Benheri",
+    "county": "Bhitarwar Tahsil",
+    "state": "Madhya Pradesh",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.169012,
+     25.8413999
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1585471056,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "district",
+    "name": "Gandhipura",
+    "county": "Bangalore East",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "560066",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.7549625,
+     12.9712593
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 11202343589,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "city",
+    "name": "Gandhipura",
+    "county": "Jiran Tehsil",
+    "state": "Madhya Pradesh",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.8265727,
+     24.2436343
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9566312313,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipura",
+    "city": "Kachhi Khedi",
+    "county": "Sarangpur Tahsil",
+    "state": "Madhya Pradesh",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.4887905,
+     23.5468155
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 295998158,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "locality",
+    "name": "Gandhipuram",
+    "district": "Ward 51",
+    "city": "Coimbatore",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "641001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.9677744,
+     11.0182714
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 5516450408,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipuram",
+    "city": "Purajmi Palle",
+    "county": "Punganur Mandal",
+    "state": "Andhra Pradesh",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.5507686,
+     13.4131613
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 6141654474,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "city",
+    "name": "Gandhipuram",
+    "county": "Coonoor",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "643103",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.7975257,
+     11.3358026
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 5371864868,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "city",
+    "name": "Gandhipuram",
+    "county": "Pamarru Mandal",
+    "state": "Andhra Pradesh",
+    "country": "India",
+    "postcode": "521322",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.995363,
+     16.3771225
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 5651180354,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipuram",
+    "city": "Chipparaopalle",
+    "county": "Penumuru Mandal",
+    "state": "Andhra Pradesh",
+    "country": "India",
+    "postcode": "517126",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.2012351,
+     13.3821802
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9351728126,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipuram",
+    "county": "Aravakurichi",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.9131322,
+     10.9911275
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 5884490618,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhipuram",
+    "city": "Kasiralla",
+    "county": "Yadamarri Mandal",
+    "state": "Andhra Pradesh",
+    "country": "India",
+    "postcode": "517422",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.0227057,
+     13.129834
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 12400516980,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhi puram",
+    "city": "Thavalapatty",
+    "county": "Attur",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.57319,
+     11.49122
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 12382374354,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhi Puram",
+    "city": "Satyavedu",
+    "county": "Satyavedu Mandal",
+    "state": "Andhra Pradesh",
+    "country": "India",
+    "postcode": "517588",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.959603,
+     13.4467047
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 12400524034,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Gandhi Puram",
+    "city": "AD Colony",
+    "county": "Attur",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "636121",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.65109,
+     11.59382
+    ]
+   }
+  }
+ ]
+}

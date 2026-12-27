@@ -108,6 +108,16 @@ describe("selectors", () => {
     expect(leads(state)[0]!.verdict?.has_item).toBe("no");
   });
 
+  it("never takes the agent's hint for a verdict", () => {
+    const hint = { type: "verdict.hint", lead_id: "a", call_id: "c-a", has_item: "yes", price_inr: 4000 } as const;
+    const hinted = reduceAll(log(lead("a"), call("a"), status("a", "connected"), hint));
+    expect(leads(hinted)[0]!.verdict).toBeNull();
+    expect(shopState(hinted, "a")).toBe("connected");
+    expect(hinted.events.at(-1)?.type).toBe("verdict.hint");
+    const judged = reduceAll(log(lead("a"), call("a"), status("a", "connected"), hint, verdict("a", "no", 0.1)));
+    expect(leads(judged)[0]!.verdict?.has_item).toBe("no");
+  });
+
   it("follows one shop across the map states", () => {
     const events = log(
       lead("a"), call("a"), status("a", "dialing"), status("a", "connected"), ended("a", true),

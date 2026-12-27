@@ -35,7 +35,8 @@ def test_the_town() -> None:
     for start in TOWNS:  # nobody in one search sounds like anybody else
         voices = [s.voice for s in all_ if start in s.road_km]
         assert len({*voices} | {speaker(lang) for lang in SPOKEN}) == len(voices) + 6
-    assert {s.language for s in all_} == {*SPOKEN} - {"en-IN"}
+    # Not Malayalam, Punjabi or Odia: those are only round a place in their states (backend-13).
+    assert {s.language for s in all_} == {*SPOKEN} - {"en-IN", "ml-IN", "pa-IN", "od-IN"}
     assert {s.temperament for s in all_} == {"helpful", "busy", "curt"}
     for shop in all_:
         assert all(refer.to in shops() and refer.to != shop.id for refer in shop.refers)
@@ -232,6 +233,14 @@ async def test_asked_for_a_drill_it_sends_them_where_drills_are() -> None:
     assert off_item(shop, caller, "drill machine", "drill machines", twice) == {"ranvata-hardware twice"}
     keeper = mind("bhakkam-hardware", ladders, ladders, invents=[0.1, 0.1])
     assert "शिडी" not in (await keeper.reply(caller)).text  # twice wrong: it says nothing of the kind
+
+
+async def test_say_again_once_then_we_dont_keep_it() -> None:
+    mixer = say("नाही, ड्रिल नाही. मिक्सर आहे आमच्याकडे.")  # made up, so never said
+    keeper = mind("bhakkam-hardware", *[mixer] * 6, invents=[0.9] * 6)
+    caller = "मी Reachable ची AI असिस्टंट. ड्रिल मशीन आहे का?"
+    said = [(await keeper.reply(caller)).text for _ in range(3)]
+    assert said == ["काय म्हणालात? परत सांगा.", "नाही, ते नाही ठेवत आम्ही.", "काय म्हणालात? परत सांगा."]
 
 
 async def test_sarvam_down_does_not_end_the_call() -> None:

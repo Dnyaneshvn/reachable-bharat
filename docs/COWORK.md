@@ -1,5 +1,46 @@
 # Sarvam Cowork for repeat searches
 
+## Step 2: what was built (27 Dec 2026, worker 7)
+**Status: built and tested offline. Nothing created on Sarvam yet, no live run.** The agent's id, the test run's cost and
+its report go here after the live test.
+
+**How a repeat runs.** Every Monday at 9:00 IST a schedule sends our agent the search request. In its sandbox the agent
+writes and runs a short program (`FOLLOW` in `scripts/cowork_setup.py`) that starts the search on our API, waits for
+`run.ended` (at most 5 minutes, then it stops the search), and prints a digest: the shops, verdicts, prices and the
+proposals it declined. The model then writes a report of at most 6 lines in the buyer's language. Doing the polling in
+code keeps a run to a few model turns, and makes it the same every week.
+
+| Piece | Where | What |
+|---|---|---|
+| Service key | `apps/agent/reachable/api/service.py` | `REACHABLE_SERVICE_KEY` as a bearer token. The caller becomes one visitor, `service:cowork`, with `REACHABLE_SERVICE_SEARCHES` a day (default 5). The site's daily cap still counts it. A wrong key is `401 wrong_key`; no header changes nothing |
+| No questions | `api/app.py` (`search`) | With the key, no gap questions (and no 105B call for them): the request already has the answers |
+| Proposals | `search/desk.py`, `search/loop.py` | `Desk(unattended=True)` declines every proposal at once and skips every question. Recorded as `proposal.answered` with `accepted: false, automatic: true` |
+| Nobody in the room | `search/run.py` | The 45 s "nobody watching" stop is off for such a run: it is followed through `/api/runs/{id}/events` |
+| The mark | contract | `run.started.started_by: "cowork"`, for the label "Repeat search · Cowork". No frontend change yet |
+| Agent, Custom API, schedule | `scripts/cowork_setup.py` | Agent `reachable-repeat-search`, `sarvam-105b`, reasoning `low`, only the `sandbox` tool. Custom API `Reachable Bharat API` for `reachable-bharat.vercel.app`, bearer = the service key. Schedule `0 9 * * 1`, `Asia/Kolkata`, `overlapPolicy: skip`, `maxRuntimeSec: 600` |
+
+**The repeated search** is the Pune drill search with its two answers folded in:
+`{"text": "750 वॅट ड्रिल मशीन", "buyer_lang": "mr-IN", "call_lang": "mr-IN", "town": "pune", "radius_km": 5, "max_price_inr": 3000}`.
+Run alone, it rings Bhakkam (no) and Ranvata (₹4,200, over the limit), is offered Katraj and declines it. The report
+then says, in Marathi, something like "Not found within ₹3,000 near Narhe. Last time Dongarmatha Hardware in Katraj had
+it for ₹2,650. Search there?"
+
+**"What changed since last time" is compared with the buyer's own search, not with last week.** A Managed Agents session
+remembers nothing of the one before, each scheduled run gets a new one, and our runs are deleted after 24 hours. So the
+schedule's message carries the result of `fixtures/runs/pune-budget.jsonl`, written by the script. To compare week with
+week, our API would have to keep each repeat's last result (shop, verdict, price: no transcripts) for at least 8 days:
+a table and two store methods. Not built.
+
+**Order of deploying, before the live test.** The worker on LiveKit Cloud first: an old worker refuses an order with
+`started_by` (`extra="forbid"`), and would also stop the run after 45 s with nobody in the room. Then the API on
+Vercel, with `REACHABLE_SERVICE_KEY` added there as a Secret (and `REACHABLE_SERVICE_SEARCHES` if not 5).
+
+**Unchecked until the live test:** that Sarvam's sandbox has `python3` and `curl` and adds the bearer token to curl's
+requests; that a LiveKit room with only our agent in it stays open for the whole search; how `sarvam-105b` writes
+the Marathi report.
+
+## Step 1: what the docs say
+
 Step 1 findings, read on 26 Dec 2026. Nothing here has been run yet: no agent was created and no credits were spent.
 
 ## Where the docs are

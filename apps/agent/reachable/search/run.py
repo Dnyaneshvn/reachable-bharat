@@ -198,7 +198,7 @@ class TownLine:
 
 
 async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Meter, store: Store) -> None:
-    desk = Desk()
+    desk = Desk(unattended=order.started_by is not None)
 
     def on_data(packet: rtc.DataPacket) -> None:
         if is_command(packet):
@@ -206,7 +206,8 @@ async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Me
 
     ctx.room.on("data_received", on_data)
     ctx.room.on("disconnected", lambda _: desk.gone.set())
-    watching = asyncio.create_task(notice_when_alone(ctx.room, desk))
+    # A scheduled search is followed through `/api/runs/{id}/events`, never in the room: it runs alone.
+    watching = None if desk.unattended else asyncio.create_task(notice_when_alone(ctx.room, desk))
     async with httpx.AsyncClient() as client:
 
         async def replan(order: SearchOrder, said: Said) -> SearchOrder:
@@ -251,7 +252,8 @@ async def run_search(ctx: JobContext, log: RunLog, order: SearchOrder, meter: Me
             if not log.events or log.events[-1].type != "run.ended":
                 log.emit("run.ended", reason="stopped")
         finally:
-            watching.cancel()
+            if watching:
+                watching.cancel()
             log.on_turn = None
             glosses.close()
             if phone:

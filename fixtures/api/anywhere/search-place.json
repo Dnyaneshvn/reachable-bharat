@@ -1,0 +1,24 @@
+{
+ "request": {
+  "text": "750 வாட் டிரில் மெஷின்",
+  "buyer_lang": "ta-IN",
+  "place": {
+   "lat": 11.018,
+   "lng": 76.968
+  },
+  "radius_km": 5
+ },
+ "response": {
+  "run_id": "run_anywhere1",
+  "live": {
+   "room": "run_anywhere1",
+   "url": "ws://127.0.0.1:7890",
+   "token": "eyJhbGciOi…",
+   "expires_at": "2026-12-27T11:40:00.000Z"
+  },
+  "max_calls": 8,
+  "max_call_s": 90,
+  "searches_left": 1,
+  "questions": 1
+ }
+}

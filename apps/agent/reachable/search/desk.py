@@ -16,7 +16,10 @@ SKIPPED: dict[str, Any] = {}  # "Search anyway"
 
 
 class Desk:
-    def __init__(self) -> None:
+    def __init__(self, *, unattended: bool = False) -> None:
+        # A scheduled search (`api/service.py`): every proposal declined and every question skipped, at once.
+        # Going farther or paying more is the buyer's to agree to, and the buyer isn't there (product rule 2).
+        self.unattended = unattended
         self.go, self.gone = asyncio.Event(), asyncio.Event()
         self._answers: dict[str, asyncio.Future[bool]] = {}
         self._replies: dict[str, asyncio.Future[dict[str, Any]]] = {}  # to the questions before the plan
@@ -59,12 +62,14 @@ class Desk:
 
     async def ask(self, proposal_id: str) -> bool | None:
         """Their answer, or None if they left or never gave one."""
+        if self.unattended:
+            return False
         answer = self._answers[proposal_id] = asyncio.get_running_loop().create_future()
         return await self._or_gone(answer)
 
     async def ask_question(self, question_id: str) -> dict[str, Any] | None:
         """`option_id` or `text`, `SKIPPED`, or None if they left or never answered."""
-        if self._skips:
+        if self._skips or self.unattended:
             return SKIPPED
         reply = self._replies[question_id] = asyncio.get_running_loop().create_future()
         return await self._or_gone(reply)

@@ -1,0 +1,16 @@
+{
+ "place": {
+  "id": "osm-n295998158",
+  "name": "Gandhipuram",
+  "area": "Coimbatore",
+  "district": "Coimbatore North",
+  "state": "Tamil Nadu",
+  "lat": 11.018,
+  "lng": 76.968,
+  "language": {
+   "lang": "ta-IN",
+   "state": "Tamil Nadu",
+   "fallback": false
+  }
+ }
+}

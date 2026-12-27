@@ -78,6 +78,8 @@ export interface RunStarted extends Envelope {
   origin: Place;
   /** The shops in this run are simulated. Everything else about it is real. */
   synthetic_shopkeeper?: boolean;
+  /** Not started by a buyer at the page: `cowork` is a repeat search run on a schedule. Show "Repeat search · Cowork". */
+  started_by?: "cowork";
 }
 
 export interface QuestionOption {
@@ -128,6 +130,8 @@ export interface LeadAdded extends Envelope {
   referred_by?: string;
   /** @minimum 0 */
   road_km?: number;
+  /** `road_km` is the straight line × 1.3, not a route: show "about". Only for a place chosen on the map. */
+  road_estimate?: boolean;
 }
 
 export interface CallStarted extends Envelope {
@@ -188,6 +192,17 @@ export interface VerdictSet extends Envelope {
   note?: string;
 }
 
+/** What the agent said it heard, during a call to a phone through Voice Agents. Not a verdict: the
+ *  `verdict.set` at the end of the call, judged from its transcript, is. Show it as "checking", if at all. */
+export interface VerdictHint extends Envelope {
+  type: "verdict.hint";
+  lead_id: string;
+  call_id: string;
+  has_item: HasItem;
+  /** @minimum 0 */
+  price_inr?: number;
+}
+
 export interface ReferralCaptured extends Envelope {
   type: "referral.captured";
   call_id: string;
@@ -213,6 +228,8 @@ export interface ProposalAnswered extends Envelope {
   type: "proposal.answered";
   proposal_id: string;
   accepted: boolean;
+  /** Answered by the rule for a run nobody watches (`run.started.started_by`), not by a person. Always declined. */
+  automatic?: boolean;
 }
 
 export interface SummaryReady extends Envelope {
@@ -241,6 +258,7 @@ export type RunEvent =
   | ToneApplied
   | CallEnded
   | VerdictSet
+  | VerdictHint
   | ReferralCaptured
   | ProposalRaised
   | ProposalAnswered

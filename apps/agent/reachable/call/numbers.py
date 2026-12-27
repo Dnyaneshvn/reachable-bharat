@@ -28,13 +28,22 @@ DIGIT_WORDS: dict[str, list[str]] = {
               "আট এইট", "নয় নাইন"],
     "gu-IN": ["શૂન્ય ઝીરો", "એક વન", "બે ટુ", "ત્રણ થ્રી", "ચાર ફોર", "પાંચ પાંચ ફાઈવ", "છ સિક્સ", "સાત સેવન",
               "આઠ એટ", "નવ નાઈન"],
+    "ml-IN": ["പൂജ്യം സീറോ", "ഒന്ന് വൺ", "രണ്ട് ടൂ", "മൂന്ന് ത്രീ", "നാല് ഫോർ", "അഞ്ച് ഫൈവ്", "ആറ് സിക്സ്",
+              "ഏഴ് സെവൻ", "എട്ട് എയ്റ്റ്", "ഒൻപത് ഒമ്പത് നൈൻ"],
+    "pa-IN": ["ਸਿਫ਼ਰ ਜ਼ੀਰੋ ਜੀਰੋ", "ਇੱਕ ਵਨ", "ਦੋ ਟੂ", "ਤਿੰਨ ਥ੍ਰੀ", "ਚਾਰ ਫੋਰ", "ਪੰਜ ਫਾਈਵ", "ਛੇ ਸਿਕਸ", "ਸੱਤ ਸੈਵਨ",
+              "ਅੱਠ ਏਟ", "ਨੌਂ ਨੌ ਨਾਈਨ"],
+    "od-IN": ["ଶୂନ ଶୂନ୍ୟ ଜିରୋ", "ଏକ ୱାନ", "ଦୁଇ ଟୁ", "ତିନି ଥ୍ରୀ", "ଚାରି ଫୋର", "ପାଞ୍ଚ ଫାଇଭ", "ଛଅ ସିକ୍ସ", "ସାତ ସେଭେନ",
+              "ଆଠ ଏଟ", "ନଅ ନାଇନ"],
 }  # fmt: skip
 
 
 def _spellings(word: str) -> set[str]:
     """Letters with a dot below (ज़, য়, ડ઼) are written as one character or as two, and look the same."""
     apart = unicodedata.normalize("NFD", word)
-    return {word, apart, apart.replace("\u09af\u09bc", "\u09df"), apart.replace("\u091c\u093c", "\u095b")}
+    return {
+        word, apart, apart.replace("\u09af\u09bc", "\u09df"), apart.replace("\u091c\u093c", "\u095b"),
+        apart.replace("\u0a1c\u0a3c", "\u0a5b"), apart.replace("\u0a2b\u0a3c", "\u0a5e"),  # ਜ਼ ਫ਼
+    }  # fmt: skip
 
 
 _DIGIT_WORD = {
@@ -45,8 +54,8 @@ _DIGIT_WORD = {
     for spelling in _spellings(word)
 }
 _REPEAT = {
-    **dict.fromkeys("double डबल டபுள் డబుల్ ಡಬಲ್ ডবল ডাবল ડબલ".split(), 2),
-    **dict.fromkeys("triple ट्रिपल ட்ரிபிள் ట్రిపుల్ ಟ್ರಿಪಲ್ ট্রিপল ટ્રિપલ".split(), 3),
+    **dict.fromkeys("double डबल டபுள் డబుల్ ಡಬಲ್ ডবল ডাবল ડબલ ഡബിൾ ਡਬਲ ଡବଲ".split(), 2),
+    **dict.fromkeys("triple ट्रिपल ட்ரிபிள் ట్రిపుల్ ಟ್ರಿಪಲ್ ট্রিপল ટ્રિપલ ട്രിപ്പിൾ ਟ੍ਰਿਪਲ ଟ୍ରିପଲ".split(), 3),
 }
 
 # Python's \w leaves out vowel signs, which are half of every Indian word. This is all Indian scripts.
@@ -55,9 +64,9 @@ _WORD = "|".join(sorted(map(re.escape, _DIGIT_WORD), key=len, reverse=True))
 _TIMES = "|".join(_REPEAT)
 _UNIT = rf"(?:\d|(?<!{_LETTER})(?:(?:{_TIMES})\s+)?(?:{_WORD})(?!{_LETTER}))"
 _RUN = re.compile(rf"(?:\+\s?)?{_UNIT}(?:[\s,.\-–]{{0,3}}{_UNIT})*", re.IGNORECASE)
-_MONEY_BEFORE = re.compile(r"(?:₹|\brs\.?|रु\.?|ரூ\.?|రూ\.?|ರೂ\.?|রু\.?|રૂ\.?)\s*$", re.IGNORECASE)
+_MONEY_BEFORE = re.compile(r"(?:₹|\brs\.?|रु\.?|ரூ\.?|రూ\.?|ರೂ\.?|রু\.?|રૂ\.?|രൂ\.?|ਰੁ\.?)\s*$", re.IGNORECASE)
 _MONEY_AFTER = re.compile(
-    r"^\s*(?:/-|₹|rs\b|rupees?|रुप|रु\b|रु\.|ரூபா|ரூ\.|రూపా|రూ\.|ರೂಪಾ|ರೂ\.|টাকা|রুপি|રૂપિ|રૂ\.)", re.IGNORECASE
+    r"^\s*(?:/-|₹|rs\b|rupees?|रुप|रु\b|रु\.|ரூபா|ரூ\.|రూపా|రూ\.|ರೂಪಾ|ರೂ\.|টাকা|রুপি|રૂપિ|રૂ\.|രൂപ|ਰੁਪ|ଟଙ୍କା)", re.IGNORECASE
 )
 
 

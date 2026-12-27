@@ -1,6 +1,6 @@
 # Languages, and what was tested in each
 
-**Offer only the languages in this table.** The agent follows a shopkeeper into Punjabi, Malayalam or Odia too, but nobody has tried it.
+**Offer only the languages in this table.** These are all 11 of the languages Bulbul speaks. Malayalam, Punjabi and Odia were added on 27 Dec 2026 (below).
 
 Tested on 26 Dec 2026 with real calls: LiveKit on a laptop, and Sarvam's real models. **Every voice was Bulbul's. No person has spoken to the
 agent in Tamil, Telugu, Kannada, Bengali or Gujarati, and no native speaker has checked the wording.**
@@ -15,6 +15,9 @@ agent in Tamil, Telugu, Kannada, Bengali or Gujarati, and no native speaker has 
 | Kannada | `kn-IN` | `spoorthi_kn_customer` | ✓ | `demo-kn-found` | 1.5 s |
 | Bengali | `bn-IN` | `roopa_bn_conversational` | ✓ | `demo-bn-found` | 2.9 s, 2.9 s * |
 | Gujarati | `gu-IN` | `pooja_gu_customer` | ✓ | `demo-gu-found` | 2.0 s, 3.0 s * |
+| Malayalam | `ml-IN` | `ritu_hi_customer` | not tried | none: no shop in the demo towns. One search in Edappally, Kochi: `candidates/anywhere-kochi-ml` | not measured |
+| Punjabi | `pa-IN` | `ritu_hi_customer` | not tried | none. One search in Sarabha Nagar, Ludhiana: `candidates/anywhere-ludhiana-pa` | not measured |
+| Odia | `od-IN` (`or` in a browser and OpenStreetMap, `or-IN` from realtime Saaras) | `ritu_hi_customer` | not tried | none. One search in Satya Nagar, Bhubaneswar: `candidates/anywhere-bhubaneswar-od` | not measured |
 
 - **Replies** are from the end of the shopkeeper's last word to the agent's first sound, 2 to 5 replies per call, so take them as rough. Three calls ran at once.
 - \* Two calls each, on a laptop that was also rendering video (load 66 to 170). The slowest single replies were 7.7 s (Hindi) and 5.9 s (Gujarati), both after a price.
@@ -28,6 +31,16 @@ agent in Tamil, Telugu, Kannada, Bengali or Gujarati, and no native speaker has 
   gets the price, confirms it and writes the summary in the buyer's language. All 12 searches in the five new languages ended with the right shop and price
   (Tamil and Telugu 3 each, Kannada, Bengali and Gujarati 2 each). The last of each, which was also the tidiest, is the fixture.
 - **Numbers, outside calls:** Bulbul read prices and a 10-digit phone number and Saaras wrote them down, in all eight. Phone numbers were right and are masked, in digits and in words.
+
+### Malayalam, Punjabi and Odia (27 Dec 2026)
+- **The agent keeps its own voice** (`ritu_hi_customer`) in all three, as in Marathi, Hindi and English. The Punjabi lines use the feminine verb
+  ("ਬੋਲ ਰਹੀ ਹਾਂ") to match it; Malayalam and Odia verbs aren't gendered. Shops speak in that language's Bulbul voices (4 Malayalam, 4 Punjabi, 5 Odia).
+- **Prices:** the agent's "₹{n}, is that right?" for 1,350, 2,650 and 4,200, put into words by `call/rupees.py`, said by Bulbul and written down
+  by Saaras: **9 of 9 right** (`scripts/price_round_trip.py`). Saaras labelled 2 of the 3 Punjabi ones Hindi and wrote them in Devanagari,
+  digits right.
+- **Search:** one in each, from a real place in the state, with invented shops (`/api/area`). Each rang the nearest kitchenware shop for a 5 litre
+  pressure cooker: the agent said it is an AI first, the shop answered in the language, the agent read the price back and the verdict was "yes" at the
+  price the shop said (₹2,500, ₹1,450, ₹1,200). One call each, 31 to 45 s.
 
 ## What failed
 **Fixed**
@@ -48,13 +61,22 @@ agent in Tamil, Telugu, Kannada, Bengali or Gujarati, and no native speaker has 
 - 105B once wrote the Kannada for "mosquito" wrongly (ಮಚ್ಚೆ for ಸೊಳ್ಳೆ), 1 time in 3.
 - If a shopkeeper pauses in the middle of a sentence, the agent answers into the pause. It happened in the first call of 2 of 3 Tamil searches, 1 of 3 Telugu
   and 1 of 2 Kannada, all on the busy laptop, and once in `/try` in Bengali. Each still ended right.
-- Short answers are often written in Latin letters ("Haudu, namma hatra ide."), as in Marathi and Hindi.
+- Short answers are often written in Latin letters ("Haudu, namma hatra ide."), as in Marathi and Hindi. Also "Undu." (Malayalam) and "Haan." (Odia).
+- **Odia: the item stayed in English** in the one live search ("5 litre pressure cooker"): 105B wrote the Odia name in Latin letters, and a name
+  in English alone counted as fitting any language. **Fixed** later on 27 Dec: in the eight languages with a name of their own (not Marathi, Hindi or
+  English), a name with none of its script's letters is refused and logged like a mixed one, asked for again, then spelt in the call's letters by
+  Sarvam's transliteration ("drill machine" as டிரில் மெஷின்), then taken from Mayura `formal` (which gave "ପାଞ୍ଚ ଲିଟର ପ୍ରେସର କୁକର";
+  `modern-colloquial` kept it English), and only then English. Not tried in a search, and transliteration of an item's name not tried live.
+- **Odia: the agent asked the shop "ଆଉ କିଛି ସାହାଯ୍ୟ ଦରକାର କି?"** ("do you need any other help?") before saying thanks: its own words, once.
+- **Punjabi: the shop answered only the greeting** first ("ਦੱਸੋ ਕੀ ਚਾਹੀਦਾ ਹੈ?"), so the agent asked again. Then fine.
+- **Malayalam, Punjabi and Odia wording is not checked by anyone who speaks them:** every fixed line is listed in `design/words-to-check-ml-pa-or.md`.
 
-**Not tested:** a person speaking any of the five; dialects; shop noise or a phone line; a shopkeeper who changes language during a call in one of the five;
-the question about looking further away, in the five (it is written for each, and only the tests read it).
+**Not tested:** a person speaking any of the eight; dialects; shop noise or a phone line; a shopkeeper who changes language during a call in one of the eight;
+the question about looking further away, in the eight (it is written for each, and only the tests read it); `/try` in Malayalam, Punjabi or Odia;
+a referral or a second call in those three.
 
 ## For the web app
 `reachable/spoken.py` holds the same list, and the API refuses any other for `lang`, `call_lang` and `buyer_lang`:
 ```ts
-["mr-IN", "hi-IN", "en-IN", "ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN"]
+["mr-IN", "hi-IN", "en-IN", "ta-IN", "te-IN", "kn-IN", "bn-IN", "gu-IN", "ml-IN", "pa-IN", "od-IN"]
 ```

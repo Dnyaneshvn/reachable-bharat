@@ -13,6 +13,7 @@ from reachable import settings
 from reachable.brief import Brief
 from reachable.call.record import CallRecord
 from reachable.call.verdict import NOT_REACHED, Verdict
+from reachable.demo_town.town import shops
 from reachable.runlog import RunLog
 from reachable.search.desk import Desk
 from reachable.search.loop import Lead, Search, begin
@@ -27,6 +28,7 @@ class Says:
     has: bool
     price: int | None = None
     refers: str | None = None
+    says: str | None = None
 
 
 NO, SILENT, BROKEN = Says(False), "silent", "broken"
@@ -69,7 +71,7 @@ class Town:
                 return
             record.status("connected")
             record.agent_turn(record.new_turn(), "AI असिस्टंट बोलतेय. आहे का?", "mr-IN", final=True)
-            record.shop_turn("हो" if does.has else "नाही", "mr-IN", final=True)
+            record.shop_turn(does.says or ("हो" if does.has else "नाही"), "mr-IN", final=True)
             record.record_availability(does.has)
             if does.price:
                 record.record_price(does.price)
@@ -148,6 +150,14 @@ async def test_a_referral_is_rung_next(town: Town) -> None:
     assert (lead.shop.name, lead.source, lead.referred_by) == ("Shinde Traders", "referral", "lead-1")
     types = [e.type for e in town.log.events]
     assert types.index("referral.captured") == len(types) - 1 - types[::-1].index("lead.added") - 1
+
+
+async def test_a_shop_named_is_a_referral_even_when_the_agent_saves_none(town: Town) -> None:
+    named = f"नाही. {shops()['shinde-traders'].name_local} कडे मिळेल, Suyog Mattress मध्ये नाही."
+    script = {"suyog-mattress": Says(False, says=named), "shinde-traders": Says(True, 1350)}
+    assert await town.search(script, budget=1500) == "found"
+    assert town.rang == ["suyog-mattress", "shinde-traders"]
+    assert [e.name for e in town.of("referral.captured")] == ["Shinde Traders"]  # not the shop itself
 
 
 async def test_a_referral_to_a_shop_already_planned_moves_it_up(town: Town) -> None:

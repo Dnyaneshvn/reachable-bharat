@@ -1,0 +1,118 @@
+{
+ "places": [
+  {
+   "id": "osm-n295998158",
+   "name": "Gandhipuram",
+   "area": "Coimbatore",
+   "district": "Coimbatore North",
+   "state": "Tamil Nadu",
+   "lat": 11.018,
+   "lng": 76.968,
+   "language": {
+    "lang": "ta-IN",
+    "state": "Tamil Nadu",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n1585471056",
+   "name": "Gandhipura",
+   "area": null,
+   "district": "Bangalore East",
+   "state": "Karnataka",
+   "lat": 12.971,
+   "lng": 77.755,
+   "language": {
+    "lang": "kn-IN",
+    "state": "Karnataka",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n11202343589",
+   "name": "Gandhipura",
+   "area": null,
+   "district": "Jiran Tehsil",
+   "state": "Madhya Pradesh",
+   "lat": 24.244,
+   "lng": 74.827,
+   "language": {
+    "lang": "hi-IN",
+    "state": "Madhya Pradesh",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n6141654474",
+   "name": "Gandhipuram",
+   "area": null,
+   "district": "Coonoor",
+   "state": "Tamil Nadu",
+   "lat": 11.336,
+   "lng": 76.798,
+   "language": {
+    "lang": "ta-IN",
+    "state": "Tamil Nadu",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n5371864868",
+   "name": "Gandhipuram",
+   "area": null,
+   "district": "Pamarru Mandal",
+   "state": "Andhra Pradesh",
+   "lat": 16.377,
+   "lng": 80.995,
+   "language": {
+    "lang": "te-IN",
+    "state": "Andhra Pradesh",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n13121273870",
+   "name": "Gandhipur",
+   "area": "Gunthaguda",
+   "district": "Boipariguda",
+   "state": "Odisha",
+   "lat": 18.752,
+   "lng": 82.439,
+   "language": {
+    "lang": "hi-IN",
+    "state": "Odisha",
+    "fallback": true,
+    "state_lang": "od-IN"
+   }
+  },
+  {
+   "id": "osm-n9545255692",
+   "name": "Gandhipur",
+   "area": "Benheri",
+   "district": "Bhitarwar Tahsil",
+   "state": "Madhya Pradesh",
+   "lat": 25.841,
+   "lng": 78.169,
+   "language": {
+    "lang": "hi-IN",
+    "state": "Madhya Pradesh",
+    "fallback": false
+   }
+  },
+  {
+   "id": "osm-n9566312313",
+   "name": "Gandhipura",
+   "area": "Kachhi Khedi",
+   "district": "Sarangpur Tahsil",
+   "state": "Madhya Pradesh",
+   "lat": 23.547,
+   "lng": 76.489,
+   "language": {
+    "lang": "hi-IN",
+    "state": "Madhya Pradesh",
+    "fallback": false
+   }
+  }
+ ],
+ "attribution": "© OpenStreetMap contributors"
+}

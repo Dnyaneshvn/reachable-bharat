@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from reachable.anywhere.town import AreaTown
 from reachable.brief import Brief, NeededBy
 from reachable.events import Lang
 
@@ -48,3 +49,6 @@ class SearchOrder(_Frozen):
     text: str = ""  # as typed, to plan again with the answers
     source: Literal["text", "voice", "photo"] = "text"  # how that text came about
     questions: list[Question] = []  # to ask before anything else
+    area: AreaTown | None = None  # a place chosen anywhere: its shops, as `town` names them
+    # Not a buyer at the page but our scheduled agent (`api/service.py`). Nobody watches, nobody answers.
+    started_by: Literal["cowork"] | None = None

@@ -1,0 +1,16 @@
+{
+ "place": {
+  "id": "osm-n1001766995",
+  "name": "Sarasvatipuram",
+  "area": "Mysuru",
+  "district": "Mysuru taluk",
+  "state": "Karnataka",
+  "lat": 12.301,
+  "lng": 76.63,
+  "language": {
+   "lang": "kn-IN",
+   "state": "Karnataka",
+   "fallback": false
+  }
+ }
+}

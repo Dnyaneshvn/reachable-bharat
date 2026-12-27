@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from reachable import settings
+from reachable.api import service
 from reachable.store import Quota, Store
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -42,20 +43,22 @@ def _midnight() -> datetime:
     return datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def _searches() -> Quota:
-    return Quota("demo", settings.SEARCHES_PER_VISITOR, _midnight(), settings.SEARCHES_PER_DAY, _midnight())
+def _searches(visitor: str) -> Quota:
+    # The scheduled agent has its own share. Its searches count towards everybody's day like any other.
+    mine = service.searches_a_day() if service.is_service(visitor) else settings.SEARCHES_PER_VISITOR
+    return Quota("demo", mine, _midnight(), settings.SEARCHES_PER_DAY, _midnight())
 
 
 async def may_plan(store: Store, visitor: str) -> int:
     """Counts a plan. Returns how many searches this visitor can still start today."""
-    left = await store.reserve(_searches(), visitor, None, count=False)
+    left = await store.reserve(_searches(visitor), visitor, None, count=False)
     await store.reserve(Quota("plan", PLANS_PER_VISITOR, _midnight(), None, _midnight()), visitor, None)
     return left
 
 
 async def count_search(store: Store, visitor: str, run_id: str) -> None:
     """Once, however often Start is pressed."""
-    await store.reserve(_searches(), visitor, run_id)
+    await store.reserve(_searches(visitor), visitor, run_id)
 
 
 async def count_dictation(store: Store, visitor: str) -> None:
@@ -73,3 +76,21 @@ async def count_try(store: Store, visitor: str, run_id: str) -> None:
     await store.reserve(
         Quota("try", TRIES_PER_WINDOW, since, settings.TRIES_PER_DAY, _midnight()), visitor, run_id
     )
+
+
+async def count_place_lookup(store: Store, visitor: str) -> None:
+    most = settings.PLACE_LOOKUPS_PER_VISITOR, settings.PLACE_LOOKUPS_PER_DAY
+    await store.reserve(Quota("place", most[0], _midnight(), most[1], _midnight()), visitor, None)
+
+
+async def count_area(store: Store, visitor: str) -> None:
+    quota = Quota("area", settings.AREAS_PER_VISITOR, _midnight(), None, _midnight())
+    await store.reserve(quota, visitor, None)
+
+
+async def count_new_area(store: Store, visitor: str) -> None:
+    """Only when the shops are written: that costs credits. A visitor's own share is the same as for areas."""
+    quota = Quota(
+        "new-area", settings.AREAS_PER_VISITOR, _midnight(), settings.NEW_AREAS_PER_DAY, _midnight()
+    )
+    await store.reserve(quota, visitor, None)

@@ -3,3 +3,5 @@ extend = "../apps/agent/pyproject.toml"
 [lint.per-file-ignores]
 # Mostly dialogue: long lines of speech, and small helpers that read better without annotations.
 "make_fixtures.py" = ["ANN", "E501"]
+# The program the agent runs in Sarvam's sandbox and its instructions are text sent as they are.
+"cowork_setup.py" = ["E501"]

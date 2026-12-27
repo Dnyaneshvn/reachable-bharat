@@ -1,0 +1,136 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 295998158,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "locality",
+    "name": "Gandhipuram",
+    "district": "Ward 51",
+    "city": "Coimbatore",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "641001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.9677744,
+     11.0182714
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 11502544747,
+    "osm_key": "place",
+    "osm_value": "house",
+    "type": "house",
+    "housenumber": "575",
+    "street": "VKK Menon Road, New Siddhapudhur",
+    "district": "Ward 52",
+    "city": "Coimbatore",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "641044",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.972558,
+     11.0182289
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_key": "place",
+    "osm_value": "postcode",
+    "type": "other",
+    "name": "641012",
+    "district": "Ward 50",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "countrycode": "IN",
+    "extent": [
+     76.91604903434138,
+     11.065480906224902,
+     77.00753963799195,
+     10.97509430522013
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.96179498846155,
+     11.020287676923077
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 330080948,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "locality",
+    "name": "Ram Nagar",
+    "district": "Ward 54",
+    "city": "Coimbatore",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "postcode": "641001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.9628953,
+     11.0136544
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_key": "place",
+    "osm_value": "postcode",
+    "type": "other",
+    "name": "641009",
+    "district": "Ward 54",
+    "city": "Coimbatore",
+    "county": "Coimbatore North",
+    "state": "Tamil Nadu",
+    "country": "India",
+    "countrycode": "IN",
+    "extent": [
+     76.91756998288288,
+     11.057797683554687,
+     77.00905812983004,
+     10.967411119581199
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.96331470909091,
+     11.012604472727274
+    ]
+   }
+  }
+ ]
+}

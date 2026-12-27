@@ -125,6 +125,43 @@ async def test_expired_runs_are_refused_and_then_deleted() -> None:
     await store.aclose()
 
 
+async def test_an_area_is_kept_for_a_day_and_replaced(store: Store) -> None:
+    key = f"{secrets.randbelow(90)}.{secrets.randbelow(1000):03d},99.999"  # nowhere real: tests can't collide
+    later = datetime.now(UTC) + timedelta(hours=24)
+    assert await store.read_area(key) is None
+    await store.keep_area(key, {"response": {"id": key, "name": "ପୁରୀ"}, "town": {"shops": []}}, later)
+    assert await store.read_area(key) == {"response": {"id": key, "name": "ପୁରୀ"}, "town": {"shops": []}}
+    await store.keep_area(
+        key, {"response": {"id": key}, "town": {}}, datetime.now(UTC) - timedelta(seconds=1)
+    )
+    assert await store.read_area(key) is None  # the rebuild replaced it, and that one is past its time
+    await store.forget_old()
+    with pytest.raises(ValueError):
+        await FileStore(Path("x")).read_area("../runs")
+
+
+async def test_an_area_goes_to_supabase_as_an_upsert() -> None:
+    seen: list[httpx.Request] = []
+
+    def supabase(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(201) if request.method == "POST" and "rpc" not in request.url.path else (
+            httpx.Response(200, json=None))  # fmt: skip
+
+    store = SupabaseStore("https://x.supabase.co/", "sb_secret_x", httpx.MockTransport(supabase))
+    await store.keep_area("11.018,76.968", {"response": {}, "town": {}}, datetime(2026, 12, 28, tzinfo=UTC))
+    assert await store.read_area("11.018,76.968") is None
+    kept, read = seen
+    assert kept.url.path == "/rest/v1/areas" and kept.url.params["on_conflict"] == "key"
+    assert "merge-duplicates" in kept.headers["prefer"]
+    assert json.loads(kept.content) == {"key": "11.018,76.968", "built": {"response": {}, "town": {}},
+                                        "expires_at": "2026-12-28T00:00:00+00:00"}  # fmt: skip
+    assert read.url.path == "/rest/v1/rpc/read_area" and json.loads(read.content) == {
+        "p_key": "11.018,76.968"
+    }
+    await store.aclose()
+
+
 async def test_the_key_is_sent_where_supabase_wants_it() -> None:
     seen: list[httpx.Request] = []
 

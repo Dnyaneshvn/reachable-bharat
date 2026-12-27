@@ -91,9 +91,17 @@ def test_a_price_is_dropped_when_the_verdict_is_no(record: CallRecord) -> None:
     assert "price_inr" not in events(record, "verdict.set")[0]
 
 
+def test_the_agent_never_asks_for_the_other_shops_number() -> None:
+    """Both referral searches of 2026-12-27 spent a turn on it, and neither shop knew it."""
+    said = prompt.instructions(DEMO)
+    assert "Never ask for its phone number" in said and "ask once for its phone number" not in said
+
+
 def test_referral_without_a_number_is_a_lead(record: CallRecord) -> None:
     connect(record)
-    record.record_referral("Shinde Traders", "शिंदे ट्रेडर्स", "near the ST stand")
+    assert record.record_referral("Shinde Traders", "शिंदे ट्रेडर्स", "near the ST stand") == (
+        "Saved. Don't ask for its phone number. Thank them."
+    )
     record.record_referral("shinde traders")
     assert events(record, "referral.captured") == [
         {"call_id": "call-1", "from_lead_id": "lead-1", "name": "Shinde Traders",

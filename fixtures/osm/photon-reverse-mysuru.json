@@ -1,0 +1,131 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1001766995,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "district",
+    "name": "Sarasvatipuram",
+    "city": "Mysuru",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "570001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.6298055,
+     12.3006471
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_key": "place",
+    "osm_value": "postcode",
+    "type": "other",
+    "name": "570009",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "countrycode": "IN",
+    "extent": [
+     76.58091800333783,
+     12.346977992376962,
+     76.67284613657571,
+     12.256582769973726
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.62688262058823,
+     12.30178045882353
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1001763022,
+    "osm_key": "place",
+    "osm_value": "suburb",
+    "type": "district",
+    "name": "Chamarajapuram",
+    "city": "Mysuru",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "postcode": "570001",
+    "countrycode": "IN"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.6411087,
+     12.2988573
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_key": "place",
+    "osm_value": "postcode",
+    "type": "other",
+    "name": "570023",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "countrycode": "IN",
+    "extent": [
+     76.5789257062635,
+     12.336216506326325,
+     76.67085019142806,
+     12.245821123135302
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.62488849871795,
+     12.291018892307692
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_key": "place",
+    "osm_value": "postcode",
+    "type": "other",
+    "name": "570005",
+    "county": "Mysuru taluk",
+    "state": "Karnataka",
+    "country": "India",
+    "countrycode": "IN",
+    "extent": [
+     76.5927538169442,
+     12.353452385983976,
+     76.68468365701914,
+     12.26305774188742
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.63871929166666,
+     12.308255141666667
+    ]
+   }
+  }
+ ]
+}
