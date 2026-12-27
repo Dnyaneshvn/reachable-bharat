@@ -464,5 +464,12 @@
   "record.lost": "This search couldn't be opened.",
   "list.none.within": "Not found within {price}",
   "app.none.over.one": "One shop has it, but for more than {price}.",
-  "app.none.over.other": "{n} shops have it, but for more than {price}."
+  "app.none.over.other": "{n} shops have it, but for more than {price}.",
+  "notify.time": "Usually a few minutes, about 30 seconds a shop. You can leave this tab.",
+  "notify.ask": "Tell me when it’s done",
+  "notify.on": "We’ll tell you",
+  "notify.found": "{shop} has it, {price}",
+  "notify.found.plain": "{shop} has it",
+  "notify.question": "Reachable has a question for you",
+  "notify.tab.question": "Question"
 }

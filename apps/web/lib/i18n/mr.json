@@ -464,5 +464,12 @@
   "record.lost": "हा शोध उघडता आला नाही.",
   "list.none.within": "{price} च्या आत मिळाले नाही",
   "app.none.over.one": "एका दुकानात आहे, पण {price} पेक्षा जास्त किमतीला.",
-  "app.none.over.other": "{n} दुकानांत आहे, पण {price} पेक्षा जास्त किमतीला."
+  "app.none.over.other": "{n} दुकानांत आहे, पण {price} पेक्षा जास्त किमतीला.",
+  "notify.time": "साधारण काही मिनिटं, एका दुकानाला सुमारे 30 सेकंद. तुम्ही हा टॅब सोडू शकता.",
+  "notify.ask": "झालं की मला कळवा",
+  "notify.on": "आम्ही कळवू",
+  "notify.found": "{shop} कडे आहे, {price}",
+  "notify.found.plain": "{shop} कडे आहे",
+  "notify.question": "रीचेबलला तुम्हाला एक प्रश्न विचारायचा आहे",
+  "notify.tab.question": "प्रश्न"
 }

@@ -10,6 +10,12 @@ export interface Ended {
   parts: string[];
   /** The shop that has it, for "Hear the call". */
   lead?: LeadView | undefined;
+  /** The parts on their own, for a notification that says them in its own order. */
+  price?: number | undefined;
+  km?: string | null | undefined;
+  time?: string | null | undefined;
+  /** Shops that have it for more than the limit. */
+  over?: number | undefined;
 }
 
 /** From the run's start to its end, as recorded. */
@@ -34,13 +40,13 @@ export function endedLine(state: RunState, t: Translate): Ended | null {
       const km = pick?.road_km !== undefined ? roadKm({ road_km: pick.road_km, road_estimate: lead.road_estimate }, t) : roadKm(lead, t);
       // The locality, not the street: "Satara Road, Katraj" is said "Katraj".
       const where = [shopName(lead.shop, t.lang), townName(lead.shop.place.name.split(",").at(-1)!.trim(), t.lang)].filter(Boolean).join(", ");
-      return { kind: "found", lead, parts: [t("list.found"), where, price !== undefined && rupees(price), km, time].filter((p): p is string => Boolean(p)) };
+      return { kind: "found", lead, price, km, time, parts: [t("list.found"), where, price !== undefined && rupees(price), km, time].filter((p): p is string => Boolean(p)) };
     }
   }
   const calls = t("record.calls", { n: state.calls.length });
   // Shops that have it for more than the limit don't make it found: it wasn't found for that much.
   const budget = state.brief?.budget_inr;
-  const over = budget !== undefined && all.some((l) => overLimit(state, l));
-  const head = kind === "stopped" ? t("list.stopped") : over ? t("list.none.within", { price: rupees(budget) }) : t("list.none");
-  return { kind: kind === "stopped" ? "stopped" : "none", parts: [head, calls, time].filter((p): p is string => Boolean(p)) };
+  const over = budget === undefined ? 0 : all.filter((l) => overLimit(state, l)).length;
+  const head = kind === "stopped" ? t("list.stopped") : budget !== undefined && over > 0 ? t("list.none.within", { price: rupees(budget) }) : t("list.none");
+  return { kind: kind === "stopped" ? "stopped" : "none", time, over, parts: [head, calls, time].filter((p): p is string => Boolean(p)) };
 }

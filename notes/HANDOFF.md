@@ -2250,3 +2250,19 @@ Tests: `test_a_verdict_during_the_call_is_only_a_hint`, `test_at_the_end_the_ver
 `test_a_price_only_the_agent_said_does_not_count`, `test_without_a_transcript_the_verdict_stays_unknown` (4 shapes),
 and in `packages/run` "never takes the agent's hint for a verdict". Python **707 passed, 6 skipped**;
 `packages/run` 232; ruff clean. Nothing committed. Still waiting for the migration, the settings and the push.
+
+## frontend-11 (notify): report
+
+Built in `apps/web`, uncommitted:
+- `lib/app/notify.ts` (new): `noticeOf(state, t)` gives the result or the waiting question in the result card's words; `watcher` notifies once, only when the tab is hidden and the run is live (never a replay), sets the tab title ("Found · Reachable", "Not found · Reachable", "Stopped · Reachable", "Question · Reachable") and restores it when the tab is seen. Permission is asked only from the button; the answer is kept in localStorage (`reachable.notify`).
+- `views/app/Tell.tsx` (new): the line "Usually a few minutes, about 30 seconds a shop. You can leave this tab." with "Tell me when it's done", which becomes "We'll tell you". Hidden when denied or unsupported.
+- `views/app/RunPage.tsx` + `.module.css`: the line under the search title (plan, calls, decision), live searches only.
+- `views/AppView.tsx`: `useNotice`; clicking a notification focuses the tab and the question or result.
+- `lib/app/ended.ts`: exposes price, distance, time and the over-limit count.
+- `lib/i18n/{en,mr,hi}.json`: 7 `notify.*` keys.
+- `lib/app/notify.test.ts`: 5 tests.
+
+Departures: Android Chrome is treated as unsupported (it throws on `new Notification` without a service worker), so there's only the tab title there, as on iPhone Safari. There's no running elapsed counter during the search to keep; the result keeps its time.
+
+Checks: typecheck clean, 161 tests pass, `next build` passes.
+Not done: screenshots, the OS notification screenshot and the one live search. The owner asked to push first.

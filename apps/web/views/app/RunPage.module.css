@@ -10,6 +10,13 @@
 .brief h1 { font: 400 1.875rem / 1.28 var(--font-display); text-wrap: balance; }
 .gloss { font-size: var(--text-small); line-height: 1.45; color: var(--ink-2); }
 .limits { margin-top: var(--space-2); font-size: var(--text-small); line-height: 1.5; color: var(--ink-3); }
+/* How long, under the title: quiet, and the one offer beside it. */
+.tell { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); row-gap: var(--space-1); margin-top: var(--space-2); font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
+.tell > span { flex: 0 1 auto; }
+.tell button { min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--sodium); color: var(--ink-1); white-space: nowrap; }
+.tell button:hover { background: var(--ink-700); }
+.tell button:disabled { opacity: 0.6; }
+.tell b { font-weight: 400; color: var(--sodium); white-space: nowrap; }
 .brief[data-small] { padding-block: var(--space-4) var(--space-3); }
 .brief[data-small] .you { top: calc(var(--space-4) + 0.45rem); }
 .brief[data-small] h1 { font-size: 1.25rem; }

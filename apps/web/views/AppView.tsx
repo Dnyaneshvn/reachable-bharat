@@ -12,6 +12,7 @@ import { settle } from "@/lib/app/questions.ts";
 import { useShown } from "@/lib/app/shown.ts";
 import { stageOf } from "@/lib/app/rows.ts";
 import { setFolded, useFolded } from "@/lib/app/fold.ts";
+import { useNotice } from "@/lib/app/notify.ts";
 import { keep, type Kept } from "@/lib/app/searches.ts";
 import { usePhone } from "@/lib/app/use-phone.ts";
 import { round } from "@/lib/app/places.ts";
@@ -36,6 +37,7 @@ import { Place } from "./app/Place.tsx";
 import { Panel } from "./app/Panel.tsx";
 import { Record } from "./app/Record.tsx";
 import { RunPage, type Run } from "./app/RunPage.tsx";
+import { Tell } from "./app/Tell.tsx";
 import css from "./AppView.module.css";
 import { browseShot, workShot } from "./shots.ts";
 
@@ -209,6 +211,14 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
     (el.querySelector<HTMLElement>("[data-focus]") ?? el).focus({ preventScroll: true });
   }, [showing]);
 
+  // Away from the tab, the buyer is told when the search waits for them and when it ends. Never for a replay.
+  useNotice(state, running && !tape && !cut, t, () => {
+    const el = column.current;
+    const at = el?.querySelector<HTMLElement>("[role=alertdialog], [data-focus]") ?? el;
+    at?.scrollIntoView({ block: "nearest" });
+    at?.focus({ preventScroll: true });
+  });
+
   const taken = tape ? tape.kept?.taken ?? [] : live.taken;
   const you = state.leads.find((l) => taken.includes(l.lead_id) && state.calls.some((c) => c.lead_id === l.lead_id));
   // Every live search is in the demo town. The older recordings are invented from end to end, and say so.
@@ -374,6 +384,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
           </nav>
           <RunPage
             run={run} stage={stage} onChange={back} onAgain={back} onRecord={() => setRecord({ events: state.events, voices })} t={t}
+            tell={tape ? undefined : <Tell t={t} />}
             honest={{ plan: t(demo ? "app.demo.plan" : "recorded"), live: t(demo ? "app.demo.live" : "recorded"), result: you ? t("app.demo.you", { shop: shopName(you.shop, lang) }) : t(demo ? "app.demo" : "recorded") }}
           />
           {tape && stage === "live" && running && (

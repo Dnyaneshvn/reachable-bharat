@@ -70,6 +70,8 @@ interface Props {
   onAgain(): void;
   /** Opens the whole record of this search. */
   onRecord?(): void;
+  /** How long it takes, and the offer to say when it's done: a live search only. */
+  tell?: ReactNode;
   t: Translate;
 }
 
@@ -77,7 +79,7 @@ interface Props {
  * A search on one page of the notebook. Every shop is a line on the same thread: the plan is the lines, a call opens one
  * of them, and the question stands where the thread stops. Only the result is a new page.
  */
-export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, t }: Props) {
+export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, tell, t }: Props) {
   const { state, hitch } = run;
   if (stage === "reading") return <div className={css.reading} data-focus="" tabIndex={-1}><Pausing>{t("app.reading")}</Pausing></div>;
   if (stage === "asking" && run.asking) return (
@@ -89,7 +91,7 @@ export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, t }: 
   if (stage === "result") return <Result {...{ state, onAgain, onRecord, t }} shown={run.shown} voices={run.voices} honest={honest.result} />;
   return (
     <section className={css.run} data-stage={stage}>
-      <Brief state={state} small={stage !== "plan"} honest={honest.live} t={t} />
+      <Brief state={state} small={stage !== "plan"} honest={honest.live} tell={tell} t={t} />
       <Shops run={run} stage={stage} t={t} />
       {stage === "plan" && (
         <div className={css.plan}>
@@ -111,7 +113,7 @@ export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, t }: 
 }
 
 /** What it is looking for, in the words the shops will hear, with English under them. */
-function Brief({ state, small, honest, t }: { state: RunState; small: boolean; honest: string; t: Translate }) {
+function Brief({ state, small, honest, tell, t }: { state: RunState; small: boolean; honest: string; tell?: ReactNode; t: Translate }) {
   const { brief } = state;
   if (!brief) return null;
   const { area } = brief;
@@ -125,6 +127,7 @@ function Brief({ state, small, honest, t }: { state: RunState; small: boolean; h
         {brief.budget_inr !== undefined && <span className={css.limit}> · {t("brief.budget", { price: rupees(brief.budget_inr) })}</span>}
       </h1>
       {t.lang !== "en" && brief.item_en && brief.item_en !== brief.item && <p lang="en" className={css.gloss}>{brief.item_en}</p>}
+      {tell}
       {/* Calls are never shown without saying who answers them. */}
       {small && <p className={css.honest}>{honest}</p>}
       {!small && <p className={css.limits}>

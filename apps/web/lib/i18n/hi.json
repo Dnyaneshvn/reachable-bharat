@@ -464,5 +464,12 @@
   "record.lost": "यह खोज खुल नहीं सकी।",
   "list.none.within": "{price} के अंदर नहीं मिला",
   "app.none.over.one": "एक दुकान में है, पर {price} से ज़्यादा में।",
-  "app.none.over.other": "{n} दुकानों में है, पर {price} से ज़्यादा में।"
+  "app.none.over.other": "{n} दुकानों में है, पर {price} से ज़्यादा में।",
+  "notify.time": "आम तौर पर कुछ मिनट, एक दुकान पर लगभग 30 सेकंड। आप यह टैब छोड़ सकते हैं।",
+  "notify.ask": "हो जाए तो मुझे बताएँ",
+  "notify.on": "हम बता देंगे",
+  "notify.found": "{shop} के पास है, {price}",
+  "notify.found.plain": "{shop} के पास है",
+  "notify.question": "रीचेबल को आपसे एक सवाल पूछना है",
+  "notify.tab.question": "सवाल"
 }
