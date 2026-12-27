@@ -8,7 +8,8 @@ import { Mark } from "@/components/Mark.tsx";
 import { Camera, Thumb, useShow, Which } from "@/components/Show.tsx";
 import { Mic, TimeLine, useSpeak } from "@/components/Speak.tsx";
 import type { Limits as Values } from "@/lib/app/limits.ts";
-import { LANG_NAME, rupees, shopName, townName, type Translate, type UiLang } from "@/lib/i18n/index.ts";
+import { messages, rupees, shopName, townName, type MessageKey, type Translate } from "@/lib/i18n/index.ts";
+import type { RealShop } from "@/lib/app/places.ts";
 import type { Town } from "@/lib/app/towns.ts";
 import { HAS_API, type Source } from "@/lib/live/api.ts";
 import type { SearchProblem } from "@/lib/live/use-search.ts";
@@ -17,14 +18,18 @@ import { listed } from "@/lib/run/listed.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
+import { callsLine, langName } from "./Place.tsx";
 
 /** What the buyer wants, as they left it. */
-export interface Wanted { text: string; limits: Values; speaks: UiLang; source?: Source }
+/** `speaks`: the language the shops are called in, two letters. */
+export interface Wanted { text: string; limits: Values; speaks: string; source?: Source }
 
 /** Longer than a title, shorter than the 1,000 characters the API takes. */
 const MAX_TEXT = 300;
 // Marathi first: the town speaks it.
-const SPOKEN: UiLang[] = ["mr", "hi", "en"];
+const SPOKEN = ["mr", "hi", "en"];
+/** A place's own language first, then the two everybody can be called in. */
+export const spokenAt = (town: Town) => (town.place ? [...new Set([town.lang.slice(0, 2), "hi", "en"])] : SPOKEN);
 const PLAYS = { net: "phaltan-net-found", walker: "phaltan-widen", geyser: "phaltan-declined" } as const;
 
 interface Props {
@@ -38,11 +43,27 @@ interface Props {
   /** There is more than one to choose from. */
   choice: boolean;
   onWatch(id: string): void;
+  /** Real shops: shown, never called. The search can't start then. */
+  real?: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode } | undefined;
+  /** A place chosen anywhere whose area isn't in: its shops don't exist yet, so the search can't start. `note`: the id
+   * of the line that says why. */
+  waiting?: { note: string } | undefined;
+  /** The place line, which opens the picker; Demo · Real shops beside the call language; the area's line. */
+  where?: ReactNode;
+  switcher?: ReactNode;
+  status?: ReactNode;
   t: Translate;
 }
 
+/** "Calls in Tamil", in the language chosen in the settings. Why it is Hindi, when that is the place's own reason. */
+export function callsIn(town: Town, speaks: string, t: Translate) {
+  return town.place && speaks === town.lang.slice(0, 2) ? callsLine(town, t) : t("place.calls", { lang: langName(speaks, t.lang) });
+}
+
+const EXAMPLES = ["start.example.1", "start.example.2", "start.example.3"] as const;
+
 /** The first page: the question, its limits, and the language the shops are called in. */
-export function Ask({ wanted, onChange, onFind, problem, recordings, town, choice, onWatch, t }: Props) {
+export function Ask({ wanted, onChange, onFind, problem, recordings, town, choice, onWatch, real, waiting, where, switcher, status, t }: Props) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [empty, setEmpty] = useState(false);
   const instead = useRef<HTMLDivElement>(null);
@@ -72,7 +93,7 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
   const note = empty ? t("app.empty") : speak.note ?? place;
   const find = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || waiting) return;
     if (wanted.text.trim()) return onFind();
     setEmpty(true);
     field.current?.focus();
@@ -80,10 +101,15 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
   // The one that is about what they asked for comes first.
   const wishFor = wish.plays && PLAYS[wish.plays];
   const watch = listed(recordings).toSorted((a, b) => Number(b.id === wishFor) - Number(a.id === wishFor));
+  if (real) return (
+    <div className={css.ask}>
+      <div className={css.where}>{where}{switcher}</div>
+      <RealAsk {...real} place={town.from} t={t} />
+    </div>
+  );
   return (
     <form className={css.ask} onSubmit={find} noValidate {...(HAS_API && !busy && show.drop)}>
-      <i className={css.you} aria-hidden="true" />
-      <h1><label htmlFor="need">{t("app.question")}</label></h1>
+      <h1><label htmlFor="need">{t("start.title")}</label></h1>
       <div className={css.field} data-listening={speak.phase === "listening" || undefined} data-over={show.over || undefined}>
         <Thumb show={show} t={t} />
         <Growing
@@ -97,17 +123,14 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
       {/* Says how long a photo is kept before the first one is taken, not after. */}
       {HAS_API && <p id="photo-note" className={css.keeps} data-now={show.quiet ? undefined : ""} role="status">{show.note}</p>}
       <Which show={show} t={t} />
+      <div className={css.where}>{where}<p className={css.calls}>{callsIn(town, wanted.speaks, t)}</p>{switcher}</div>
+      {status}
       <Limits value={wanted.limits} onChange={(limits) => onChange({ ...wanted, limits })} t={t} />
-      <fieldset className={css.speaks}>
-        <legend>{t("app.speaks")}</legend>
-        {SPOKEN.map((l) => (
-          <label key={l} lang={l}>
-            <input type="radio" name="speaks" value={l} checked={l === wanted.speaks} onChange={() => onChange({ ...wanted, speaks: l })} />
-            {LANG_NAME[l]}
-          </label>
-        ))}
-      </fieldset>
-      <div className={css.go}><Button type="submit" disabled={busy}>{t("app.find")}</Button></div>
+      <div className={css.go}><Button type="submit" disabled={busy || Boolean(waiting)} aria-describedby={waiting?.note}>{t("app.find")}</Button></div>
+      <p className={css.examples}>
+        <span>{t("start.examples")}</span>
+        {EXAMPLES.map((key) => <button key={key} type="button" onClick={() => type(t(key))}>{t(key)}</button>)}
+      </p>
       <div ref={instead}>
       <div role="alert" className={css.trouble}>
         {problem?.kind === "detail" ? <><p>{t("app.trouble.detail")}</p><p className={css.asked}>{problem.question}</p></>
@@ -125,6 +148,48 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
       )}
       </div>
     </form>
+  );
+}
+
+/** The contract's kinds have names; anything newer is shown as it came. */
+export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.en, `kind.${kind}`) ? t(`kind.${kind}` as MessageKey) : kind);
+
+/** Real shops mode: what is next first, then the search that can't start yet, the way back to the demo, and the shops.
+ * Nothing to type: there is no search to run here. `status`: the area still coming, or its roads missing. */
+export function RealAsk({ shops, onDemo, status, place, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; t: Translate }) {
+  return (
+    <div className={css.realAsk}>
+      <p className={css.next}><b>{t("real.next")}</b> {t("real.until")}</p>
+      <div className={css.go}>
+        <Button type="button" disabled>{t("real.button")}</Button>
+        <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
+      </div>
+      {status}
+      <RealShops shops={shops} place={place} t={t} />
+    </div>
+  );
+}
+
+/** What OpenStreetMap knows of the shops round a place: name, kind and how far. Nothing they said, because nobody asked. */
+export function RealShops({ shops, place, t }: { shops: RealShop[] | null | undefined; place: string; t: Translate }) {
+  // Still coming: the page says so above.
+  if (shops === undefined) return null;
+  if (!shops) return <p className={css.real} role="status">{t("real.failed")}</p>;
+  return (
+    <section className={css.real} aria-label={t("real.list", { place })}>
+      {shops.length === 0 ? <p>{t("real.none")}</p> : (
+        <ol className={css.shops}>
+          {shops.map((s) => (
+            <li key={s.id}>
+              <span>{s.name_local ?? s.name}{s.name_local && <small lang="en">{s.name}</small>}</span>
+              <span>{kindName(s.kind, t)}</span>
+              <span>{t("km.about", { km: s.road_km })}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className={css.osm} lang="en"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+    </section>
   );
 }
 

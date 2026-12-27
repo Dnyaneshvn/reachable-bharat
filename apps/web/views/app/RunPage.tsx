@@ -1,7 +1,7 @@
 "use client";
 
 import { leads, openProposal, type RunState } from "@reachable/run";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button.tsx";
 import { Ledger } from "@/components/Ledger.tsx";
 import { Mark } from "@/components/Mark.tsx";
@@ -14,16 +14,17 @@ import { VoiceNote } from "@/components/VoiceNote.tsx";
 import { Waveforms } from "@/components/Waveforms.tsx";
 import { named, rows, type Row, type Stage } from "@/lib/app/rows.ts";
 import type { ShownChoice } from "@/lib/app/shown.ts";
-import { rupees, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
+import { roadKm, rupees, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import { question } from "@/lib/run/ask.ts";
 import { isSynthetic } from "@/lib/run/flags.ts";
-import { answerOf, overLimit, unpriced } from "@/lib/run/outcome.ts";
+import { answerOf, overLimit, unpriced, withinLimit } from "@/lib/run/outcome.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import type { Levels } from "@/lib/run/levels.ts";
 import type { Voices } from "@/lib/run/voices.ts";
 import { phase } from "@/lib/run/phase.ts";
 import { markSeed } from "@/scene/model.ts";
-import { Listen } from "./Listen.tsx";
+import { endedLine } from "@/lib/app/ended.ts";
+import { Listen, Playback } from "./Listen.tsx";
 import { Questions, type Asking } from "./Questions.tsx";
 import css from "./RunPage.module.css";
 
@@ -67,6 +68,8 @@ interface Props {
   honest: { plan: string; live: string; result: string };
   onChange(): void;
   onAgain(): void;
+  /** Opens the whole record of this search. */
+  onRecord?(): void;
   t: Translate;
 }
 
@@ -74,7 +77,7 @@ interface Props {
  * A search on one page of the notebook. Every shop is a line on the same thread: the plan is the lines, a call opens one
  * of them, and the question stands where the thread stops. Only the result is a new page.
  */
-export function RunPage({ run, stage, honest, onChange, onAgain, t }: Props) {
+export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, t }: Props) {
   const { state, hitch } = run;
   if (stage === "reading") return <div className={css.reading} data-focus="" tabIndex={-1}><Pausing>{t("app.reading")}</Pausing></div>;
   if (stage === "asking" && run.asking) return (
@@ -83,7 +86,7 @@ export function RunPage({ run, stage, honest, onChange, onAgain, t }: Props) {
       {hitch && <p role="alert" className={css.hitch}>{hitch}</p>}
     </>
   );
-  if (stage === "result") return <Result {...{ state, onAgain, t }} shown={run.shown} voices={run.voices} honest={honest.result} />;
+  if (stage === "result") return <Result {...{ state, onAgain, onRecord, t }} shown={run.shown} voices={run.voices} honest={honest.result} />;
   return (
     <section className={css.run} data-stage={stage}>
       <Brief state={state} small={stage !== "plan"} honest={honest.live} t={t} />
@@ -116,13 +119,16 @@ function Brief({ state, small, honest, t }: { state: RunState; small: boolean; h
     <header className={css.brief} data-small={small || undefined}>
       <i className={css.you} aria-hidden="true" />
       {!small && <p className={css.kicker}>{t("brief.title")}</p>}
-      <h1 lang={state.started?.buyer_lang}>{brief.item}</h1>
-      {brief.item_en && brief.item_en !== brief.item && <p lang="en" className={css.gloss}>{brief.item_en}</p>}
+      {/* What was typed at the start, become the page's title: "750 W drill · up to ₹3,000". */}
+      <h1 lang={t.lang === "en" && brief.item_en ? "en" : state.started?.buyer_lang}>
+        {(t.lang === "en" && brief.item_en) || brief.item}
+        {brief.budget_inr !== undefined && <span className={css.limit}> · {t("brief.budget", { price: rupees(brief.budget_inr) })}</span>}
+      </h1>
+      {t.lang !== "en" && brief.item_en && brief.item_en !== brief.item && <p lang="en" className={css.gloss}>{brief.item_en}</p>}
       {/* Calls are never shown without saying who answers them. */}
       {small && <p className={css.honest}>{honest}</p>}
       {!small && <p className={css.limits}>
-        {[...brief.must_have, brief.budget_inr !== undefined && t("brief.budget", { price: rupees(brief.budget_inr) }),
-          t("brief.area", { km: area.radius_km, place: townName(area.name, t.lang) })].filter(Boolean).join(" · ")}
+        {[...brief.must_have, t("brief.area", { km: area.radius_km, place: townName(area.name, t.lang) })].filter(Boolean).join(" · ")}
       </p>}
     </header>
   );
@@ -144,7 +150,7 @@ function Shops({ run, stage, t }: { run: Run; stage: Stage; t: Translate }) {
   return (
     <ol ref={list} className={css.shops} aria-label={t("app.shops")}>
       {all.map((row, i) => (
-        <li key={row.lead.lead_id} data-when={row.when} data-status={row.when === "now" ? row.call?.status ?? "dialing" : undefined} data-verdict={row.when === "past" ? row.lead.verdict?.has_item ?? "unknown" : undefined} aria-current={row.when === "now" || undefined}>
+        <li key={row.lead.lead_id} data-when={row.when} data-status={row.when === "now" ? row.call?.status ?? "dialing" : undefined} data-verdict={row.when === "past" ? row.lead.verdict?.has_item ?? "unknown" : undefined} data-over={(row.when === "past" && overLimit(state, row.lead)) || undefined} aria-current={row.when === "now" || undefined}>
           <span className={css.n} aria-hidden="true">{i + 1}</span>
           {row.when === "now" ? <Call run={run} row={row} t={t} /> : <Folded {...{ row, run, stage, t }} free={!waiting} />}
         </li>
@@ -166,7 +172,7 @@ function Folded({ row, run, stage, free, t }: { row: Row; run: Run; stage: Stage
   const { shop, verdict } = lead;
   const over = overLimit(run.state, lead);
   const mine = run.live?.taken.includes(lead.lead_id);
-  const where = [shop.place.name, lead.road_km !== undefined && `${lead.road_km} km`].filter(Boolean).join(" · ");
+  const where = [shop.place.name, roadKm(lead, t)].filter(Boolean).join(" · ");
   return (
     <>
       <span className={css.mark}><Mark small seed={markSeed(lead.run, shop.id)} look={when === "past" ? verdict?.has_item ?? "unknown" : "empty"} /></span>
@@ -207,7 +213,7 @@ function Call({ run, row, t }: { run: Run; row: Row; t: Translate }) {
           {judged?.p_yes != null && <span>{t("call.sure")}: {Math.round(judged.p_yes * 100)}%</span>}
         </p>
         <h2 className={css.name}><ShopName shop={lead.shop} lang={t.lang} /></h2>
-        <p>{[lead.shop.place.name, lead.road_km !== undefined && `${lead.road_km} km`].filter(Boolean).join(" · ")}</p>
+        <p>{[lead.shop.place.name, roadKm(lead, t)].filter(Boolean).join(" · ")}</p>
         {from && <p>{t("call.referredBy", { shop: shopName(from.shop, t.lang) })}</p>}
       </div>
       <div className={css.talk}>
@@ -254,10 +260,30 @@ function Gate({ run, t }: { run: Run; t: Translate }) {
   );
 }
 
-function Result({ state, voices, shown, honest, onAgain, t }: { state: RunState; voices?: Voices | null | undefined; shown: ShownChoice; honest: string; onAgain(): void; t: Translate }) {
+/** The answer first: who has it, for how much, how far, and how long it took. Then the call, and everything. */
+function Outcome({ state, voices, shown, onRecord, t }: { state: RunState; voices?: Voices | null | undefined; shown: ShownChoice; onRecord?: (() => void) | undefined; t: Translate }) {
+  const [hearing, setHearing] = useState(false);
+  const ended = endedLine(state, t);
+  if (!ended) return null;
+  const call = ended.lead && state.calls.findLast((c) => c.lead_id === ended.lead!.lead_id && c.turns.length > 0);
+  return (
+    <header className={css.outcome} data-end={ended.kind}>
+      <h1>{ended.parts.map((p, i) => <span key={p} data-long={p.length > 18 || undefined}>{i > 0 && <i aria-hidden="true"> · </i>}{p}</span>)}</h1>
+      <div className={css.ways}>
+        {call && <button type="button" aria-expanded={hearing} onClick={() => setHearing(!hearing)}>{t(hearing ? "result.hear.close" : "result.hear")}</button>}
+        {onRecord && <button type="button" onClick={onRecord}>{t("result.all")}</button>}
+      </div>
+      {hearing && call && <Playback events={state.events} callId={call.call_id} voices={voices} shown={shown} t={t} />}
+    </header>
+  );
+}
+
+function Result({ state, voices, shown, honest, onAgain, onRecord, t }: { state: RunState; voices?: Voices | null | undefined; shown: ShownChoice; honest: string; onAgain(): void; onRecord?: (() => void) | undefined; t: Translate }) {
   const all = leads(state);
   const called = all.filter((l) => state.calls.some((c) => c.lead_id === l.lead_id));
-  const found = called.some((l) => l.verdict?.has_item === "yes");
+  // Found is within the limit. A shop that has it for more is told as that, in amber, never as found.
+  const found = called.some((l) => withinLimit(state, l));
+  const over = called.filter((l) => overLimit(state, l)).length;
   const refused = state.proposals.findLast((p) => p.accepted === false);
   const listen = (leadId: string, shop: string) => {
     // Its latest call that somebody answered: a shop can be called twice.
@@ -281,11 +307,14 @@ function Result({ state, voices, shown, honest, onAgain, t }: { state: RunState;
   );
   return (
     <section className={css.result} data-focus="" tabIndex={-1}>
+      <Outcome state={state} voices={voices} shown={shown} onRecord={onRecord} t={t} />
       {!found && (
         // A shop that never answered may well have it, so "nobody" is only for when everybody said no.
         <div className={css.none}>
-          <h1>{state.ended?.reason === "stopped" ? t("app.halted") : none === called.length ? t("app.none")
-            : [t("app.none.unsure"), silent > 0 && t.count("app.none.silent", silent)].filter(Boolean).join(" · ")}</h1>
+          <p className={css.why}>{state.ended?.reason === "stopped" ? t("app.halted")
+            : over > 0 && state.brief?.budget_inr !== undefined ? t.count("app.none.over", over, { price: rupees(state.brief.budget_inr) })
+            : none === called.length ? t("app.none")
+            : [t("app.none.unsure"), silent > 0 && t.count("app.none.silent", silent)].filter(Boolean).join(" · ")}</p>
           <p>
             {[none > 0 && (farther ? t.count("app.none.no", none) : t.count("gate.no", none, { from })), silent > 0 && t.count("gate.unreached", silent), unsaid > 0 && t.count("app.none.unsaid", unsaid),
               refused?.to_area && t("gate.declined", { to: townName(refused.to_area.name, t.lang) })].filter(Boolean).join(" ")}
@@ -297,7 +326,7 @@ function Result({ state, voices, shown, honest, onAgain, t }: { state: RunState;
         <div className={css.short}>
           <ol className={css.shops}>
             {rows(state).filter((r) => r.call).map((r) => (
-              <li key={r.lead.lead_id} data-when="past" data-verdict={r.lead.verdict?.has_item ?? "unknown"}>
+              <li key={r.lead.lead_id} data-when="past" data-verdict={r.lead.verdict?.has_item ?? "unknown"} data-over={overLimit(state, r.lead) || undefined}>
                 <span className={css.mark}><Mark small seed={markSeed(r.lead.run, r.lead.shop.id)} look={r.lead.verdict?.has_item ?? "unknown"} /></span>
                 <div className={css.who}><p className={css.name}><ShopName shop={r.lead.shop} lang={t.lang} /></p>{listen(r.lead.lead_id, shopName(r.lead.shop, t.lang))}</div>
                 <p className={css.word}>{t(`verdict.${answerOf(state, r.lead)}`)}</p>

@@ -49,3 +49,9 @@
   .open h2 { font-size: 1.3125rem; }
 }
 @media (prefers-reduced-motion: reduce) { .sentence b[data-new], .open, .wait p { animation: none; } }
+
+/* Each question a card on the page, the open one marked in the agent's amber. No shadow: a hairline and the ground. */
+.list > li:not(.wait) { margin: var(--space-2) var(--right) 0 calc(var(--text) - var(--space-4)); padding: var(--space-3) var(--space-4); border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink-800) 92%, transparent); }
+.list > li:not(.wait)::after { display: none; }
+.list > li[data-open] { border-color: color-mix(in srgb, var(--sodium) 40%, var(--hair)); border-left: 2px solid var(--sodium); padding-block: var(--space-3) var(--space-4); }
+.list > li:not(.wait) .n { left: calc(var(--number) - var(--text) + var(--space-4)); }

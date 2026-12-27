@@ -4,8 +4,10 @@ import { leads, type RunState, type Speaker } from "@reachable/run";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import { project } from "@/lib/map/project.ts";
-import { loadRegion, loadTown, loadWeb, webOf, type PlaceName } from "@/lib/map/load.ts";
+import { inScene, NO_STREETS } from "@/lib/map/area.ts";
+import { loadRegion, loadTown, loadWeb, webOf, type PlaceName, type TownData } from "@/lib/map/load.ts";
 import { MAPPED, PUNE_AREAS, TOWN_REACH, townAt, type TownId } from "@/lib/map/towns.ts";
+import { markSeed } from "@/scene/model.ts";
 import { sceneModel, type SceneModel } from "@/scene/model.ts";
 import { arrange, type Before, type Box, type Layout, type Size } from "@/scene/labels.ts";
 import type { Hosted } from "@/scene/host.tsx";
@@ -45,7 +47,21 @@ interface Props {
   onArrive?(): void;
   /** What to call the place the calls are for. "You", unless the reader is playing someone else. */
   origin?: string;
+  /** A place chosen anywhere in India: its roads, from `/api/area`, where `sky.home` isn't in a town. */
+  area?: { id: string; map: (TownData & { origin: { lat: number; lng: number } }) | null } | undefined;
+  /** Shops to show round the place before any search: the invented ones, or the real ones. Never called. */
+  pins?: readonly Pin[] | undefined;
   t: Translate;
+}
+
+export interface Pin {
+  id: string;
+  name: string;
+  name_local?: string | undefined;
+  lat: number;
+  lng: number;
+  /** Written beside the name, e.g. "Simulated". */
+  tag?: string | undefined;
 }
 
 export interface Sky {
@@ -56,6 +72,8 @@ export interface Sky {
   fly: boolean;
   /** The map lies under the whole page, and this much of it is covered, in pixels. Null: nothing is. */
   covered: (() => { right: number; bottom: number }) | null;
+  /** Changes when what covers the map changes without the map changing size: then it is fitted again. */
+  cover?: string | undefined;
 }
 
 /** Seconds from there to the street. Calls don't wait for it. */
@@ -77,7 +95,7 @@ const isPhone = (width: number) => width < 760;
 /** Once is enough: whoever comes back from another page finds the town as they left it. */
 let fallen = false;
 
-export function TownView({ state, speaking, loud = null, frame, held = false, asleep = false, dim = false, flow = true, wide = false, start = "phaltan", still, hero = false, picture = "poster", fall = false, sky, onArrive, origin, t }: Props) {
+export function TownView({ state, speaking, loud = null, frame, held = false, asleep = false, dim = false, flow = true, wide = false, start = "phaltan", still, hero = false, picture = "poster", fall = false, sky, onArrive, origin, area, pins, t }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -89,16 +107,23 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
   const [places, setPlaces] = useState<PlaceName[]>([]);
   const up = sky?.up ?? false;
   const home = sky?.home;
-  const here = (home && townAt(home)) ?? start;
+  const inTown = home && townAt(home);
+  /** A town's id, or a chosen place's. */
+  const here: string = inTown ?? (home && area ? area.id : start);
+  const placed = area && here === area.id ? area : null;
   /** What this map has already, or is getting. */
   const has = useRef(new Set<string>());
   const model = useMemo(() => {
     const seen = sceneModel(state, speaking);
     // From up there a street is less than a pixel. Shops wait for the ground.
-    return up && home ? { ...seen, origin: flat(home), shops: [], threads: [], active: null } : !state.started && home ? { ...seen, origin: flat(home) } : seen;
-  }, [state, speaking, up, home]);
-  const now = useRef({ model, frame, onArrive, sky, here });
-  now.current = { model, frame, onArrive, sky, here };
+    if (up && home) return { ...seen, origin: flat(home), shops: [], threads: [], active: null };
+    if (state.started || !home) return seen;
+    const marks = (pins ?? []).map((p) => ({ id: p.id, seed: markSeed(here, p.id), name: p.name, ...flat(p), state: "unreached" as const, approx: false }));
+    return { ...seen, origin: flat(home), shops: marks };
+  }, [state, speaking, up, home, pins, here]);
+  const refit = useRef<(() => void) | null>(null);
+  const now = useRef({ model, frame, onArrive, sky, here, placed });
+  now.current = { model, frame, onArrive, sky, here, placed };
   /** No map: the pictures fade into each other, and nobody else says when. */
   const [failed, setFailed] = useState(false);
   useEffect(() => { if (failed && !up) now.current.onArrive?.(); }, [failed, up]);
@@ -164,12 +189,14 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       const calm = still || matchMedia(calmQuery).matches;
       // Whoever opens the page further down isn't here for the flight.
       const falls = typeof fall === "number" || (fall && !calm && !fallen && scrollY < 40);
-      const { here } = now.current;
-      has.current = new Set([here]);
+      const { here, placed } = now.current;
+      const known = isTown(here);
+      // A place's roads may still be on their way. Then they come in later, like another town's.
+      has.current = new Set(known || placed ? [here] : []);
       const [scene, data, globe, web] = await Promise.all([
-        import("@/scene/host.tsx"), loadTown(here),
+        import("@/scene/host.tsx"), known ? loadTown(here) : streetsOf(placed),
         falls || now.current.sky?.up ? import("@/scene/globe.ts").then(({ Globe }) => Globe.load()) : null,
-        hero ? loadWeb(here) : null,
+        hero && known ? loadWeb(here) : null,
       ]);
       const el = canvas.current;
       const host = box.current;
@@ -204,10 +231,10 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
         // A resized canvas is empty until it is drawn, and this comes just before the page is painted.
         if (now.current.sky) town.now();
       };
-      if (hero) town.addStreets(flat(MAPPED[here]), new scene.Roads(data));
-      if (globe && web) {
+      if (hero && data.roads.length > 0) town.addStreets(centreOf(here, placed), new scene.Roads(data));
+      if (globe) town.addSky(globe);
+      if (globe && web && isTown(here)) {
         has.current.add(webOf(here));
-        town.addSky(globe);
         town.addWeb(web);
       }
       if (now.current.sky) made.resize(host.clientWidth, host.clientHeight, now.current.sky.covered?.());
@@ -218,6 +245,7 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       if (now.current.sky?.up && globe) town.orbit(flat(now.current.sky.home));
       if (falls) town.fall(typeof fall === "number" ? fall : undefined);
       else arrive();
+      refit.current = fit;
       observer = new ResizeObserver(fit);
       observer.observe(host);
       setTown(town);
@@ -236,9 +264,12 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       gone = true;
       (window.cancelIdleCallback ?? clearTimeout)(handle);
       observer?.disconnect();
+      refit.current = null;
       made?.close();
     };
   }, [still, flow, hero, fall, putLabels]);
+
+  useLayoutEffect(() => { refit.current?.(); }, [sky?.cover]);
 
   // Up and down between India and the town.
   useLayoutEffect(() => {
@@ -261,9 +292,10 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
     if (up) {
       if (before === true) return town.orbit(flat(home));
       if (before === null) return;
-      const web = webOf(now.current.here);
-      globe.current ??= Promise.all([import("@/scene/globe.ts").then(({ Globe }) => Globe.load()), has.current.has(web) ? null : loadWeb(now.current.here)]).then(([g, roads]) => {
-        has.current.add(web);
+      const there = now.current.here;
+      const web = isTown(there) ? webOf(there) : null;
+      globe.current ??= Promise.all([import("@/scene/globe.ts").then(({ Globe }) => Globe.load()), !web || has.current.has(web) ? null : loadWeb(there as TownId)]).then(([g, roads]) => {
+        if (web) has.current.add(web);
         town.addSky(g);
         if (roads) town.addWeb(roads);
       });
@@ -312,7 +344,7 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
   }, [town, hero, still]);
 
   // The towns this search is in or may get to. A map that was once here stays: nothing below has to be undone.
-  const road = wide && here !== "pune";
+  const road = wide && isTown(here) && here !== "pune";
   useEffect(() => {
     if (!town) return;
     /** Once each, and again after a failure. */
@@ -325,7 +357,14 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       });
     };
     const roads = () => import("@/scene/host.tsx").then(({ Roads }) => Roads);
-    for (const id of road ? [here, "phaltan", "baramati"] as const : [here]) {
+    if (!isTown(here)) {
+      // A place's map is drawn once it has come. Without streets there is nothing to add.
+      if (placed) once(here, async () => {
+        const [data, Roads] = [streetsOf(placed), await roads()];
+        if (hero && data.roads.length > 0) town.addStreets(centreOf(here, placed), new Roads(data));
+        await town.addTown(data);
+      });
+    } else for (const id of road ? [here, "phaltan", "baramati"] as const : [here]) {
       once(id, async () => {
         const [data, Roads] = await Promise.all([loadTown(id), roads()]);
         if (hero) town.addStreets(flat(MAPPED[id]), new Roads(data));
@@ -341,7 +380,7 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       setPlaces((all) => [...all, ...region.places.filter((p) => p.town || p.mr)]);
     });
     if (here === "pune") once("areas", async () => setPlaces((all) => [...all, ...AREAS]));
-  }, [town, here, road, hero, sky]);
+  }, [town, here, placed, road, hero, sky]);
   useEffect(() => { town?.name(places); }, [town, places]);
 
   useEffect(() => {
@@ -387,6 +426,12 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
         {places.map((p, i) => (
           <li key={`place-${i}`} ref={label(`place-${i}`)} className={css.place} data-town={p.town || undefined} data-area={p.area}><span>{p.town || p.area ? townName(p.en, t.lang) : p[t.lang] ?? p.en}</span></li>
         ))}
+        {!up && !state.started && pins?.map((p) => (
+          <li key={p.id} ref={label(p.id)} className={css.shop} data-state="unreached">
+            <i />
+            <span><ShopName shop={{ name: p.name, ...(p.name_local && { name_local: p.name_local }) }} lang={t.lang} />{p.tag && <em className={css.tag}>{p.tag}</em>}</span>
+          </li>
+        ))}
         {!up && leads(state).map((lead) => {
           const shop = model.shops.find((s) => s.id === lead.lead_id)!;
           return (
@@ -405,6 +450,10 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
     </div>
   );
 }
+
+const isTown = (id: string): id is TownId => Object.hasOwn(MAPPED, id);
+const streetsOf = (placed: Props["area"] | null): TownData => (placed?.map ? inScene(placed.map) : NO_STREETS);
+const centreOf = (id: string, placed: Props["area"] | null) => (isTown(id) ? flat(MAPPED[id]) : flat(placed?.map?.origin ?? { lat: 0, lng: 0 }));
 
 /** Whatever beside the map is marked `data-over-map`: names must not run under it. */
 function overMap(host: HTMLElement): Box[] {
@@ -434,12 +483,11 @@ function Referral({ from, to, t }: { from: string; to: string; t: Translate }) {
 }
 
 /** Required wherever the map shows (ODbL). Each frame places it on a part of the map nothing covers. */
-export function MapCredit({ className, night = false }: { className?: string | undefined; night?: boolean }) {
+export function MapCredit({ className, night = false, buildings = true }: { className?: string | undefined; night?: boolean; buildings?: boolean }) {
   return (
     <p data-over-map className={[css.credit, className].filter(Boolean).join(" ")} lang="en">
       <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
-      {" · "}
-      <a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Buildings: Microsoft, ODbL</a>
+      {buildings && <>{" · "}<a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Buildings: Microsoft, ODbL</a></>}
       {night && <>{" · "}<a href="https://earthobservatory.nasa.gov/features/NightLights">Night lights: NASA Earth Observatory</a></>}
     </p>
   );

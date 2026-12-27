@@ -69,3 +69,5 @@
   .shop small { display: none; }
   .shop:is([data-state="connected"], [data-state="yes"]) > span { font-size: var(--text-small); }
 }
+/* Beside a shop's name before any search: what kind of shop this is on the map, "Simulated" or not. */
+.tag { display: block; font: 400 0.6875rem / 1.3 var(--font-caption); font-style: normal; color: var(--ink-3); }

@@ -39,3 +39,6 @@
   .answer { font-size: 1.5rem; }
   .price { font-size: 1.5rem; }
 }
+/* Has it, over the buyer's limit: amber, never the green of the shop to go to. */
+.ring[data-over] .fill { stroke: var(--sodium); }
+.ring[data-over] .inside svg { color: var(--sodium); }

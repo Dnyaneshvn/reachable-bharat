@@ -420,7 +420,6 @@
   "settings.on": "On",
   "settings.off": "Off",
   "settings.shops": "Shops",
-  "settings.shops.towns": "Real shops are shown for a place chosen anywhere in India.",
   "settings.forget": "Delete my history",
   "settings.forget.ask": "Delete every search kept in this browser? It can't be undone.",
   "settings.forget.yes": "Delete them",
@@ -462,5 +461,8 @@
   "record.going": "It was still going when it was left.",
   "record.said": "What it said at the end",
   "record.loading": "Getting this search…",
-  "record.lost": "This search couldn't be opened."
+  "record.lost": "This search couldn't be opened.",
+  "list.none.within": "Not found within {price}",
+  "app.none.over.one": "One shop has it, but for more than {price}.",
+  "app.none.over.other": "{n} shops have it, but for more than {price}."
 }

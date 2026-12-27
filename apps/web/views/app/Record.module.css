@@ -1,0 +1,52 @@
+/* The record lies over the whole page, on the page's own ground: a long read, one column wide. */
+.record { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--ink-900); animation: shown var(--time-base) linear; }
+@keyframes shown { from { opacity: 0; } }
+.top { flex: none; display: flex; align-items: center; min-height: 56px; padding: 0 var(--space-5); border-bottom: 1px solid var(--hair); }
+.back { display: inline-flex; align-items: center; gap: 0.5em; min-height: 44px; color: var(--ink-1); font-size: var(--text-small); }
+.back svg { width: 14px; fill: none; stroke: var(--sodium); stroke-width: 1.6; }
+.back:hover { text-decoration: underline; text-underline-offset: 4px; }
+.page { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-400) transparent; padding: var(--space-6) max(var(--space-5), (100% - 44rem) / 2) var(--space-8); }
+.page h1 { font: 400 clamp(1.75rem, 1.4rem + 1vw, 2.25rem) / 1.2 var(--font-display); }
+
+/* One step a line of the thread down the margin, as on the search page. */
+.steps { margin-top: var(--space-5); border-left: 1px solid var(--hair); }
+.steps > li { position: relative; padding: var(--space-4) 0 var(--space-5) var(--space-5); border-top: 1px solid var(--hair); line-height: 1.5; color: var(--ink-2); }
+.steps > li::before { content: ""; position: absolute; left: -4.5px; top: calc(var(--space-4) + 0.4em); width: 8px; height: 8px; background: var(--ink-400); }
+.steps > li[data-call="yes"]::before, .steps > li[data-end="found"]::before { background: var(--leaf); }
+.steps > li[data-ask]::before { background: var(--sodium); }
+.steps h2 { margin-bottom: var(--space-2); font: 400 var(--text-small) / 1.4 var(--font-caption); color: var(--ink-3); }
+.steps h3 { margin-top: var(--space-3); font: 400 var(--text-small) / 1.4 var(--font-caption); color: var(--ink-3); }
+.steps p + p { margin-top: 2px; }
+.big { font: 400 1.5rem / 1.3 var(--font-display); color: var(--ink-1); }
+.en { display: block; font-size: var(--text-small); line-height: 1.45; color: var(--ink-3); }
+.quiet { font-size: var(--text-small); color: var(--ink-3); }
+.shop { font: 520 1.125rem / 1.35 var(--font); color: var(--ink-1); }
+.tag { margin-left: 0.6em; font: 400 0.75rem / 1 var(--font-caption); font-style: normal; color: var(--ink-3); }
+
+.qa > div { padding-block: var(--space-2); }
+.qa > div + div { border-top: 1px solid var(--hair); }
+.qa dt { color: var(--ink-2); }
+.qa dd { margin-top: 2px; color: var(--ink-1); font-weight: 520; }
+
+.said { margin-block: var(--space-3); }
+.said li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--space-3); padding-block: 6px; }
+.said b { font: 400 var(--text-small) / 1.6 var(--font-caption); color: var(--ink-3); }
+.said li[data-speaker="agent"] b { color: var(--sodium); }
+.said li > span { color: var(--ink-1); }
+
+/* The agent's verdict, as it set it. Green only for "has it". */
+.verdict { margin-top: var(--space-2); font-weight: 520; color: var(--ink-1); }
+.verdict[data-has="yes"] { color: var(--leaf); }
+.verdict[data-over] { color: var(--sodium); }
+.answer { margin-top: var(--space-2); color: var(--ink-1); font-weight: 520; }
+.ended { font: 400 1.25rem / 1.4 var(--font-display); color: var(--ink-1); }
+.steps > li[data-end="found"] .ended { color: var(--leaf); }
+
+@media (max-width: 759px) {
+  .top { padding: 0 var(--space-4); }
+  .page { padding: var(--space-5) var(--space-4) var(--space-7); }
+  .steps > li { padding-left: var(--space-4); }
+  .said li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+/* Has it, over the limit: amber, never green. */
+.steps > li[data-call="yes"][data-over]::before { background: var(--sodium); }

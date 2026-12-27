@@ -10,10 +10,10 @@ import css from "./Verdict.module.css";
 const CIRCLE = 2 * Math.PI * 1.2;
 
 /** The shop's window. During the call it holds the mark; at the verdict, Prism's probability fills the ring. */
-export function VerdictRing({ seed, live, verdict }: { seed: string; live: boolean; verdict: VerdictSet | null }) {
+export function VerdictRing({ seed, live, verdict, over = false }: { seed: string; live: boolean; verdict: VerdictSet | null; over?: boolean }) {
   const p = verdict?.p_yes ?? null;
   return (
-    <div className={css.ring} data-verdict={verdict?.has_item}>
+    <div className={css.ring} data-verdict={verdict?.has_item} data-over={over || undefined}>
       <svg viewBox="-1.26 -1.26 2.52 2.52" aria-hidden="true">
         <circle r="1.2" className={css.track} />
         {p !== null && (

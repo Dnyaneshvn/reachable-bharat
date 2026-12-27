@@ -420,7 +420,6 @@
   "settings.on": "चालू",
   "settings.off": "बंद",
   "settings.shops": "दुकाने",
-  "settings.shops.towns": "भारतात कुठेही निवडलेल्या ठिकाणी खरी दुकाने दाखवली जातात.",
   "settings.forget": "माझा इतिहास हटवा",
   "settings.forget.ask": "या ब्राउझरमध्ये ठेवलेले सगळे शोध हटवायचे? हे परत आणता येणार नाही.",
   "settings.forget.yes": "हटवा",
@@ -462,5 +461,8 @@
   "record.going": "सोडला तेव्हा शोध चालू होता.",
   "record.said": "शेवटी काय सांगितलं",
   "record.loading": "शोध आणत आहे…",
-  "record.lost": "हा शोध उघडता आला नाही."
+  "record.lost": "हा शोध उघडता आला नाही.",
+  "list.none.within": "{price} च्या आत मिळाले नाही",
+  "app.none.over.one": "एका दुकानात आहे, पण {price} पेक्षा जास्त किमतीला.",
+  "app.none.over.other": "{n} दुकानांत आहे, पण {price} पेक्षा जास्त किमतीला."
 }

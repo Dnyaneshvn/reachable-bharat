@@ -5,6 +5,8 @@
  *   SPEED=3 node scripts/stand-in.ts                      the same, but quicker calls
  *   FILM=<folder> node scripts/stand-in.ts                Pune plays the search in <folder>.jsonl, with its own questions (scripts/film.ts)
  *   node scripts/stand-in.ts                              on 8130 (PORT); needs a site built with NEXT_PUBLIC_API_URL=http://localhost:8130
+ *   AREA_MS=8000 REAL=down node scripts/stand-in.ts       a place's area slow to come, and without OpenStreetMap
+ *   AREA=busy node scripts/stand-in.ts                    a place's area refused, as at the day's limit
  */
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -28,10 +30,20 @@ const SPEED = Number(process.env.SPEED ?? 1);
 /** How long the model would think, in ms. */
 const THINKS = 700;
 
-interface Run { id: string; recorded: Event[]; rest: Event[]; lang: string; events: object[]; asked: number; planned: boolean; budget: number | undefined; timers: ReturnType<typeof setTimeout>[] }
+interface Run { id: string; recorded: Event[]; rest: Event[]; lang: string; events: object[]; asked: number; planned: boolean; budget: number | undefined; timers: ReturnType<typeof setTimeout>[]; zero?: number; last?: number }
 const runs = new Map<string, Run>();
-const say = (run: Run, { type, at: _, seq: __, run: ___, v: ____, ...rest }: Partial<Event>) =>
-  run.events.push({ v: 1, run: run.id, seq: run.events.length + 1, at: new Date().toISOString(), type, ...rest });
+/**
+ * A film's calls keep the times they were filmed at, from when this run started, whatever SPEED plays them at: then the
+ * run takes as long as the one filmed (pune-budget: 1 min 53 s). Never earlier than what was said before.
+ */
+const filmed_at = (run: Run, e: Partial<Event>) =>
+  film && run.recorded === pune && run.zero !== undefined && e.at ? run.zero + (Date.parse(e.at) - Date.parse(pune[0]!.at)) : Date.now();
+const say = (run: Run, { type, at, seq: __, run: ___, v: ____, ...rest }: Partial<Event>, keep = false) => {
+  const when = Math.max(run.last ?? 0, keep ? filmed_at(run, { at }) : Date.now());
+  run.zero ??= when;
+  run.last = when;
+  run.events.push({ v: 1, run: run.id, seq: run.events.length + 1, at: new Date(when).toISOString(), type, ...rest });
+};
 const later = (run: Run, ms: number, f: () => void) => run.timers.push(setTimeout(f, ms));
 
 function plan(run: Run) {
@@ -43,7 +55,7 @@ function plan(run: Run) {
 function play(run: Run) {
   const from = Date.parse(run.rest[0]?.at ?? "");
   const until = run.rest.findIndex((e) => e.type === "proposal.raised") + 1 || run.rest.length;
-  for (const e of run.rest.splice(0, until)) later(run, 300 + (Date.parse(e.at) - from) / SPEED, () => say(run, e));
+  for (const e of run.rest.splice(0, until)) later(run, 300 + (Date.parse(e.at) - from) / SPEED, () => say(run, e, true));
 }
 function next(run: Run) {
   const question = asks(run)[run.asked];
@@ -77,6 +89,35 @@ const server = createServer(async (request, response) => {
   const body = (sent.length ? JSON.parse(sent.toString()) : {}) as Record<string, unknown>;
   const wrong = (message: string) => send(422, { error: { code: "invalid_request", message } });
   if (what === "towns") return send(200, { towns: set.towns });
+  // Anywhere (docs/API.md): the backend's fixtures, picked by what was asked. `AREA_MS` holds the area back, as a first
+  // visit would; `REAL=down` gives the area without OpenStreetMap.
+  if (what === "places") {
+    const at = (name: string) => readFile(here(`../../../fixtures/api/anywhere/${name}.json`), "utf8");
+    if (id === "reverse") {
+      const lat = Number(searchParams.get("lat"));
+      const name = lat === 11.018 ? "reverse-coimbatore" : lat === 12.301 ? "reverse-mysuru" : "reverse-outside";
+      return send(name === "reverse-outside" ? 422 : 200, JSON.parse(await at(name)));
+    }
+    const q = (searchParams.get("q") ?? "").toLowerCase();
+    if (q.includes("fail")) return send(503, JSON.parse(await at("error-unavailable")));
+    return send(200, JSON.parse(await at(q.startsWith("gandhi") ? "places-gandhipu" : q.startsWith("saras") ? "places-sarasvatipuram" : "places-none")));
+  }
+  if (what === "area") {
+    const lat = Number(searchParams.get("lat"));
+    const name = process.env.REAL === "down" ? "area-real-unavailable" : lat === 12.301 ? "area-sarasvatipuram" : "area-gandhipuram";
+    await new Promise((r) => setTimeout(r, Number(process.env.AREA_MS ?? 600)));
+    if (process.env.AREA === "busy") return send(429, { error: { code: "rate_limited", message: "Too many", retry_after_s: 3600 } });
+    return send(200, JSON.parse(await readFile(here(`../../../fixtures/api/anywhere/${name}.json`), "utf8")));
+  }
+  if (what === "search" && !id && body.place) {
+    if ("town" in body) return wrong("town and place");
+    const { events } = JSON.parse(await readFile(here("../../../fixtures/api/anywhere/search-place-events.json"), "utf8")) as { events: Event[] };
+    const run: Run = { recorded: events, rest: [], id: `run_${Math.random().toString(36).slice(2)}`, lang: String(body.buyer_lang), events: [], asked: 0, planned: false, budget: undefined, timers: [] };
+    runs.set(run.id, run);
+    later(run, 100, () => say(run, { ...events[0]!, buyer_lang: run.lang }));
+    later(run, THINKS, () => plan(run));
+    return send(201, { run_id: run.id, live: null, questions: 0 });
+  }
   if (what === "search" && !id) {
     // As strict as the real one, so that a wrong request shows here first.
     if (!set.towns.some((t) => t.id === body.town) || "origin" in body) return wrong("town");

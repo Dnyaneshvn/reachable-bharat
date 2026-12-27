@@ -109,3 +109,7 @@ td.sure:hover [role="tooltip"] { visibility: visible; }
   .rows tbody .under td:nth-child(n) { display: block; padding: 0 0 0 56px; white-space: normal; }
   .rows tbody .under td:nth-child(n):has([aria-expanded="true"]) { padding-left: 0; }
 }
+/* Has it, over the limit: amber all through. */
+.pick[data-over] { border-color: var(--sodium); }
+.pick[data-over] .answer { color: var(--sodium); }
+.rows [data-over] svg { color: var(--sodium); }

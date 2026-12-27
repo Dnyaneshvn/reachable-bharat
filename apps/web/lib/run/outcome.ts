@@ -7,6 +7,19 @@ export const overLimit = (state: RunState, lead: Pick<LeadView, "lead_id">): boo
   return verdict?.has_item === "yes" && verdict.price_inr !== undefined && most !== undefined && verdict.price_inr > most;
 };
 
+/** It has it, within the limit if there is one: the only kind of "found" there is. */
+export const withinLimit = (state: RunState, lead: Pick<LeadView, "lead_id">): boolean =>
+  state.verdicts[lead.lead_id]?.has_item === "yes" && !overLimit(state, lead);
+
+/** How the search ended, as it can be told: "found" only with a shop within the limit. */
+export function endOf(state: RunState): "found" | "none" | "stopped" | null {
+  const reason = state.ended?.reason;
+  if (!reason) return null;
+  if (reason === "stopped" || reason === "declined") return "stopped";
+  if (reason === "exhausted") return "none";
+  return Object.keys(state.verdicts).some((id) => withinLimit(state, { lead_id: id })) ? "found" : "none";
+}
+
 export type AnswerWord = HasItem | "over" | "unsaid";
 /** The word for what a shop said (`verdict.*`). A shop that picked up and never said is not one we never reached. */
 export function answerOf(state: RunState, lead: Pick<LeadView, "lead_id">): AnswerWord {

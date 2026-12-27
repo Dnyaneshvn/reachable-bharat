@@ -1,6 +1,6 @@
 import { activeCall, type RunState } from "@reachable/run";
 import type { ReactNode } from "react";
-import { runLang, shopName, type Translate } from "@/lib/i18n/index.ts";
+import { roadKm, runLang, shopName, type Translate } from "@/lib/i18n/index.ts";
 import type { Clock } from "@/lib/run/clock.ts";
 import type { Levels } from "@/lib/run/levels.ts";
 import { markSeed } from "@/scene/model.ts";
@@ -39,7 +39,7 @@ export function CallCard({ state, clock, playing, levels, voices, sound = false,
   const seed = markSeed(lead.run, lead.shop.id);
   const from = state.leads.find((l) => l.lead_id === lead.referred_by);
   const missed = call.status === "no_answer" || call.status === "busy" || call.status === "failed";
-  const facts = [lead.shop.place.name, lead.road_km !== undefined && `${lead.road_km} km`, lead.shop.phone_masked];
+  const facts = [lead.shop.place.name, roadKm(lead, t), lead.shop.phone_masked];
   return (
     <article className={css.card} aria-label={name}>
       <header className={css.head} key={call.call_id}>

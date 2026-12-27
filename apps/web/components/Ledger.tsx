@@ -3,7 +3,7 @@
 import { ranked, type LeadView, type RunState } from "@reachable/run";
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { answerOf, overLimit, toGoTo, unpriced, type AnswerWord } from "@/lib/run/outcome.ts";
-import { rupees, runLang, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
+import { roadKm, rupees, runLang, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import type { Speaks } from "@/lib/speaks/index.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Button } from "./Button.tsx";
@@ -62,17 +62,15 @@ export function Ledger({ state, t, top, under, children }: { state: RunState; t:
   );
 }
 
-const km = (lead: LeadView) => (lead.road_km === undefined ? "" : `${lead.road_km} km`);
-
 function Pick({ lead, over, lang, Name, children, t }: { lead: LeadView; over: boolean; lang: Speaks; Name: "h2" | "h5"; children?: ReactNode; t: Translate }) {
   const verdict = lead.verdict!;
   const { has_item, p_yes, price_inr, note } = verdict;
   return (
-    <section className={css.pick} data-verdict={has_item}>
-      <div className={css.ring}><VerdictRing seed={markSeed(lead.run, lead.shop.id)} live={false} verdict={verdict} /></div>
+    <section className={css.pick} data-verdict={has_item} data-over={over || undefined}>
+      <div className={css.ring}><VerdictRing seed={markSeed(lead.run, lead.shop.id)} live={false} verdict={verdict} over={over} /></div>
       <div className={css.who}>
-        <p className={css.answer}><Answer answer={has_item} lang={lang} t={t} /></p>
-        {over && <p className={css.over}>{t("verdict.over")}</p>}
+        {/* Over the limit, it says that instead of "Has it", in amber: green is only for the shop to go to. */}
+        {over ? <p className={css.answer}>{t("verdict.over")}</p> : <p className={css.answer}><Answer answer={has_item} lang={lang} t={t} /></p>}
         <Name className={css.shop}><ShopName shop={lead.shop} lang={t.lang} /></Name>
         <p>{lead.shop.place.name}</p>
         {note && <p lang="en">{note}</p>}
@@ -80,7 +78,7 @@ function Pick({ lead, over, lang, Name, children, t }: { lead: LeadView; over: b
       {price_inr !== undefined && <p className={css.price}>{rupees(price_inr)}</p>}
       {unpriced(verdict) && <p className={css.unpriced}>{t("verdict.unpriced")}</p>}
       <dl>
-        {lead.road_km !== undefined && <div><dt>{t("ledger.distance")}</dt><dd>{km(lead)}</dd></div>}
+        {lead.road_km !== undefined && <div><dt>{t("ledger.distance")}</dt><dd>{roadKm(lead, t)}</dd></div>}
         {p_yes !== null && <div className={css.sure}><dt><HowSure t={t} /></dt><dd>{Math.round(sure(has_item, p_yes) * 100)}%</dd></div>}
       </dl>
       {children && <div className={css.play}>{children}</div>}
@@ -103,7 +101,7 @@ function Row({ lead, said, t }: { lead: LeadView; said: AnswerWord; t: Translate
         </div>
       </th>
       <td className={css.word}>{t(`verdict.${said}`)}{price_inr !== undefined && <span>{rupees(price_inr)}</span>}{unpriced(lead.verdict) && <small>{t("verdict.unpriced")}</small>}</td>
-      <td data-label={t("ledger.distance")}>{km(lead)}</td>
+      <td data-label={t("ledger.distance")}>{roadKm(lead, t)}</td>
       <td className={css.sure}>
         <span className={css.label}><HowSure t={t} /></span>
         {p_yes === null ? <span className={css.unsure}>{t("ledger.notsure")}</span> : `${Math.round(sure(has_item, p_yes) * 100)}%`}</td>

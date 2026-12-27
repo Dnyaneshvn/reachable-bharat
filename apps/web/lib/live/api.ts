@@ -22,8 +22,10 @@ export interface SearchRequest {
   buyer_lang: Lang;
   /** What the shops are greeted in. */
   call_lang: Lang;
-  /** An id from `/api/towns`. Without it the backend asks no questions. */
-  town: string;
+  /** An id from `/api/towns`. Without it, and without `place`, the backend asks no questions. */
+  town?: string;
+  /** A place from `/api/places`, rounded; instead of `town`. */
+  place?: { lat: number; lng: number };
   radius_km: number;
   max_price_inr?: number;
   needed_by?: NeededBy;
@@ -84,6 +86,13 @@ const search = (runId: string, what: string) => `/api/search/${encodeURIComponen
 /** Plans a search: the brief and the shops arrive as events. No shop is called before `beginCalls`. */
 export const planSearch = (body: SearchRequest) => post<{ run_id: string; live?: LiveRoom | null }>("/api/search", body, PLAN_TIMEOUT_MS);
 export const fetchTowns = () => call<unknown>("/api/towns");
+/** Places in India for the search box. `signal` drops an older one. */
+export const findPlaces = (q: string, signal: AbortSignal) => call<unknown>(`/api/places?q=${encodeURIComponent(q)}`, { signal });
+/** The named place nearest to a point the buyer gave, already rounded. */
+export const placeAt = (lat: number, lng: number) => call<unknown>(`/api/places/reverse?lat=${lat}&lng=${lng}`);
+/** The first time anybody asks for a point, its shops are written: up to about 30 s. */
+const AREA_TIMEOUT_MS = 45_000;
+export const fetchArea = (lat: number, lng: number, signal?: AbortSignal) => call<unknown>(`/api/area?lat=${lat}&lng=${lng}`, signal ? { signal } : {}, AREA_TIMEOUT_MS);
 /** One question answered: with one of its options, or in the buyer's own words. */
 export const replyTo = (runId: string, question_id: string, answer: { option_id: string } | { text: string }) => post(search(runId, "reply"), { question_id, ...answer });
 /** No more questions: plan with what is known. */
