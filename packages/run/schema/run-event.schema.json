@@ -140,6 +140,14 @@
           "type": "number",
           "minimum": -180,
           "maximum": 180
+        },
+        "approx": {
+          "type": "boolean",
+          "description": "Only roughly known: a landmark or a neighbourhood a shopkeeper named, not the shop's door."
+        },
+        "unlocated": {
+          "type": "boolean",
+          "description": "Not known at all: `lat`/`lng` hold the run's area only because they are required. On the list, never on the map."
         }
       },
       "required": [
@@ -372,6 +380,14 @@
           "type": "number",
           "minimum": -180,
           "maximum": 180
+        },
+        "approx": {
+          "type": "boolean",
+          "description": "Only roughly known: a landmark or a neighbourhood a shopkeeper named, not the shop's door."
+        },
+        "unlocated": {
+          "type": "boolean",
+          "description": "Not known at all: `lat`/`lng` hold the run's area only because they are required. On the list, never on the map."
         },
         "radius_km": {
           "type": "number",
@@ -985,6 +1001,25 @@
         "new_leads": {
           "type": "integer",
           "minimum": 0
+        },
+        "lead_id": {
+          "type": "string",
+          "description": "`call_referral`: the referred lead to ring."
+        },
+        "place": {
+          "$ref": "#/definitions/Place",
+          "description": "`call_referral`: where we think it is: matched (`approx`) or `unlocated`."
+        },
+        "heard": {
+          "type": "string",
+          "description": "`call_referral`: the shopkeeper's words for the place, as speech recognition wrote them."
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Place"
+          },
+          "description": "`call_referral`: places near the run it may be, to correct it to."
         }
       },
       "required": [
@@ -1004,7 +1039,8 @@
       "enum": [
         "widen_area",
         "change_item",
-        "over_budget"
+        "over_budget",
+        "call_referral"
       ]
     },
     "ProposalAnswered": {
@@ -1040,6 +1076,10 @@
         "automatic": {
           "type": "boolean",
           "description": "Answered by the rule for a run nobody watches (`run.started.started_by`), not by a person. Always declined."
+        },
+        "place": {
+          "$ref": "#/definitions/Place",
+          "description": "`call_referral`: the place the buyer chose, if not the one proposed."
         }
       },
       "required": [

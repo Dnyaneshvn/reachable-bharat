@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 
+from reachable import settings
 from reachable.call.numbers import whole_numbers as numbers
 from reachable.call.prompt import asks_who, says_ai
 from reachable.demo_town.town import REGIONS, TOWN_LOCAL, Stock, TownShop, local_name, shops
@@ -260,7 +261,7 @@ def unknown_numbers(shop: TownShop, heard: str, say: str) -> set[int]:
 
 def check(shop: TownShop, heard: str, say: str) -> dict[str, Any]:
     return {
-        "model": "sarvam-prism",
+        "model": settings.PRISM_MODEL,
         "state": f"What the shop has and knows:\n{facts(shop)}\n\nCaller: {heard}\nShopkeeper: {say}",
         "questions": {
             "invents": {

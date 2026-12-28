@@ -42,14 +42,17 @@ anything.
 | `verdict.set` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `p_yes: number \| null`, `price_inr?: number`, `note?: string` | `p_yes` from Sarvam Prism; `unknown` when not reached, or when they never said whether they have it. **`yes` without `price_inr` is shown as "Has it, price not confirmed"**, never as no price and never with a guess |
 | `verdict.hint` | `lead_id`, `call_id`, `has_item: "yes" \| "no" \| "unknown"`, `price_inr?: number` | Calls to a phone only (Voice Agents): what the agent said it heard, during the call. **Not a verdict**: the `verdict.set` when the call ends is judged from the transcript and may differ. The reducer leaves it in `events` only |
 | `referral.captured` | `call_id`, `from_lead_id`, `name: string`, `place_hint?: string`, `phone_masked?: string` | normally followed by a `lead.added` with `source: "referral"` |
-| `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget"`, `message: string`, `message_en?: string`, `to_area?: Place & { radius_km }`, `new_leads?: number` | the run is paused until answered |
-| `proposal.answered` | `proposal_id`, `accepted: boolean`, `automatic?: boolean` | `automatic: true`: declined by the rule for a run nobody watches, not by a person. Only in a run with `started_by` |
+| `proposal.raised` | `proposal_id`, `kind: "widen_area" \| "change_item" \| "over_budget" \| "call_referral"`, `message: string`, `message_en?: string`, `to_area?: Place & { radius_km }`, `new_leads?: number`, `lead_id?`, `place?: Place`, `heard?: string`, `candidates?: Place[]` | the run is paused until answered. `call_referral` (calls to a phone): ring the shop a shopkeeper sent us to? `place` is where we think it is (`approx`, or `unlocated`), `heard` the words as speech recognition wrote them, `candidates` the nearby places to correct it to. Ask "Katraj (heard as 'कॅटरज')?"; the answer may carry the chosen `place` |
+| `proposal.answered` | `proposal_id`, `accepted: boolean`, `automatic?: boolean`, `place?: Place` | `automatic: true`: declined by the rule for a run nobody watches, not by a person. Only in a run with `started_by` |
 | `summary.ready` | `lang: Lang`, `text: string`, `text_en: string`, `audio_url?: string`, `picks: { lead_id, price_inr?, road_km? }[]` | |
 | `run.ended` | `reason: "found" \| "exhausted" \| "declined" \| "stopped"` | last event. `exhausted`: every lead tried, no widening possible. `declined`: the buyer said no to a proposal. |
 
 ```ts
 type Lang = "hi-IN" | "mr-IN" | "en-IN" | "bn-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN" | "ta-IN" | "te-IN"
-type Place = { name: string, lat: number, lng: number }
+type Place = { name: string, lat: number, lng: number, approx?: boolean, unlocated?: boolean }
+// approx: only roughly known (a landmark or neighbourhood a shopkeeper named). Draw it softer.
+// unlocated: nobody knows where it is; lat/lng hold the run's area only because they're required.
+//   Show the shop on the list, never on the map. (Both added 28 Dec 2026.)
 type Shop  = { id: string, name: string, name_local?: string /* in the shop's own script */, kind?: string,
                place: Place, phone_masked?: string }
 ```

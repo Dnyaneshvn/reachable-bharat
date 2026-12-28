@@ -6,14 +6,18 @@ a restart wherever the variable can be changed live.
 
 import hashlib
 import hmac
+import logging
 import os
 from dataclasses import dataclass
 
 from reachable.call.numbers import mask_phone, normalise_phone
 
+# Today's limits, kept when the variables are unset or not a whole number in range.
 CALLS_PER_DAY = 3  # for everybody together: each one is a real phone ringing, at ₹3.50 a minute
-CALL_SECONDS = 120
+CALL_SECONDS = 120  # the dashboard's max call length must match: only Voice Agents can hang up
+_MOST_CALLS, _MOST_SECONDS = 50, 600  # a typo ("300") mustn't become 300 real calls
 SECRET_HEADER = "X-Reachable-Secret"
+logger = logging.getLogger("reachable.phone")
 
 
 class Refused(Exception):
@@ -22,6 +26,27 @@ class Refused(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+def _whole(name: str, default: int, most: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    value = int(raw) if raw.isdigit() else 0
+    if not 1 <= value <= most:
+        logger.warning("%s is %r, not a whole number from 1 to %d: using %d", name, raw, most, default)
+        return default
+    return value
+
+
+def calls_per_day() -> int:
+    """`REACHABLE_PHONE_CALLS_PER_DAY`, for everybody together."""
+    return _whole("REACHABLE_PHONE_CALLS_PER_DAY", CALLS_PER_DAY, _MOST_CALLS)
+
+
+def call_seconds() -> int:
+    """`REACHABLE_PHONE_CALL_SECONDS`: after this, every tool tells the agent to end the call."""
+    return _whole("REACHABLE_PHONE_CALL_SECONDS", CALL_SECONDS, _MOST_SECONDS)
 
 
 def real_calls_on() -> bool:

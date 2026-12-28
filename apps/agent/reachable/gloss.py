@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from reachable import settings
 from reachable.call import prompt
 from reachable.call.language import scripts
 from reachable.events import CallTurn
@@ -113,7 +114,7 @@ async def is_right(
     fact, 28 of them made for the test, the two questions stopped 18 and all seven 27. Of 144 good ones, 6
     and 8 (2026-12-26)."""
     body = {
-        "model": "sarvam-prism",
+        "model": settings.PRISM_MODEL,
         "state": f"Original:\n{said}\n\nEnglish:\n{english}",
         "questions": {
             "same": {

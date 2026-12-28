@@ -2291,3 +2291,175 @@ the opening line is ours whatever the dashboard's welcome message says. Test:
 `REACHABLE_VOICE_AGENTS_APP_VERSION=2`. `docs/DEPLOY.md`: the agent's instructions must no longer say "say
 {{intro}} first" (it would be said twice). Python **718 passed, 6 skipped**; ruff clean. Not pushed, nothing
 committed, no call placed.
+**Third call** (`run_pD1_4TpsuTYEZOrl`, 23 s): the first line was our Marathi AI disclosure, said once, so product
+rule 4 holds. `save_referral` sent name "शिंदे हार्डवेअर" and place_hint "कॅटरज" (Katraj, misheard). No `save_verdict`:
+they said no. Prism: **no**, 0.022. **Found:** the referral's lead is put on the map at Phaltan's coordinates
+under the name "कॅटरज", because `locate()` knows no Katraj and falls back to the run's area. The call ended
+after the agent's question, with no goodbye in the transcript. All 3 of today's calls are used. Nothing committed.
+
+## Call 3 findings fixed · Claude (backend) · 28 Dec 2026
+1. **Where a referred shop goes** (`reachable/places.py`).
+   - A place said is matched with our landmarks within 100 km of the run, across scripts and mishearings. The
+     key is a consonant skeleton from Unicode letter names: "कॅटरज", "कात्रज" and "Katraj" are all `ktrj`, and
+     an ending ("कॅटरजला") doesn't hide it.
+   - Phone runs then ask Photon for the place and take the nearest within 100 km.
+   - Found: `approx: true`. Not found: **`unlocated: true`**, never the run's area shown as if it were there.
+   - No place said: the run's area, `approx: true`.
+   - Searches use the landmark part through `locate()`, so their referrals get the same flags.
+   - **Contract (additive):** `Place.approx?` (agreed in backend-02b and never added until now; the site already
+     reads it) and `Place.unlocated?`, as booleans. Changed in `types.ts`, the schema, `events.py` and
+     `docs/CONTRACT.md`. `apps/web` typechecks. **Frontend:** show unlocated shops on the list only.
+   - I caught one false match while testing: "शिंदे" sounded like "स्टँड". A word now has to be at least as long
+     as the name it matches.
+2. **After `save_referral`:** the reply is now "Don't say the shop back or ask anything more… Thank them once,
+   say goodbye, then end the call. Only Marathi words. In Marathi say "बरं" or "ठीक आहे", never "अच्छा"." The
+   Voice Agents docs say a tool's reply reaches the model only through the tool's response template. My
+   `DEPLOY.md` gave `{{say}}` only for `save_verdict`, so **check that `save_referral` also has `{{say}}`**: if
+   it has none, the agent may never have seen "Thank them". Hanging up is Voice Agents' built-in End call tool.
+3. `docs/DEPLOY.md`: agent v3, Ishita, the feminine-grammar line, version 3 on Vercel.
+   **`.env` still says version 2:** set it to 3 for local runs (I haven't changed it).
+
+Tests: `tests/test_places.py` (new) and 6 new or changed tests in `test_phone.py`. Python **737 passed, 6
+skipped**; `packages/run` 232; ruff clean. Nothing committed, no calls.
+
+## backend-14: real calls on request, approved by the owner · Claude (backend) · 28 Dec 2026
+**Status:** done, offline. Waiting for review. No real calls, nothing committed. Python **765 passed, 6 skipped**;
+`packages/run` 232; ruff clean; `apps/web` typechecks.
+
+**Migration:** `apps/agent/supabase/migrations/20261228120000_call_requests.sql`, the 6th. Not run on the live
+project.
+- `call_requests` with every field asked for, plus `shop_lat/lng`, `updated_at` and `result` (jsonb). The run
+  lasts a day and the request 7, so the result is copied in.
+- RLS on with no policies, anon and authenticated revoked, service_role granted, like `areas`.
+- `forget_old_runs` now also deletes expired requests and their calls' runs; everything it did before stays.
+- The limit kind `request` is added.
+
+**What it does:**
+1. **`POST /api/requests`:**
+   - Consent must be exactly `true`: pydantic would have taken "yes", found by a test.
+   - Limits: 1 a day per email (stored lower case, counted in the table), 2 a day per address (the existing
+     `uses`), 50 a day in all.
+   - The shop is looked up by OSM id through Overpass (`requests/shops.py`), and the number is taken from
+     `phone`/`mobile`/`contact:*`. A `phone` field from the browser is refused.
+   - No number, or not on the allowlist: kept as `waiting`, with "We'll call when this shop has agreed to be
+     called."
+   - The token is in the status link's fragment and stored as a sha256 hash.
+2. **`GET /api/requests/{id}`** with `X-Request-Token`: a wrong token and an unknown id give the same 404.
+   - The result has the search's own summary line in the buyer's language (`search.words.plain_summary`,
+     imported, not changed), the price, and the masked transcript.
+   - Not reached is `failed` and "didn't pick up", never "doesn't have it".
+3. **The owner:** list (no email, number masked), approve, decline, all behind the owner key.
+   - Approve rings through the same `phone.start_call` as `/api/phone/call`, so the allowlist, the off switch,
+     3 calls a day and the masking all hold.
+   - If a guard says no, the request goes back to `waiting`; if Voice Agents refuses it, it becomes `failed`.
+   - The status only moves from the status it had (conditional PATCH), so two approvals can't both ring.
+   - The webhook tells the request (`phone.routes.AFTER_CALL`), and the status GET checks too, in case that was
+     missed.
+4. **Recording line:** real shops hear `prompt.disclosure` plus "This call is recorded." in the call's language,
+   as `initial_bot_message` and `{{intro}}`. The owner's test calls don't. **Native check needed:** the 11
+   sentences in `requests/recorded.py` are my translations.
+   - The prompt said to add it to `prompt.disclosure`, but also not to touch `call/`. I added it in `requests/`.
+5. **Expiry:** the 10-minute cleanup in Supabase; `FileBook.forget_old` locally.
+
+**Outside `requests/` and `api/`:**
+- `phone/routes.py`: `start_call` and `Callee` taken out of `ring`, plus the `AFTER_CALL` hook.
+- `phone/voice_agents.py`: an optional `intro`.
+- `phone/run.py`: a shop's run is `phone-osm-…`.
+- `store.py`: quota kinds `phone` and `request`.
+- Nothing in `call/` or `search/` changed.
+
+**Files:**
+- New: `apps/agent/reachable/requests/{__init__,book,routes,shops,recorded}.py`, the migration,
+  `apps/agent/tests/test_requests.py` (28 tests: every refusal, approval from start to end, the guards, answered
+  once, not reached, the Supabase calls, expiry).
+- Changed: `apps/agent/reachable/api/app.py`, `phone/{routes,run,voice_agents}.py`, `store.py`, `docs/API.md`,
+  `docs/DEPLOY.md`.
+- From the call-3 fixes before this: `places.py`, `events.py`, `packages/run/src/types.ts` and its schema,
+  `docs/CONTRACT.md`, `tests/test_places.py`, `tests/test_phone.py`.
+
+**Open:**
+- No frontend for asking or for the owner's list yet.
+- A shop agrees to be called only by being on the allowlist; there is no consent record of its own.
+- The buyer's `lang` falls back to Hindi without a state.
+- `.env` still says agent version 2 (Vercel is on 3).
+
+## Referral flow: the place said back, then confirmed by the buyer · Claude (backend) · 28 Dec 2026
+1. **Said back once in the call.**
+   - The LiveKit prompt (`call/prompt.py`, step 3): name and place → say the place back once as a question
+     ("कात्रज, बरोबर?"), wait, then `record_referral` with the place as confirmed.
+   - The phone `save_referral` reply: with a place, "If you haven't said the place back yet, say it once as a
+     question (in Marathi: "कॅटरज, बरोबर?")… If they correct it, call save_referral again…", then thank, goodbye,
+     end. The same shop with another place moves the lead; with the same place nothing new is emitted.
+   - `docs/DEPLOY.md` has the dashboard line for Voice Agents' instructions too.
+2. **A proposal before the next call.** At the end of a phone call, each referral becomes `proposal.raised`
+   `kind: "call_referral"` with `lead_id`, `place` (matched, `approx`, or `unlocated`), `heard` (the words as
+   heard) and `candidates`. The run stays open until it is answered.
+   - Matching (`places.resolve`): our landmarks, where "sure" means the name is written in what was said, or only
+     one landmark has its sounds. Then Photon within 100 km. If neither is sure, 105B picks a number from the
+     nearby candidates or 0. Anything else (99, -1, "Pune", true) counts as none: it can't invent a place.
+   - Done in the webhook, not in the tool, which Voice Agents waits on.
+   - `POST /api/phone/runs/{id}/answer` (owner key): yes/no, plus a chosen candidate or a typed place. It moves
+     the lead and ends the run. **It rings nobody yet:** calling a referred shop needs its number. Next step,
+     if wanted: find it in OpenStreetMap near the confirmed place and make it a request for the owner to approve.
+   - The message's 11 sentences (`phone/referral.py`) are my translations: **native check needed.**
+3. **Contract (additive):** `ProposalKind` adds `call_referral`; `ProposalRaised` adds `lead_id?`, `place?`,
+   `heard?`, `candidates?`; `ProposalAnswered` adds `place?`. Changed in `types.ts`, the schema, `events.py` and
+   `docs/CONTRACT.md`.
+   - **⚠ `apps/web` doesn't typecheck with this:** `views/app/Record.tsx:141` builds the key
+     `record.ask.${kind}`, and `record.ask.call_referral` isn't in its i18n files. **The frontend must add that
+     key (en, hi, mr) before this is pushed**, or the web build fails. I didn't touch `apps/web`.
+
+Tests: 9 new or changed in `test_phone.py`, 1 in `test_requests.py` (a request is `done` while a referral still
+waits). Python **775 passed, 6 skipped**; `packages/run` 232; ruff clean. Nothing committed, no calls.
+
+## A yes to a referral becomes a call request for the owner · Claude (backend) · 28 Dec 2026
+- **The answer** (`/api/phone/runs/{id}/answer` for the owner's calls, and the new `/api/requests/{id}/answer`
+  with the request token for a buyer's): a yes looks the shop up in OpenStreetMap by name within 3 km of the
+  confirmed place, then adds a request.
+  - The request: `waiting`, `source: "referral"`, `referred_from` (the request, or the owner's run), the
+    buyer's name and place, and no email.
+  - The lookup comes before anything is kept: with files, an event is written as it is emitted. So if
+    Overpass is down the answer is `503` and can be sent again.
+  - A yes to an unlocated place is `409 needs_place`: choose a candidate or type a place.
+- **Matching** (`requests/shops.same_shop`): by sound skeleton, across scripts. "शिंदे हार्डवेअर" =
+  "Shinde Hardware" = `sndrdvr`, and "Shinde Hardware & Paints" matches too. A short name must match whole:
+  "शिंदे" doesn't find "Sandeep Stores". It looks at `name`, `name:en`, `name:mr`, `name:hi`, `alt_name` and
+  `official_name`, and takes the nearest match.
+- **The same guards as backend-14:** the owner approves it, then `start_call` checks the allowlist, the
+  switch, the caps and the minutes. Every waiting request now says honestly why it waits, a buyer's too:
+  "OpenStreetMap has no phone number for this shop, so we can't call it." (approve → `409 no_number`), or
+  "We'll call when this shop has agreed to be called." (not allowlisted → the approve is refused, and it
+  stays waiting). If OSM has no matching shop, no request is made and the answer says so.
+- **Migration 6, edited in place** (not run yet): `email` is nullable, and it adds `source` (with a check)
+  and `referred_from`. All 6 migrations still parse (pglast).
+- **Request status** shows `referrals` while one waits for the buyer. The owner's list shows `source`,
+  `referred_from` and `message`.
+- **Limits:** a referral request doesn't count towards the buyer's one a day: it comes from their own
+  request, and each referral can be answered once. The proposal lives as long as its run (a day). The
+  request lives 7 days.
+- **docs/DEPLOY.md:** agent v5 recorded. ⚠ The instructions text there is ours, not copied back from the v5
+  dashboard: I can't read the dashboard. It needs v5's exact text pasted in.
+- Tests: 8 new (test_requests: the whole flow to the owner's approve, no number, not allowlisted, not found,
+  Overpass down, needs a place, buyer-only plus a no; test_phone: the owner's own call), plus 5 for matching.
+  **787 passed, 6 skipped**; ruff clean. Nothing committed, no calls.
+
+## Hardcoding cleanup · Claude (backend) · 28 Dec 2026 (separate from the referral work)
+- **Phone limits from the environment** (`phone/guard.py`): `calls_per_day()` reads
+  `REACHABLE_PHONE_CALLS_PER_DAY` and `call_seconds()` reads `REACHABLE_PHONE_CALL_SECONDS`, on every call like
+  the guard's other settings. Today's 3 and 120 are the defaults.
+  - Values outside 1 to 50 calls or 1 to 600 s, and values that aren't whole numbers, keep the default and
+    log a warning: a typo mustn't become 300 real calls.
+  - Used for the daily quota, the "end the call now" check, the over-time log and `max_duration_s`.
+  - Raising the seconds needs the dashboard's max call length raised too: only Voice Agents can hang up.
+- **`scripts/cowork_setup.py`** takes its host from `REACHABLE_PUBLIC_URL` (`host_of`). It must be `https://`
+  plus a host and nothing after it, since the API is at `/api`. Otherwise `main` stops before anything
+  reaches Sarvam. The `.env` value gives the same host as before (checked without printing it).
+  - **`docs/COWORK.md` line 20 still names the host literally.** It's the supervisor's file, so I left it.
+- **`settings.PRISM_MODEL`** (`REACHABLE_PRISM_MODEL`, default `sarvam-prism`) replaces the 9 copies, in
+  gloss, search/plan, search/run, demo_town/mind, search/words, call/pause, call/verdict (2) and
+  anywhere/invent. `.env.example` has the line. `scripts/check_sarvam.py` keeps its own literal: it is a
+  standalone check that imports nothing from `reachable`.
+- Docs: the DEPLOY.md settings table, and API.md's `daily_cap` row.
+- Tests: the limits from env (1 call a day, 90 s) plus 9 typed values; the host from the URL (7 cases) and
+  the stop without one; no Prism literal outside settings, and a Prism body using the setting. **807 passed,
+  6 skipped**; ruff clean (app, tests, and the script with `scripts/ruff.toml`). Nothing committed.

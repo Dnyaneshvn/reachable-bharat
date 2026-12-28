@@ -17,9 +17,20 @@ import httpx
 
 from reachable.call.record import CallRecord
 from reachable.call.verdict import NOT_REACHED, Verdict, judge_twice, price_told
-from reachable.events import BriefSet, CallStarted, Lang, LeadAdded, RunEvent, RunStarted, Speaker
+from reachable.events import (
+    BriefSet,
+    CallStarted,
+    Lang,
+    LeadAdded,
+    Place,
+    ProposalRaised,
+    RunEvent,
+    RunStarted,
+    Speaker,
+)
 from reachable.langdetect import guess
-from reachable.places import locate
+from reachable.phone.referral import call_it
+from reachable.places import locate, resolve
 from reachable.runlog import RunLog
 from reachable.store import Store
 from reachable.usage import Meter
@@ -50,7 +61,10 @@ class PhoneRun:
         if not events:
             return None
         run = cls(store, run_id, events)
-        return run if run._first(LeadAdded) and run._first(LeadAdded).shop.id == SHOP else None  # type: ignore[union-attr]
+        first = run._first(LeadAdded)
+        return (
+            run if first and first.shop.id.startswith(SHOP) else None
+        )  # "phone", or "phone-osm-n…" for a shop
 
     async def save(self) -> None:
         """With files, the log has written them already, and `add` does nothing."""
@@ -86,21 +100,49 @@ class PhoneRun:
     def ended(self) -> bool:
         return self.has("run.ended")
 
+    @property
+    def call_over(self) -> bool:
+        """The run may still wait for the buyer's answer to a referral (`propose_referrals`)."""
+        return self.has("call.ended")
+
     def connected(self) -> None:
         if not any(e.type == "call.status" and e.status == "connected" for e in self.log.events):
             self.log.emit("call.status", call_id=CALL, status="connected")
 
     def referral(self, name: str, place_hint: str | None) -> bool:
-        """As when the agent calls `record_referral` in a search. False if it is one we have."""
+        """As when the agent calls `record_referral` in a search. The same shop again with another place is
+        the shopkeeper correcting it, after the agent said it back. False if nothing changed.
+
+        Only our own landmarks here: the tool's reply is waited for. Photon and 105B come at the end of the
+        call (`propose_referrals`)."""
         name, place = name.strip(), (place_hint or "").strip() or None
         known = [e for e in self.log.events if e.type == "referral.captured"]
-        if not name or any(e.name.casefold() == name.casefold() for e in known):
+        if not name:
             return False
-        self.log.emit("referral.captured", call_id=CALL, from_lead_id=LEAD, name=name, place_hint=place)
-        lead_id = f"{LEAD}-r{len(known) + 1}"
-        shop = {"id": lead_id.replace("lead", "shop"), "name": name, "place": locate(place).model_dump()}
+        if same := next((n for n, e in enumerate(known, 1) if e.name.casefold() == name.casefold()), None):
+            lead_id = f"{LEAD}-r{same}"
+            if not place or place == self.heard().get(lead_id):
+                return False
+        else:
+            self.log.emit("referral.captured", call_id=CALL, from_lead_id=LEAD, name=name, place_hint=place)
+            lead_id = f"{LEAD}-r{len(known) + 1}"
+        where = locate(place, self.brief.area)
+        shop = {"id": lead_id.replace("lead", "shop"), "name": name, "place": where.model_dump()}
         self.log.emit("lead.added", lead_id=lead_id, source="referral", referred_by=LEAD, shop=shop)
         return True
+
+    def heard(self) -> dict[str, str | None]:
+        """Each referred lead's place as the shopkeeper's words were heard; the latest, if corrected."""
+        heard: dict[str, str | None] = {}
+        for n, e in enumerate((e for e in self.log.events if e.type == "referral.captured"), 1):
+            heard[f"{LEAD}-r{n}"] = e.place_hint
+        seen: set[str] = set()
+        for e in self.log.events:
+            if e.type == "lead.added" and e.lead_id in heard:
+                if e.lead_id in seen:  # added again: corrected
+                    heard[e.lead_id] = e.shop.place.name
+                seen.add(e.lead_id)
+        return heard
 
     def hint(self, has_item: bool | None, price_inr: int | None) -> None:
         """What the agent says it heard. Voice Agents' tools get no transcript (its tool editor has no such
@@ -143,8 +185,102 @@ class PhoneRun:
                 self.verdict(Verdict("unknown", None, "No transcript came back from the call."), None)
             else:
                 self.verdict(NOT_REACHED, None)  # never reached is not "doesn't have it"
+
+    def open_referrals(self) -> list[ProposalRaised]:
+        """The buyer still has to say yes or no to these, and where."""
+        return [
+            e
+            for e in self.log.events
+            if e.type == "proposal.raised" and e.proposal_id in self._open_proposals()
+        ]
+
+    def _open_proposals(self) -> list[str]:
+        answered = {e.proposal_id for e in self.log.events if e.type == "proposal.answered"}
+        return [
+            e.proposal_id
+            for e in self.log.events
+            if e.type == "proposal.raised" and e.proposal_id not in answered
+        ]
+
+    def close(self) -> None:
+        """Ends the run, unless the buyer still has a referral to answer."""
+        if self.ended or self._open_proposals():
+            return
         found = any(e.type == "verdict.set" and e.has_item == "yes" for e in self.log.events)
-        self.log.emit("run.ended", reason="found" if found else "exhausted")
+        declined = any(e.type == "proposal.answered" and not e.accepted for e in self.log.events)
+        self.log.emit("run.ended", reason="found" if found else "declined" if declined else "exhausted")
+
+    def _lead(self, lead_id: str) -> LeadAdded | None:
+        return next(
+            (e for e in reversed(self.log.events) if e.type == "lead.added" and e.lead_id == lead_id), None
+        )
+
+    def _move(self, lead: LeadAdded, place: Place) -> None:
+        if place != lead.shop.place:
+            shop = {**lead.shop.model_dump(), "place": place.model_dump()}
+            self.log.emit("lead.added", lead_id=lead.lead_id, source="referral", referred_by=LEAD, shop=shop)
+
+    async def propose_referrals(self, client: httpx.AsyncClient, meter: Meter | None = None) -> None:
+        """At the end of the call: where each referred shop is, for the buyer to confirm or correct before
+        anybody rings it. Photon and 105B may take seconds, which the agent's tool couldn't wait for."""
+        for lead_id, heard in self.heard().items():
+            lead = self._lead(lead_id)
+            if lead is None or any(
+                e.type == "proposal.raised" and e.lead_id == lead_id for e in self.log.events
+            ):
+                continue
+            found = await resolve(heard, self.brief.area, client, self.lang, meter)
+            self._move(lead, found.place)
+            where = found.heard if found.place.unlocated else found.place.name
+            self.log.emit(
+                "proposal.raised", proposal_id=f"prop-{lead_id}", kind="call_referral", lead_id=lead_id,
+                message=call_it(self.lang, lead.shop.name, where or self.brief.area.name),
+                message_en=call_it("en-IN", lead.shop.name, where or self.brief.area.name),
+                place=found.place.model_dump(), heard=found.heard,
+                candidates=[c.model_dump() for c in found.candidates] or None,
+            )  # fmt: skip
+
+    async def where_to(
+        self,
+        proposal_id: str,
+        accepted: bool,
+        client: httpx.AsyncClient,
+        *,
+        choice: int | None,
+        typed: str | None,
+    ) -> tuple[ProposalRaised, LeadAdded, Place | None] | None:
+        """The buyer's answer checked, nothing kept yet: the proposal, its lead, and the place they chose or
+        typed if it wasn't ours. None if there is no such proposal still open. A yes needs a place we know:
+        a shop can't be looked for near words we couldn't place."""
+        raised = next(
+            (e for e in self.log.events if e.type == "proposal.raised" and e.proposal_id == proposal_id), None
+        )
+        if raised is None or raised.kind != "call_referral" or proposal_id not in self._open_proposals():
+            return None
+        lead = self._lead(raised.lead_id or "")
+        if lead is None:
+            return None
+        chosen: Place | None = None
+        if choice is not None and raised.candidates and 0 <= choice < len(raised.candidates):
+            chosen = raised.candidates[choice]
+        elif choice is not None:
+            raise ValueError("not one of the candidates")
+        elif typed:
+            chosen = (await resolve(typed, self.brief.area, client, self.lang)).place
+        if accepted and (chosen or lead.shop.place).unlocated:
+            raise NeedsPlace(chosen.name if chosen else raised.heard or "")
+        return raised, lead, chosen
+
+    def answered(self, raised: ProposalRaised, lead: LeadAdded, accepted: bool, chosen: Place | None) -> None:
+        self.log.emit("proposal.answered", proposal_id=raised.proposal_id, accepted=accepted,
+                      place=chosen.model_dump() if chosen else None)  # fmt: skip
+        if chosen:
+            self._move(lead, chosen)
+        self.close()
+
+
+class NeedsPlace(Exception):
+    """A yes to a shop whose place we couldn't find: the buyer chooses one of the candidates or types it."""
 
 
 def lang_of(text: str, opened_in: Lang) -> Lang:

@@ -382,7 +382,7 @@ Refused, before anything is sent anywhere:
 | 400 | `invalid_number` | not a whole Indian number |
 | 403 | `number_not_allowed` | not in `REACHABLE_PHONE_ALLOWLIST`. The answer never repeats the number. |
 | 503 | `not_configured` | a Voice Agents setting is missing; the message names the variables, never a value |
-| 429 | `daily_cap` | 3 calls a day for everybody together |
+| 429 | `daily_cap` | 3 calls a day for everybody together (`REACHABLE_PHONE_CALLS_PER_DAY`) |
 | 502 | `call_failed` | Voice Agents didn't take it; the run ends `failed`, and it doesn't count |
 
 **The run:** `run.started`, `brief.set`, `lead.added` (shop `phone`, "Your phone", with `phone_masked`),
@@ -399,12 +399,92 @@ else `401`). Each takes `run_id` and answers `{"say": …}` for the agent to fol
 - `POST /api/phone/verdict` `{run_id, has_item?, price_inr?}`: kept as a `verdict.hint`. Always answers "Saved.
   Thank them, say goodbye and end the call." At the end the verdict is Prism's on the real transcript, and a
   price counts only if it is a number in the shopkeeper's own turns (the hinted one if they said it).
-- `POST /api/phone/referral` `{run_id, name, place_hint?}`.
+- `POST /api/phone/referral` `{run_id, name, place_hint?}`. Only our own landmarks during the call (the tool
+  waits). With a place it tells the agent to say it back once, as a question, if it hasn't. The same shop again
+  with another place corrects it. Then: thank them, say goodbye, end the call.
+
+**After the call, a referral is a proposal** (`kind: "call_referral"`, `proposal_id: "prop-lead-1-r1"`), and the
+run stays open until it is answered. `place` is where we think the shop is, `heard` the words as heard, and
+`candidates` the nearby places to correct it to. The place is found in this order:
+1. Our landmarks, matched across scripts and mishearings ("कॅटरज" is कात्रज, Katraj).
+2. Photon within 100 km of the run's town.
+3. If neither is sure, Sarvam 105B picks one of the nearby candidates or none. It can't name a place outside
+   the list; none means `unlocated: true`.
+
+**`POST /api/phone/runs/{run_id}/answer`** (owner key, while phone runs are the owner's alone):
+`{proposal_id, accepted, choice?: index into candidates, place?: typed}`. It emits `proposal.answered` (with
+`place` if corrected), moves the lead there, and ends the run (`found`, `declined` or `exhausted`). It rings
+nobody. `409 already_answered`; `409 needs_place` for a yes to a place we couldn't find (choose a candidate or
+type it); `400` for a choice not offered, or for both a choice and a typed place.
+
+**A yes is a request for the owner.** The shop is looked for in OpenStreetMap by its name, within 3 km of the
+confirmed place, and matched by sound across scripts ("शिंदे हार्डवेअर" is "Shinde Hardware", and "Shinde
+Hardware & Paints"). The nearest match becomes a request: `status: "waiting"`, `source: "referral"`,
+`referred_from` (the buyer's request, or the owner's run), and the buyer's name and place. It has no email.
+The answer carries `request: {id, status, message, shop, status_url, token}`. If no shop matches it carries
+`request: {id: null, status: null, message}`. If Overpass is down the answer is `503 shops_unavailable` and
+nothing is kept, so it can be sent again. Only a yes looks anything up.
+
+The request then goes through the same guards as any other: the owner approves it, `start_call` checks the
+allowlist, the switch, the caps and the minutes, and a shop with no number is `409 no_number`. Its `message`
+says why it waits: "Waiting for the owner to approve the call.", "We'll call when this shop has agreed to be
+called." (not on the allowlist), or "OpenStreetMap has no phone number for this shop, so we can't call it.".
 - `POST /api/phone/ended`: the webhook. Checked by `metadata.token`, a keyed hash of the run that went out with
   the call. Sent twice, kept once.
 
 After the 2 minutes (plus 30 s of ringing), or once `REACHABLE_REAL_CALLS` is off, every tool answers "end the
 call now". Numbers are masked in every event and log line.
+
+## Real calls on request (`/api/requests`, `/api/owner/requests`)
+A buyer asks for a real shop to be rung; the owner approves; only then the call goes out, through
+`/api/phone/call`'s code with all its guards. **Not tried against real shops.**
+
+**`POST /api/requests`** (public):
+```json
+{ "name": "Asha", "email": "asha@example.com", "item": "750 watt drill machine", "budget_inr": 3000,
+  "place": { "label": "Katraj, Pune", "lat": 18.448, "lng": 73.858, "state": "Maharashtra" },
+  "shop_osm_id": "osm-n101", "consent": true, "lang": "mr-IN" }
+```
+`lang` is optional: without it, it comes from `place.state`, else Hindi. `shop_osm_id` is a Real-shops `id`
+from `/api/area`. The number is looked up here, from OpenStreetMap, and a field like `phone` is refused (400).
+`201`: `{ "id", "status": "waiting", "message", "status_url": "/request/{id}#t=<token>", "token" }`. The token is
+shown once: there is no email. Keep it in the fragment, never in a query string. `message` is honest: "Waiting
+for the owner to approve the call.", or "We'll call when this shop has agreed to be called." when the shop has
+no number or its number isn't on the allowlist (the request is still kept).
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `no_consent` | `consent` isn't `true` (exactly: "yes" is `invalid_request`) |
+| 400 | `invalid_email`, `invalid_shop` | |
+| 429 | `daily_cap` | a second request from one email today, or a third from one address |
+| 404 | `unknown_shop` | OpenStreetMap has no such named shop (doesn't count towards the limits) |
+| 503 | `shops_unavailable` | Overpass didn't answer (doesn't count) |
+
+**`GET /api/requests/{id}`**, header `X-Request-Token: <token>`: `{ id, status, message, created_at, expires_at,
+item, budget_inr, place, shop: {name, address}, language, result? }`. Statuses: `waiting`, `approved`,
+`calling`, `declined`, `done` (reached), `failed` (not reached, or Voice Agents refused the call). `result`, once
+the call is over: `{ line, lang, has_item, price_inr, reached, transcript: [{speaker, text}] }`. `line` is the
+search's own summary sentence in the buyer's language, and numbers in the transcript are masked. A wrong token
+and no such request are the same `404`. Never an email or a number.
+
+`referrals?: [{proposal_id, message, message_en, place, heard?, candidates?}]`, while the shopkeeper's call
+sent us to another shop and the buyer hasn't answered. The run keeps it for a day. A shop with no number
+waits with "OpenStreetMap has no phone number for this shop, so we can't call it.".
+
+**`POST /api/requests/{id}/answer`**, the same header: the buyer's answer to such a referral. Same body and
+replies as `/api/phone/runs/{run_id}/answer`; a yes makes a new request with its own `status_url`.
+
+**The owner** (`Authorization: Bearer <REACHABLE_PHONE_OWNER_KEY>`, else `401`):
+- `GET /api/owner/requests`: newest first, `{requests: [{id, created_at, status, name, item, budget_inr, place,
+  language, run_id, source: "buyer" | "referral", referred_from, message, shop: {osm_id, name, address,
+  phone_masked}, callable}]}`. No email.
+- `POST /api/owner/requests/{id}/approve`: rings it, `{id, status: "calling", run_id, attempt_id, phone_masked,
+  max_duration_s}`. The opening line adds that the call is recorded. Refusals as `/api/phone/call`
+  (`number_not_allowed`, `real_calls_off`, `not_configured`, `daily_cap`), and the request goes back to
+  `waiting`. `409 no_number`, or `409 not_waiting` once it has been answered.
+- `POST /api/owner/requests/{id}/decline`: `{id, status: "declined"}`.
+
+Requests are deleted 7 days after they were made, with their calls' runs.
 
 ## `POST /api/try`
 The visitor plays the shopkeeper. **Joining the room makes it ring; publishing the microphone answers.** Ask for

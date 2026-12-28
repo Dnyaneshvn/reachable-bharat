@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from reachable import settings
 from reachable.brief import Brief, NeededBy
 from reachable.call.language import DEVANAGARI, scripts
 from reachable.call.numbers import whole_numbers
@@ -135,7 +136,7 @@ def who_sells(item_en: str, call_lang: Lang = "mr-IN", town: str = HOME.name) ->
         }
         for shop in directory(call_lang, town)
     }
-    return {"model": "sarvam-prism", "state": f"Item wanted: {item_en}", "questions": questions}
+    return {"model": settings.PRISM_MODEL, "state": f"Item wanted: {item_en}", "questions": questions}
 
 
 async def plan(

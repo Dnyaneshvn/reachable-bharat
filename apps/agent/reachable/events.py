@@ -60,6 +60,10 @@ class Place(_Model):
     name: str
     lat: Latitude
     lng: Longitude
+    # Only roughly known: a landmark or a neighbourhood, not the shop's door.
+    approx: bool | None = None
+    # Not known at all. `lat`/`lng` are required, so they hold the run's area: never draw it there.
+    unlocated: bool | None = None
 
 
 class Area(Place):
@@ -217,11 +221,17 @@ class ReferralCaptured(_Event):
 class ProposalRaised(_Event):
     type: Literal["proposal.raised"] = "proposal.raised"
     proposal_id: str
-    kind: Literal["widen_area", "change_item", "over_budget"]
+    kind: Literal["widen_area", "change_item", "over_budget", "call_referral"]
     message: str
     message_en: str | None = None
     to_area: Area | None = None
     new_leads: Annotated[int, Field(ge=0)] | None = None
+    # `call_referral`: ring the shop a shopkeeper sent us to? Where we think it is, and what was heard, so the
+    # buyer can say "yes, Katraj" or correct it before anybody is rung.
+    lead_id: str | None = None
+    place: Place | None = None
+    heard: str | None = None
+    candidates: list[Place] | None = None
 
 
 class ProposalAnswered(_Event):
@@ -229,6 +239,7 @@ class ProposalAnswered(_Event):
     proposal_id: str
     accepted: bool
     automatic: bool | None = None
+    place: Place | None = None  # `call_referral`: the place the buyer chose, if not the one proposed
 
 
 class SummaryReady(_Event):

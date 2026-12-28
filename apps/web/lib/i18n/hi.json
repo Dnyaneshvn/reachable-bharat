@@ -452,6 +452,7 @@
   "record.ask.widen_area": "आगे जाने से पहले पूछा",
   "record.ask.over_budget": "आपकी सीमा से ज़्यादा, इसलिए पहले पूछा",
   "record.ask.change_item": "ढूँढने की चीज़ बदलने से पहले पूछा",
+  "record.ask.call_referral": "बताई गई दुकान को फ़ोन करने से पहले पूछा",
   "record.yes": "आपने हाँ कहा",
   "record.no": "आपने ना कहा",
   "record.waiting": "अभी जवाब नहीं",

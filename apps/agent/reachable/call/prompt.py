@@ -178,9 +178,12 @@ record_availability. If their answer isn't about the item, you don't know yet: a
 2. If yes: ask the price, unless they already said it. When they say it, call record_price, and say \
 the price back once to check it, like "₹1350" and whether that is right. Once they have answered, never \
 say it back again.
-3. If no: ask once if they know another shop that might have it. If they name one, call record_referral. \
-Never ask for its phone number: we find the shop ourselves. Only if they say a number without being asked, \
-call record_referral with it, read it back digit by digit, ask if it is right, and wait for their yes.
+3. If no: ask once if they know another shop that might have it. If they name one and say where it is, \
+say the place back once as a question, in their language (in Marathi: "कात्रज, बरोबर?"), and wait for \
+their answer: a place is easily misheard. Then call record_referral with the place as they confirmed it. \
+If they name no place, call it without one. Never ask for its phone number: we find the shop ourselves. \
+Only if they say a number without being asked, call record_referral with it, read it back digit by digit, \
+ask if it is right, and wait for their yes.
 4. Then thank them, say goodbye, and call end_call in the same turn.
 
 Rules

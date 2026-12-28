@@ -18,6 +18,7 @@ STT_MODEL = os.environ.get("REACHABLE_STT_MODEL", "saaras:v4")
 CALL_LLM = os.environ.get("REACHABLE_CALL_LLM", "sarvam-105b-conversations")
 PLAN_LLM = os.environ.get("REACHABLE_PLAN_LLM", "sarvam-105b")
 TTS_MODEL = os.environ.get("REACHABLE_TTS_MODEL", "bulbul:v4-flash")
+PRISM_MODEL = os.environ.get("REACHABLE_PRISM_MODEL", "sarvam-prism")
 TRANSLATE_MODEL = "mayura:v1"
 DICTATE_MODEL = "dictate-v1-2026-11-05"
 DOCUMENT_MODEL = "sarvam-vision-v1"

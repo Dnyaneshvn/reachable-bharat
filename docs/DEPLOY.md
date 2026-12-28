@@ -28,9 +28,10 @@ set them only to change them, and then in both places. `REACHABLE_WEB_ORIGINS` i
 
 ## 1. Supabase
 1. Create a project in **Mumbai (ap-south-1)**.
-2. SQL Editor: run `20261226120000_runs.sql`, `20261226120100_retention.sql`, `20261226150000_run_calls.sql`, `20261226190000_speak_and_photo.sql` and `20261227120000_areas.sql`, in that order,
+2. SQL Editor: run `20261226120000_runs.sql`, `20261226120100_retention.sql`, `20261226150000_run_calls.sql`, `20261226190000_speak_and_photo.sql`, `20261227120000_areas.sql` and `20261228120000_call_requests.sql`, in that order,
    each once. If some are in already, run only the rest. Without the third, searches work but their sound isn't kept. Without the fourth, `/api/dictate` and `/api/photo` don't work.
    Without the fifth, `/api/places` and `/api/area` fail: their limits count `place` and `area`, which the fourth doesn't allow.
+   Without the sixth, `/api/requests` fails (no `call_requests` table, and the limit kind `request`).
 3. Check that runs get deleted: `select jobname, schedule, active from cron.job;` shows `forget-old-runs`.
 4. Settings → API Keys: copy the **secret** key (`sb_secret_…`). The project URL is under **Connect**.
 
@@ -102,7 +103,9 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 | `REACHABLE_VOICE_AGENTS_ORG`, `_WORKSPACE` | The IDs in the outbound URL, from the dashboard |
 | `REACHABLE_VOICE_AGENTS_APP`, `_APP_VERSION` | The agent below, and its published version |
 | `REACHABLE_VOICE_AGENTS_CONNECTION`, `_FROM` | The phone connection and its number, `+91…`, as in Phone numbers: ours is rented from Sarvam (KYC done 27 Dec 2026). Kept in `.env`, not here. |
-| `REACHABLE_PUBLIC_URL` | Where Voice Agents reaches our API, `https://…`. Not `127.0.0.1`. |
+| `REACHABLE_PUBLIC_URL` | Where Voice Agents reaches our API, `https://…`. Not `127.0.0.1`. `scripts/cowork_setup.py` takes its host from it too, and stops if it isn't `https://` plus a host and nothing after it. |
+| `REACHABLE_PHONE_CALLS_PER_DAY` | Optional, default `3`: calls a day for everybody together. A whole number from 1 to 50; anything else keeps 3. |
+| `REACHABLE_PHONE_CALL_SECONDS` | Optional, default `120`: after this, every tool tells the agent to end the call. 1 to 600; anything else keeps 120. Set the agent's max call length in the dashboard to match: only Voice Agents can hang up. |
 
 **Two things only the dashboard can do:**
 - **The 2 minutes.** Only Voice Agents can hang up, so set the agent's max call length to 2 minutes. Our side
@@ -117,16 +120,24 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 2. The first line: our API sends the AI disclosure as `app_overrides.initial_bot_message` with every call, in
    the call's language, so it replaces the welcome message whatever that says. Before that, two calls on 28 Dec
    2026 opened with the default greeting.
-3. Instructions, using the variables each call sends (`{{intro}}`, `{{item}}`, `{{budget}}`, `{{run_id}}`):
-   > The call has already opened with {{intro}}: never say it again. Ask if they have {{item}}. You are an AI calling for a customer; never
-   > say you are the customer. Short sentences, their language. If they have it, ask the price, say it back once
-   > and ask if it is right, then call tool:save_verdict. If not, ask once for another shop that might have it;
-   > if they name one, call tool:save_referral. Never ask for its phone number. Thank them, say goodbye, end.
+3. Instructions: **agent v5**, exactly as committed (28 Dec 2026; `REACHABLE_VOICE_AGENTS_APP_VERSION=5` in
+   `.env` and on Vercel). One line, so it can be copied as it is:
+   ```text
+   You are Reachable's AI assistant, phoning a shop for a customer. The call has already opened with the intro, which says you are an AI: never say it again. Never say you are the customer. Speak only in the language named in the variable language, in short, simple sentences. Ask if they have the item named in the variable item. If they have it, ask the price, say the price back once and ask if it is right, then call tool:save_verdict with what they said. If they don't have it, ask once whether another shop might have it. If they name one and say where, say the place back once as a question ("कात्रज, बरोबर?") and wait for their answer; then call tool:save_referral with the shop's name in name and the place as they confirmed it in place_hint. If they correct the place after, call tool:save_referral again with the right place. Never ask for any phone number. Don't bargain. When a tool replies, do what it says: thank them, say goodbye and end the call. In Marathi say बरं or ठीक आहे, never अच्छा. You are a woman: always use feminine first-person forms, for example Marathi बोलतेय, विचारते and Hindi बोल रही हूँ, पूछ रही हूँ. Keep the whole call under two minutes.
+   ```
+   **A tool name can't be followed directly by a full stop:** the editor reads "save_verdict." as the tool's
+   name. Hence "tool:save_verdict with what they said".
 4. Two HTTPS tools, both `POST`, header `X-Reachable-Secret` = the secret, timeout 10 s:
    - `save_verdict` → `{REACHABLE_PUBLIC_URL}/api/phone/verdict`, body `{"run_id": "{{run_id}}", "has_item":
-     …, "price_inr": …}`. Response template: `{{say}}`. Only a hint: the verdict is judged from the
+     …, "price_inr": …}`. Response template: `@say`. Only a hint: the verdict is judged from the
      transcript the webhook brings.
    - `save_referral` → `/api/phone/referral`, body `{"run_id": "{{run_id}}", "name": …, "place_hint": …}`.
+     Response template: `@say` too. A tool's reply reaches the model only through its template (Voice
+     Agents docs, read 28 Dec 2026). The reply says to thank them, say goodbye and end the call, and
+     not to say the shop back. On call 3 the agent asked "…शिंदे हार्डवेअरमध्ये मिळेल का?" instead.
+5. **Voice: Ishita** (since v3, 28 Dec 2026). The instructions ask for feminine first-person forms, as our
+   fixed lines already use ("मी रीचेबलची AI असिस्टंट बोलतेय"), so the agent's own sentences match them. v4 sends
+   `@say` from both tools; v5 adds the place said back (step 3).
 
 The webhook needs no setting: each call names `/api/phone/ended` and carries its own token.
 

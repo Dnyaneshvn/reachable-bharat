@@ -111,3 +111,24 @@ def test_nothing_it_prints_has_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("REACHABLE_SERVICE_KEY", "s" * 40)
     sarvam = cowork_setup.Sarvam(apply=False)
     assert sarvam.clean(f"401 {'s' * 40} and sk_sarvam_{'a' * 30}") == "401 ••• and •••"
+
+
+@pytest.mark.parametrize(("url", "host"), [
+    ("https://reachable.example", "reachable.example"),
+    (" https://reachable.example/ ", "reachable.example"),
+    ("http://reachable.example", ""),  # the service key must never travel in the clear
+    ("https://reachable.example/api", ""),  # the API is at /api on the host, so nothing may come after it
+    ("https://reachable.example?x=1", ""),
+    ("reachable.example", ""),
+    ("", ""),
+])  # fmt: skip
+def test_the_host_comes_from_the_public_url(url: str, host: str) -> None:
+    assert cowork_setup.host_of(url) == host
+
+
+def test_without_a_public_url_it_stops_before_asking_sarvam(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cowork_setup, "HOST", "")
+    monkeypatch.setattr(sys, "argv", ["cowork_setup.py", "--show"])
+    monkeypatch.setattr(cowork_setup, "Sarvam", lambda **_: pytest.fail("Sarvam was asked"))
+    with pytest.raises(SystemExit, match="REACHABLE_PUBLIC_URL"):
+        cowork_setup.main()

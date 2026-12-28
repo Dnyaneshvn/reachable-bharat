@@ -24,6 +24,11 @@ export interface Place {
   /** @minimum -180
    *  @maximum 180 */
   lng: number;
+  /** Only roughly known: a landmark or a neighbourhood a shopkeeper named, not the shop's door. */
+  approx?: boolean;
+  /** Not known at all: `lat`/`lng` hold the run's area only because they are required. On the list, never on
+   *  the map. */
+  unlocated?: boolean;
 }
 
 export interface Area extends Place {
@@ -57,7 +62,7 @@ export type CallStatus = "dialing" | "ringing" | "connected" | "no_answer" | "bu
 export type Speaker = "agent" | "shop";
 export type ToneStyle = "repair" | "brisk" | "calm_exit" | "grateful";
 export type HasItem = "yes" | "no" | "unknown";
-export type ProposalKind = "widen_area" | "change_item" | "over_budget";
+export type ProposalKind = "widen_area" | "change_item" | "over_budget" | "call_referral";
 export type EndReason = "found" | "exhausted" | "declined" | "stopped";
 
 interface Envelope {
@@ -222,6 +227,14 @@ export interface ProposalRaised extends Envelope {
   /** @asType integer
    *  @minimum 0 */
   new_leads?: number;
+  /** `call_referral`: the referred lead to ring. */
+  lead_id?: string;
+  /** `call_referral`: where we think it is: matched (`approx`) or `unlocated`. */
+  place?: Place;
+  /** `call_referral`: the shopkeeper's words for the place, as speech recognition wrote them. */
+  heard?: string;
+  /** `call_referral`: places near the run it may be, to correct it to. */
+  candidates?: Place[];
 }
 
 export interface ProposalAnswered extends Envelope {
@@ -230,6 +243,8 @@ export interface ProposalAnswered extends Envelope {
   accepted: boolean;
   /** Answered by the rule for a run nobody watches (`run.started.started_by`), not by a person. Always declined. */
   automatic?: boolean;
+  /** `call_referral`: the place the buyer chose, if not the one proposed. */
+  place?: Place;
 }
 
 export interface SummaryReady extends Envelope {

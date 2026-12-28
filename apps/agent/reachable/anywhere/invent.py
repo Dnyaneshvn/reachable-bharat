@@ -220,7 +220,7 @@ async def same_items(client: httpx.AsyncClient, meter: Meter, lang: Spoken, writ
         }
         for n, (local, english) in enumerate(pairs)
     }
-    body = {"model": "sarvam-prism", "state": f"Items in a shop in India, in {NAME[lang]} and English.",
+    body = {"model": settings.PRISM_MODEL, "state": f"Items in a shop in India, in {NAME[lang]} and English.",
             "questions": questions}  # fmt: skip
     p = await ask_prism(client, body, meter=meter, side="town")
     asked = dict(zip(questions, pairs, strict=True))

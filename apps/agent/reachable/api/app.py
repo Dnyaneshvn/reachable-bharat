@@ -44,8 +44,11 @@ from reachable.api.limits import (
 from reachable.brief import Brief, NeededBy, demo
 from reachable.demo_town.town import BY_ID, HOME, TOWN_LOCAL, TOWNS, shops
 from reachable.events import Place, RunEvent
-from reachable.phone.routes import PhoneError
+from reachable.phone.routes import AFTER_CALL, REFERRED, PhoneError
 from reachable.phone.routes import router as phone_routes
+from reachable.requests.book import Book, open_book
+from reachable.requests.routes import after_call, referred
+from reachable.requests.routes import router as request_routes
 from reachable.sarvam import dictate
 from reachable.search.clarify import look_for_gaps, questions
 from reachable.search.order import COMMANDS, SEARCH, NotAnItem
@@ -62,9 +65,10 @@ TOKEN_TTL = timedelta(minutes=10)
 RECORDED_SEARCH = "demo-found"
 
 
-async def forget_on_time(store: Store) -> None:
+async def forget_on_time(store: Store, book: Book) -> None:
     while True:
         await store.forget_old()  # runs and areas
+        await book.forget_old()  # requests, and their calls' runs
         await asyncio.sleep(600)
 
 
@@ -72,9 +76,15 @@ async def forget_on_time(store: Store) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     store = app.state.store = open_store()
     app.state.areas = AreaCache(store)
+    book = app.state.book = open_book(store)
+    told, ask_for = after_call(book), referred(book)
+    AFTER_CALL.append(told)
+    REFERRED.append(ask_for)
     # Supabase does this itself, on a schedule (supabase/migrations).
-    forgetting = asyncio.create_task(forget_on_time(store)) if isinstance(store, FileStore) else None
+    forgetting = asyncio.create_task(forget_on_time(store, book)) if isinstance(store, FileStore) else None
     yield
+    AFTER_CALL.remove(told)
+    REFERRED.remove(ask_for)
     if forgetting:
         forgetting.cancel()
         with suppress(asyncio.CancelledError):
@@ -140,6 +150,7 @@ async def phone_error(_: Request, error: PhoneError) -> JSONResponse:
 
 
 app.include_router(phone_routes)
+app.include_router(request_routes)
 
 
 @app.exception_handler(httpx.HTTPError)

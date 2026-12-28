@@ -9,6 +9,7 @@ import logging
 
 import httpx
 
+from reachable import settings
 from reachable.events import Lang
 from reachable.sarvam import ask_prism
 from reachable.usage import Meter
@@ -75,7 +76,7 @@ async def breaks_off(
         "A phone call in an Indian language, sometimes written in Latin letters. The line is written down "
         f"without punctuation at its end.\n\nCaller: {asked}\nShopkeeper: {said.strip().rstrip('.।! ')}"
     )
-    body = {"model": "sarvam-prism", "state": state, "questions": {"cut": _QUESTION}}
+    body = {"model": settings.PRISM_MODEL, "state": state, "questions": {"cut": _QUESTION}}
     try:
         p = (await ask_prism(client, body, meter=meter, timeout=0.8))["cut"]
     except (httpx.HTTPError, KeyError, ValueError) as error:

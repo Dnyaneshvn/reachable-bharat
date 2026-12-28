@@ -48,7 +48,7 @@ class KeptCall:
 class Quota:
     """How many uses one visitor, and everybody together, get since when. None is no limit."""
 
-    kind: Literal["plan", "demo", "try", "dictate", "photo", "place", "area", "new-area"]
+    kind: Literal["plan", "demo", "try", "dictate", "photo", "place", "area", "new-area", "phone", "request"]
     visitor_max: int
     visitor_since: datetime
     all_max: int | None

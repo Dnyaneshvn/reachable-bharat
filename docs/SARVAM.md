@@ -519,3 +519,7 @@ machine", budget ₹3,000. The owner played a shopkeeper who doesn't have it.
   was called (verified) and gave `verdict.hint` yes/2800. The webhook verdict from Prism was yes, `p_yes` 0.972, ₹2,800,
   a price the shopkeeper said. The greeting was still the default one, although the dashboard's welcome message had
   been changed to `{{intro}}`: the call used agent version 1, so the edit hasn't reached the version calls use.
+- **Third call, 28 Dec 2026 07:33 IST** (run `run_pD1_4TpsuTYEZOrl`, 23 s, agent v2): **it opened with our Marathi AI
+  disclosure, said once** (`initial_bot_message`, verified), then asked for the item. The owner said no and
+  referred "शिंदे हार्डवेअर" in Katraj (heard as "कॅटरज"). `save_referral` came with the name and the place in their
+  own fields. No `save_verdict` (they said no). Prism: no, 0.022. Today's three calls lasted 89 s in all.

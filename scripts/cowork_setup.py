@@ -5,8 +5,8 @@
     uv run --project apps/agent scripts/cowork_setup.py --trigger  # run the schedule now: one search, ~₹6
     uv run --project apps/agent scripts/cowork_setup.py --last     # the newest run: status, cost, report
 
-Reads SARVAM_API_KEY and REACHABLE_SERVICE_KEY from .env. Neither is ever printed: every line this prints, an
-error body included, has both taken out first.
+Reads SARVAM_API_KEY, REACHABLE_SERVICE_KEY and REACHABLE_PUBLIC_URL (the host) from .env. The keys are never
+printed: every line this prints, an error body included, has both taken out first.
 """
 
 import argparse
@@ -16,13 +16,24 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
-
 from reachable import settings  # loads .env
 
 BASE = "https://chat.sarvamclaw.sarvam.ai"
-HOST = "reachable-bharat.vercel.app"
+
+
+def host_of(url: str) -> str:
+    """The host the agent may call, from `REACHABLE_PUBLIC_URL`: an https address and nothing after it, since
+    the API is at /api on it. Empty if it isn't one; `main` stops then, before anything reaches Sarvam."""
+    found = urlparse(url.strip())
+    if found.scheme != "https" or not found.hostname or found.path not in ("", "/") or found.query:
+        return ""
+    return found.hostname
+
+
+HOST = host_of(os.environ.get("REACHABLE_PUBLIC_URL", ""))  # .env is loaded by `settings`, above
 AGENT = "reachable-repeat-search"
 CUSTOM_API = "Reachable Bharat API"
 SCHEDULE = "Repeat search: 750 W drill near Narhe"
@@ -350,6 +361,8 @@ def main() -> None:
     parser.add_argument("--last", action="store_true", help="the newest run and its report")
     parser.add_argument("--show", action="store_true", help="print the agent's instructions and stop")
     args = parser.parse_args()
+    if not HOST:
+        sys.exit("Set REACHABLE_PUBLIC_URL in .env to the deployed app, like https://example.vercel.app")
     if args.show:
         print(INSTRUCTIONS)
         return

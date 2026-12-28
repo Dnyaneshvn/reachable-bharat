@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 import httpx
 
+from reachable import settings
 from reachable.call.numbers import whole_numbers
 from reachable.call.record import CallRecord
 from reachable.sarvam import ask_prism
@@ -62,7 +63,7 @@ def to_verdict(p_has_item: float, says_yes: float, says_no: float, note: str | N
 
 def question(item: str, transcript: str, note: str | None = None) -> dict[str, Any]:
     body: dict[str, Any] = {
-        "model": "sarvam-prism",
+        "model": settings.PRISM_MODEL,
         "state": f"Item wanted: {item}\n\nPhone call:\n{transcript}",
         "questions": {
             **SAYS,
@@ -135,7 +136,7 @@ async def price_told(
         for n in said
     }
     state = f"Item wanted: {item}\n\nPhone call:\n{transcript}"
-    body = {"model": "sarvam-prism", "state": state, "questions": questions}
+    body = {"model": settings.PRISM_MODEL, "state": state, "questions": questions}
     try:
         p = await ask_prism(client, body, meter=meter)
         likeliest = max(said, key=lambda n: p[f"p{n}"])

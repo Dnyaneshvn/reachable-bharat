@@ -29,8 +29,15 @@ class NotPlaced(Exception):
 
 
 def request_body(
-    config: VoiceAgents, national: str, lang: str, variables: dict[str, Any], metadata: dict[str, str]
+    config: VoiceAgents,
+    national: str,
+    lang: str,
+    variables: dict[str, Any],
+    metadata: dict[str, str],
+    intro: str | None = None,
 ) -> dict[str, Any]:
+    """`intro` is the first sentence: the AI disclosure in `lang` unless given (a real shop also hears that
+    the call is recorded)."""
     return {
         "app_config": {
             "app_id": config.app_id,
@@ -43,7 +50,7 @@ def request_body(
             # with Voice Agents' default greeting ("…from Sarvam, how can I help?"), not the AI disclosure:
             # the dashboard's `{{intro}}` sat in an uncommitted version.
             "app_overrides": {
-                "initial_language_name": LANGUAGE[lang], "initial_bot_message": disclosure(lang),
+                "initial_language_name": LANGUAGE[lang], "initial_bot_message": intro or disclosure(lang),
             },
         },
         "user_config": {"user_phone_number": f"+91{national}"},  # E.164, as in the docs' examples
@@ -58,10 +65,11 @@ async def place_call(
     lang: str,
     variables: dict[str, Any],
     metadata: dict[str, str],
+    intro: str | None = None,
 ) -> str:
     """The attempt's ID. Never logs the number, the key or the body, which holds both."""
     url = URL.format(org=config.org, workspace=config.workspace)
-    body = request_body(config, national, lang, variables, metadata)
+    body = request_body(config, national, lang, variables, metadata, intro)
     try:
         response = await client.post(url, json=body, headers={"X-API-Key": config.key}, timeout=15)
     except httpx.HTTPError as error:

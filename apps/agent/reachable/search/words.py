@@ -11,6 +11,7 @@ from typing import Any, Final, Literal
 
 import httpx
 
+from reachable import settings
 from reachable.call.language import scripts
 from reachable.call.numbers import whole_numbers as numbers
 from reachable.demo_town.town import local_name, zone_name
@@ -432,7 +433,7 @@ async def summary(
             if _starts_with_the_dear_one(version, findings):
                 raise ValueError("starts with a shop over the limit")
             body = {
-                "model": "sarvam-prism",
+                "model": settings.PRISM_MODEL,
                 "state": f"Facts:\n{facts}\n\nSummary:\n{version}",
                 "questions": check,
             }

@@ -452,6 +452,7 @@
   "record.ask.widen_area": "It asked before going farther",
   "record.ask.over_budget": "Over your limit, so it asked first",
   "record.ask.change_item": "It asked before changing what it looks for",
+  "record.ask.call_referral": "It asked before calling the shop it was told about",
   "record.yes": "You said yes",
   "record.no": "You said no",
   "record.waiting": "No answer yet",

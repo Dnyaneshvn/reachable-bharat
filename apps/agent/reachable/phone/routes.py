@@ -8,7 +8,8 @@ headers. Anything without them is refused before it is read.
 import logging
 import re
 import secrets
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
@@ -21,8 +22,9 @@ from reachable.api.limits import visitor_id
 from reachable.brief import Brief
 from reachable.call import prompt
 from reachable.demo_town.town import HOME
+from reachable.events import LeadAdded, Place
 from reachable.phone import guard, voice_agents
-from reachable.phone.run import CALL, LEAD, SHOP, PhoneRun, judge_call, lock, turns_of
+from reachable.phone.run import CALL, LEAD, SHOP, NeedsPlace, PhoneRun, judge_call, lock, turns_of
 from reachable.search.plan import name_item
 from reachable.spoken import NAME, Spoken
 from reachable.store import DailyLimit, Quota, Store
@@ -30,6 +32,9 @@ from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.phone")
 router = APIRouter(prefix="/api/phone")
+# Told when a call's run has ended, with its events. `reachable.requests` adds itself, so this module needn't
+# know about it.
+AFTER_CALL: list[Callable[[Store, PhoneRun], Awaitable[None]]] = []
 
 
 class PhoneError(Exception):
@@ -100,52 +105,86 @@ def the_owner(authorization: Annotated[str | None, Header()] = None) -> None:
 Owner = Annotated[None, Depends(the_owner)]
 
 
-@router.post("/call", status_code=201)
-async def ring(_: Owner, store: Runs, visitor: Visitor, client: Client, body: Ring) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Callee:
+    """Who is rung. The owner's own phone, or a real shop a buyer asked for (`reachable.requests`)."""
+
+    number: str  # as typed or stored; checked against the allowlist here, whoever calls
+    name: str = "Your phone"
+    shop_id: str = SHOP
+    place: dict[str, Any] | None = None  # the shop's, if known
+    origin: dict[str, Any] | None = None  # where the buyer is; Phaltan for the owner's test calls
+    intro: str | None = None  # the first sentence, if not `prompt.disclosure`
+
+
+async def start_call(
+    store: Store,
+    visitor: str,
+    client: Callable[[], httpx.AsyncClient],
+    callee: Callee,
+    item: str,
+    lang: Spoken,
+    budget_inr: int | None,
+) -> dict[str, Any]:
+    """Every guard, then the run and the call. The only way a phone is rung."""
     try:
-        national = guard.allowed_number(body.phone)
+        national = guard.allowed_number(callee.number)
         config = guard.voice_agents()
     except guard.Refused as refused:
         status = {"real_calls_off": 503, "not_configured": 503, "invalid_number": 400}.get(refused.code, 403)
         raise PhoneError(status, refused.code, str(refused)) from refused
     run_id = f"run_{secrets.token_urlsafe(12)}"
-    quota = Quota("phone", guard.CALLS_PER_DAY, _midnight(), guard.CALLS_PER_DAY, _midnight())
+    most = guard.calls_per_day()
+    quota = Quota("phone", most, _midnight(), most, _midnight())
     try:
         await store.reserve(quota, visitor, run_id)
     except DailyLimit as limit:
         raise PhoneError(429, "daily_cap", "No more calls to phones today.") from limit
+    intro = callee.intro or prompt.disclosure(lang)
     async with client() as http:
-        brief = Brief(lang=body.lang, item=await name_item(body.item, body.lang, http, Meter()),
-                      budget_inr=body.max_price_inr)  # fmt: skip
+        brief = Brief(lang=lang, item=await name_item(item, lang, http, Meter()), budget_inr=budget_inr)
         await store.open_run(run_id, "phone")
         run = PhoneRun(store, run_id, [])
-        place = {"name": HOME.name, "lat": HOME.lat, "lng": HOME.lng}
+        origin = callee.origin or {"name": HOME.name, "lat": HOME.lat, "lng": HOME.lng}
         masked = guard.masked(national)
-        run.log.emit("run.started", buyer_lang=body.lang, origin=place)
+        run.log.emit("run.started", buyer_lang=lang, origin=origin)
         run.log.emit("brief.set", item=brief.item, must_have=[], budget_inr=brief.budget_inr,
-                     area={**place, "radius_km": 1}, source="text")  # fmt: skip
-        shop = {"id": SHOP, "name": "Your phone", "place": place, "phone_masked": masked}
+                     area={**origin, "radius_km": 1}, source="text")  # fmt: skip
+        shop = {
+            "id": callee.shop_id,
+            "name": callee.name,
+            "place": callee.place or origin,
+            "phone_masked": masked,
+        }
         run.log.emit("lead.added", lead_id=LEAD, shop=shop, source="buyer")
         run.log.emit("call.started", call_id=CALL, lead_id=LEAD, attempt=1)
         run.log.emit("call.status", call_id=CALL, status="dialing")
         await run.save()
         variables = {
             "run_id": run_id, "item": brief.item, "budget": str(brief.budget_inr or ""),
-            "language": NAME[body.lang], "intro": prompt.disclosure(body.lang),
+            "language": NAME[lang], "intro": intro,
         }  # fmt: skip
         try:
             attempt = await voice_agents.place_call(
-                http, config, national, body.lang, variables,
-                {"run_id": run_id, "token": guard.run_token(run_id)},
+                http, config, national, lang, variables,
+                {"run_id": run_id, "token": guard.run_token(run_id)}, intro,
             )  # fmt: skip
         except voice_agents.NotPlaced as error:
             async with lock(run_id):
                 run.finish("failed", [], None)
+                run.close()
                 await run.save()
             await store.give_back(run_id)  # it didn't ring, so it doesn't count
             raise PhoneError(502, "call_failed", str(error)) from error
     return {"run_id": run_id, "attempt_id": attempt, "phone_masked": masked,
-            "max_duration_s": guard.CALL_SECONDS}  # fmt: skip
+            "max_duration_s": guard.call_seconds()}  # fmt: skip
+
+
+@router.post("/call", status_code=201)
+async def ring(_: Owner, store: Runs, visitor: Visitor, client: Client, body: Ring) -> dict[str, Any]:
+    return await start_call(
+        store, visitor, client, Callee(body.phone), body.item, body.lang, body.max_price_inr
+    )
 
 
 # --- Voice Agents, during the call --------------------------------------------------------------------------
@@ -171,7 +210,7 @@ def _stop_now(run: PhoneRun) -> str | None:
     dashboard; this holds even if that one isn't."""
     if not guard.real_calls_on():
         return "Real calls have been switched off. Say sorry, thank them, say goodbye and end the call now."
-    if run.ended or run.seconds_since_placed() > guard.CALL_SECONDS + 30:  # 30 s of ringing
+    if run.call_over or run.seconds_since_placed() > guard.call_seconds() + 30:  # 30 s of ringing
         return "The time for this call is up. Thank them, say goodbye and end the call now."
     return None
 
@@ -233,6 +272,29 @@ class Named(FromCall):
     place_hint: Annotated[str, Field(max_length=200)] | None = None
 
 
+# Call 3, 28 Dec 2026: told only "Thank them", the agent said "अच्छा, धन्यवाद. म्हणजे शिंदे हार्डवेअरमध्ये
+# मिळेल का?", a Hindi word and the name asked back. Voice Agents gives the model this reply through the tool's
+# response template (`{{say}}`), and hangs up with its own End call tool.
+_IN_ITS_WORDS: dict[str, str] = {"mr-IN": ' In Marathi say "बरं" or "ठीक आहे", never "अच्छा".'}
+
+
+def after_referral(lang: str, place: str | None) -> str:
+    end = (
+        "Don't say the shop back or ask anything more, not even its phone number. Thank them once, say "
+        f"goodbye, then end the call. Only {NAME[lang]} words.{_IN_ITS_WORDS.get(lang, '')}"
+    )
+    if not place:
+        return f"Saved. {end}"
+    example = f' (in Marathi: "{place}, बरोबर?")' if lang == "mr-IN" else ""
+    # A place is easily misheard: "कात्रज" was heard as "कॅटरज" (28 Dec 2026). Said back once, then saved.
+    return (
+        f"Saved. If you haven't said the place back yet, say it once as a question{example} and wait for "
+        "their answer. If they correct it, call save_referral again with the same shop and the right place. "
+        "Then: "
+        f"{end}"
+    )
+
+
 @router.post("/referral")
 async def referral(_: Trusted, store: Runs, body: Named) -> dict[str, str]:
     async with lock(body.run_id):
@@ -242,7 +304,67 @@ async def referral(_: Trusted, store: Runs, body: Named) -> dict[str, str]:
         run.connected()
         run.referral(body.name, body.place_hint)
         await run.save()
-    return {"say": "Saved. Don't ask for its phone number. Thank them."}
+    return {"say": after_referral(run.lang, body.place_hint)}
+
+
+# --- the buyer's answer to a referral ----------------------------------------------------------------------
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    proposal_id: Annotated[str, Field(max_length=64)]
+    accepted: bool
+    choice: Annotated[int, Field(ge=0, le=20)] | None = None  # one of the proposal's `candidates`
+    place: Annotated[str, Field(min_length=1, max_length=120)] | None = None  # or typed
+
+
+# A yes to a referral: find the shop, and ask the owner to ring it (set by the app).
+Referred = Callable[[Store, PhoneRun, LeadAdded, Place, httpx.AsyncClient], Awaitable[dict[str, Any]]]
+REFERRED: list[Referred] = []
+
+
+async def answer_referral(
+    store: Store, client: Callable[[], httpx.AsyncClient], run_id: str, body: Answer
+) -> dict[str, Any]:
+    """Yes or no to ringing a referred shop, and where it really is. Nothing is kept until the shop has been
+    looked for, so a lookup that fails can be answered again. Nobody is rung here: a yes makes a request
+    that waits for the owner, through every guard a request has."""
+    if body.choice is not None and body.place:
+        raise PhoneError(400, "invalid_request", "Send a choice or a place, not both.")
+    async with lock(run_id):
+        run = await _open(store, run_id)
+        async with client() as http:
+            try:
+                checked = await run.where_to(
+                    body.proposal_id, body.accepted, http, choice=body.choice, typed=body.place
+                )
+            except ValueError as error:
+                raise PhoneError(400, "invalid_request", "That isn't one of the places offered.") from error
+            except NeedsPlace as unknown:
+                raise PhoneError(409, "needs_place", f"We don't know where {unknown} is. Choose a place from "
+                                 "the list, or type it.") from unknown  # fmt: skip
+            if checked is None:
+                raise PhoneError(409, "already_answered", "No such proposal still open.")
+            raised, lead, chosen = checked
+            place = chosen or lead.shop.place
+            request = None
+            if body.accepted:  # before anything is kept: with files, an event is written as it is emitted
+                for referred in REFERRED:
+                    request = await referred(store, run, lead, place, http)
+            run.answered(raised, lead, body.accepted, chosen)
+        await run.save()
+    answer = {"run_id": run_id, "proposal_id": body.proposal_id, "accepted": body.accepted,
+              "place": place.model_dump()}  # fmt: skip
+    if body.accepted:
+        answer["request"] = request
+    return answer
+
+
+@router.post("/runs/{run_id}/answer")
+async def answer(run_id: str, _: Owner, store: Runs, client: Client, body: Answer) -> dict[str, Any]:
+    """The owner's own calls: theirs to answer."""
+    return await answer_referral(store, client, run_id, body)
 
 
 # --- Voice Agents, after the call ---------------------------------------------------------------------------
@@ -267,17 +389,24 @@ async def ended(store: Runs, client: Client, request: Request) -> dict[str, bool
         status = "failed"
     async with lock(run_id):
         run = await _open(store, run_id)
-        if run.ended:
+        if run.call_over:
             return {"ok": True}
         turns = turns_of(payload.get("interaction_transcript")) if status == "connected" else []
         duration = payload.get("duration") if isinstance(payload.get("duration"), int | float) else None
-        if duration and duration > guard.CALL_SECONDS + 10:
-            logger.warning("call %s lasted %.0f s, over the %d s limit", run_id, duration, guard.CALL_SECONDS)
-        judged = None
-        if turns and not run.has("verdict.set"):
-            async with client() as http:
+        if duration and duration > (limit := guard.call_seconds()) + 10:
+            logger.warning("call %s lasted %.0f s, over the %d s limit", run_id, duration, limit)
+        async with client() as http:
+            judged = None
+            if turns and not run.has("verdict.set"):
                 judged = await judge_call(run.brief.item, turns, http, hinted_price=run.hinted_price())
-        run.finish(status, turns, duration, judged)
+            run.finish(status, turns, duration, judged)
+            await run.propose_referrals(http)  # the buyer confirms where, before anybody rings it
+        run.close()
         await run.save()
     logger.info("call %s ended: %s, %d turns", run_id, status, len(turns))
+    for after in AFTER_CALL:
+        try:
+            await after(store, run)
+        except Exception:  # the call is saved; whatever else was waiting for it must not undo that
+            logger.exception("after call %s", run_id)
     return {"ok": True}

@@ -82,7 +82,7 @@ def only_a_price(note: str) -> bool:
 async def worth_telling(note: str, item: str, client: httpx.AsyncClient, meter: Meter) -> bool:
     """105B also notes "It is." and the item's own name. Right for 19 of 20 notes on 2026-12-26."""
     body = {
-        "model": "sarvam-prism",
+        "model": settings.PRISM_MODEL,
         "state": f"Item asked for: {item}\nNote about the shop: {note}",
         "questions": {
             "new": {
