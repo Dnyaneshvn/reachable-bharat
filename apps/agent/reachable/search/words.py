@@ -276,15 +276,24 @@ ABOUT: dict[Spoken, str] = {
 def plain_summary(lang: Lang, findings: list[Finding], *, declined: bool) -> str:
     words = _SUMMARY[lang]
 
-    def km(f: Finding) -> str:
-        return f"{ABOUT[lang]} {f.road_km}" if f.about else f"{f.road_km}"
+    def sentence(key: str, f: Finding) -> str:
+        template = words[key]
+        # All languages put distance in the last clause of the first sentence.
+        if f.road_km is None:
+            prefix, _, distance = template.partition(", {km}")
+            stop = "।" if "।" in distance else "."
+            template = prefix + stop
+            if key == "unconfirmed":
+                template += " " + distance.rpartition(stop + " ")[2]
+        km = f"{ABOUT[lang]} {f.road_km}" if f.about else str(f.road_km)
+        return template.format(shop=f.name_in(lang), price=f"{f.price_inr:,}" if f.price_inr else "", km=km)
 
     parts = []
     for f in findings:
         if f.result == "has it":
-            parts.append(words["has"].format(shop=f.name_in(lang), price=f"{f.price_inr:,}", km=km(f)))
+            parts.append(sentence("has", f))
         elif f.result == UNCONFIRMED:
-            parts.append(words["unconfirmed"].format(shop=f.name_in(lang), km=km(f)))
+            parts.append(sentence("unconfirmed", f))
     if not any(f.result in ("has it", UNCONFIRMED) for f in findings) and any(
         f.result != "never answered" for f in findings
     ):

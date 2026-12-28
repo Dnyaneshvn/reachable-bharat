@@ -1,0 +1,503 @@
+{
+ "shivaji maharaj chowk @ 17.99,74.43": [],
+ "Shivaji Maharaj Chowk @ India": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.0457687,
+     21.1131942
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 2955591617,
+    "osm_key": "place",
+    "osm_value": "square",
+    "name": "Shivaji Maharaj chowk",
+    "city": "Nagpur",
+    "county": "Nagpur Urban Taluka",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "ded chowk @ 17.99,74.43": [],
+ "Ded Chowk @ India": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.1034154,
+     31.9186111
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 3066821493,
+    "osm_key": "place",
+    "osm_value": "village",
+    "name": "Nangal Chowk",
+    "county": "Dehra",
+    "state": "Himachal Pradesh",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.1260134,
+     34.511812
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 12470810471,
+    "osm_key": "place",
+    "osm_value": "square",
+    "name": "Deh buri chowk",
+    "city": "Kabul",
+    "county": "Kabul District",
+    "state": "Kabul Province",
+    "countrycode": "AF"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.0636155,
+     32.5917656
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 13280019430,
+    "osm_key": "place",
+    "osm_value": "square",
+    "name": "Defense-Chowk",
+    "city": "Gujrat",
+    "county": "Gujrat District",
+    "state": "Punjab",
+    "countrycode": "PK"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.0655924,
+     30.2859268
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9364661861,
+    "osm_key": "place",
+    "osm_value": "locality",
+    "name": "Jogiwala chowk",
+    "city": "Dehradun",
+    "county": "Dehradun",
+    "state": "Uttarakhand",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.0376598,
+     30.3153048
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9364536374,
+    "osm_key": "place",
+    "osm_value": "locality",
+    "name": "Prince Chowk",
+    "city": "Dehradun",
+    "county": "Dehradun",
+    "state": "Uttarakhand",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.048737,
+     30.3093239
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9364665350,
+    "osm_key": "place",
+    "osm_value": "locality",
+    "name": "Araghar chowk",
+    "city": "Dehradun",
+    "county": "Dehradun",
+    "state": "Uttarakhand",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.7602537,
+     30.3945126
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 14270851616,
+    "osm_key": "place",
+    "osm_value": "square",
+    "name": "Desh Kalyan Chowk",
+    "county": "Vikasnagar",
+    "state": "Uttarakhand",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.086252,
+     30.2627993
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9364668466,
+    "osm_key": "place",
+    "osm_value": "locality",
+    "name": "Miyanwala chowk",
+    "city": "Dehradun",
+    "county": "Dehradun",
+    "state": "Uttarakhand",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.8409165,
+     18.5226744
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1838679859,
+    "osm_key": "place",
+    "osm_value": "locality",
+    "name": "Swami Vivekanand Chowk",
+    "city": "Pune",
+    "county": "Pune City Subdistrict",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "shriram karkhana @ 17.99,74.43": [],
+ "opposite Shriram Karkhana @ India": [],
+ "bhigwan chowk @ 18.15,74.58": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.5751551,
+     18.1500846
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 9952069557,
+    "osm_key": "junction",
+    "osm_value": "yes",
+    "name": "Bhigwan chowk",
+    "city": "Baramati",
+    "county": "Baramati",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.5751186,
+     18.1500939
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 428490041,
+    "osm_key": "highway",
+    "osm_value": "primary",
+    "name": "Bhigwan Chowk",
+    "city": "Baramati",
+    "county": "Baramati",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "indapur chowk @ 18.15,74.58": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.5742212,
+     18.1462392
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1423283141,
+    "osm_key": "junction",
+    "osm_value": "yes",
+    "name": "Indapur Chowk",
+    "city": "Baramati",
+    "county": "Baramati",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "ring road @ 18.15,74.58": [],
+ "Ring Road @ India": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     87.3135666,
+     27.0342633
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 10567216619,
+    "osm_key": "place",
+    "osm_value": "village",
+    "name": "Ratna Ring Road Tole",
+    "county": "Dhankuta",
+    "state": "Koshi Province",
+    "countrycode": "NP"
+   }
+  }
+ ],
+ "moti chowk @ 17.68,74.02": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9903389,
+     17.6837584
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 1170850969,
+    "osm_key": "junction",
+    "osm_value": "yes",
+    "name": "Moti Chowk",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9885734,
+     17.6850951
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 1271752631,
+    "osm_key": "historic",
+    "osm_value": "building",
+    "name": "Moti Tale",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "rajwada @ 17.68,74.02": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9884438,
+     17.6843251
+    ]
+   },
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 6042231,
+    "osm_key": "building",
+    "osm_value": "yes",
+    "name": "Rajwada",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.989779,
+     17.6840988
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 403102185,
+    "osm_key": "leisure",
+    "osm_value": "park",
+    "name": "Rajwada Park",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9893554,
+     17.6837403
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 279461949,
+    "osm_key": "highway",
+    "osm_value": "secondary",
+    "name": "Rajwada Chowk",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9880134,
+     17.6837259
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 1271751712,
+    "osm_key": "building",
+    "osm_value": "yes",
+    "name": "Rajwada Mandai",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.9893106,
+     17.6841759
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 1323812675,
+    "osm_key": "tourism",
+    "osm_value": "hotel",
+    "name": "Rajwada chupati",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.98878,
+     17.6832811
+    ]
+   },
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 11810590892,
+    "osm_key": "amenity",
+    "osm_value": "bus_station",
+    "name": "Rajwada Bustand",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ],
+ "shivaji maharaj chowk @ 17.68,74.02": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.0059335,
+     17.688159
+    ]
+   },
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 434844451,
+    "osm_key": "leisure",
+    "osm_value": "park",
+    "name": "Chhatrapati Shivaji Maharaj Chowk",
+    "city": "Satara",
+    "county": "Satara",
+    "state": "Maharashtra",
+    "countrycode": "IN"
+   }
+  }
+ ]
+}

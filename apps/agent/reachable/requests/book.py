@@ -50,7 +50,8 @@ class CallRequest:
     run_id: str | None = None
     result: dict[str, Any] | None = None
     updated_at: str | None = None
-    source: Literal["buyer", "referral"] = "buyer"
+    unlocated: bool = False
+    source: Literal["buyer", "referral", "web"] = "buyer"
     referred_from: str | None = None  # the request, or the owner's run, whose call named this shop
 
     @classmethod

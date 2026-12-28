@@ -17,3 +17,9 @@
 .link button:hover { background: var(--ink-700); }
 
 .form textarea { padding-block: var(--space-2); resize: vertical; }
+
+.form label.choice { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding-block: var(--space-2); margin: 0; border-bottom: 1px solid var(--hair); font-size: var(--text-body); color: var(--ink-1); cursor: pointer; overflow-wrap: anywhere; }
+.choice input { flex: none; width: 20px; height: 20px; accent-color: var(--sodium); }
+.choice input:not(:checked) + span { color: var(--ink-3); }
+.choice small { display: block; color: var(--ink-3); font-size: var(--text-small); }
+.title { overflow-wrap: anywhere; }

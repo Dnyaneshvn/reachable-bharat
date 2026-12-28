@@ -11,7 +11,7 @@ export interface Layout extends Size {
   /** A mark's radius across and, because it lies on the ground, up and down. */
   mark: { rx: number; ry: number };
   origin: Point;
-  shops: (Point & { id: string; state: ShopState; approx?: boolean })[];
+  shops: (Point & { id: string; state: ShopState; preview?: boolean; approx?: boolean })[];
   threads: { id: string; kind: "call" | "referral"; points: Point[]; drawn: boolean }[];
   places: (Point & { id: string; town: boolean; area?: boolean | undefined; asked?: boolean })[];
 }
@@ -44,7 +44,7 @@ const STAY = 8;
 
 const radii = (s: Layout["shops"][number], mark: Layout["mark"]) => {
   // A ringing shop is about to get its mark, and until then has rings: its name keeps clear from the start.
-  if (s.state !== "unreached") return mark;
+  if (s.preview || s.state !== "unreached") return mark;
   const r = s.approx ? ROUGH : DOT;
   return { rx: r, ry: r };
 };

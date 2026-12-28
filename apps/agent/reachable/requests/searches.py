@@ -9,13 +9,14 @@ from reachable.events import Place
 from reachable.phone.registry import Registry
 from reachable.requests.book import now
 from reachable.requests.shops import RealShop
+from reachable.requests.webcache import WebShop
 from reachable.spoken import Spoken
 
 type Row = dict[str, Any]
 
 
 class Candidate(BaseModel):
-    shop: RealShop
+    shop: WebShop | RealShop
     sender: str | None = None
     source_id: str | None = None
 
@@ -34,6 +35,7 @@ class Search(BaseModel):
     limit: int
     queue: list[Candidate]
     farther: Place | None
+    kinds: list[str] = Field(default_factory=list)
     widened: bool = False
     status: Literal["calling", "asking", "done", "stopped"] = "calling"
     reason: str | None = None
@@ -51,9 +53,15 @@ class Search(BaseModel):
             "budget_inr": self.budget_inr,
             "language": self.language,
             "place": self.origin.name,
+            "origin": {"lat": self.origin.lat, "lng": self.origin.lng},
             "limit": self.limit,
             "status": self.status,
             "reason": self.reason,
+            **(
+                {"message": "No nearby shop numbers found for this item. No calls made."}
+                if self.reason == "no_numbers"
+                else {}
+            ),
             "calls": self.calls,
             "skipped": self.skipped,
             "deal": self.deal,

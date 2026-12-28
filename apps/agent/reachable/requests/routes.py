@@ -26,6 +26,7 @@ from reachable.phone.routes import (
     Visitor,
     _midnight,
     answer_referral,
+    check_hours,
     start_call,
 )  # fmt: skip
 from reachable.phone.run import PhoneRun
@@ -34,6 +35,7 @@ from reachable.requests.book import KEEP, REQUEST_ID, Book, CallRequest, now
 from reachable.requests.recorded import intro_for_a_shop
 from reachable.requests.searches import Searches
 from reachable.requests.shops import OSM_ID, ShopUnavailable, find_near, look_up
+from reachable.runlog import fold_glosses
 from reachable.search.words import UNCONFIRMED, Finding, plain_summary
 from reachable.spoken import Spoken
 from reachable.store import DailyLimit, Quota, Store
@@ -208,6 +210,7 @@ async def ask(
     invite = await require_invite(store, invite_token)
     if body.consent is not True:
         raise PhoneError(400, "no_consent", "Tick the box to agree before asking for a call.")
+    check_hours()
     email = body.email.casefold() if body.email else None
     if email and not _EMAIL.fullmatch(email):
         raise PhoneError(400, "invalid_email", "That doesn't look like an email address.")
@@ -321,7 +324,9 @@ async def answer(
 # --- after the call -----------------------------------------------------------------------------------------
 
 
-def road_km(found: CallRequest) -> float:
+def road_km(found: CallRequest) -> float | None:
+    if found.unlocated:
+        return None
     return round(km(found.place_lat, found.place_lng, found.shop_lat, found.shop_lng) * DETOUR, 1)
 
 
@@ -346,9 +351,16 @@ def result_of(found: CallRequest, run: PhoneRun) -> tuple[bool, dict[str, Any]]:
         found.shop_name, found.shop_name, found.place_label, road_km(found), said, price, about=True
     )
     lang = found.language
-    turns = [{"speaker": e.speaker, "text": e.text} for e in events if e.type == "call.turn" and e.final]
+    # English under the original, where the record has it: the line's own English, and a turn's gloss (a
+    # phone run glosses none yet). Never a new translation here: the page falls back to the English verdict.
+    turns = [
+        {"speaker": e.speaker, "text": e.text, **({"text_en": e.gloss_en} if e.gloss_en else {})}
+        for e in fold_glosses(events)
+        if e.type == "call.turn" and e.final
+    ]
+    english = {} if lang == "en-IN" else {"line_en": plain_summary("en-IN", [finding], declined=False)}
     return reached, {
-        "line": plain_summary(lang, [finding], declined=False), "lang": lang, "has_item": has,
+        "line": plain_summary(lang, [finding], declined=False), **english, "lang": lang, "has_item": has,
         "price_inr": price if has == "yes" else None, "reached": reached, "transcript": turns,
     }  # fmt: skip
 
@@ -475,14 +487,17 @@ async def _automatic(
 async def _dial(
     store: Store, book: Book, visitor: str, client: Client, found: CallRequest, *, automatic: bool
 ) -> dict[str, Any]:
+    check_hours()
     if not found.shop_phone:
         raise PhoneError(409, "no_number", "OpenStreetMap has no number for this shop.")
     if not found.search_id and await book.move(found.id, ("waiting",), status="approved") is None:
         raise PhoneError(409, "not_waiting", "Somebody else has just answered this request.")
+    flags = {"unlocated": True} if found.unlocated else {"approx": True} if found.source == "web" else {}
     callee = Callee(
         from_osm=True, invite_id=found.invite_id if automatic else None,
         number=found.shop_phone, name=found.shop_name, shop_id=f"phone-{found.shop_osm_id}",
-        place={"name": found.shop_address or found.shop_name, "lat": found.shop_lat, "lng": found.shop_lng},
+        place={"name": found.shop_address or found.shop_name, "lat": found.shop_lat, "lng": found.shop_lng,
+               **flags},
         origin={"name": found.place_label, "lat": found.place_lat, "lng": found.place_lng},
         intro=intro_for_a_shop(found.language, found.referring_shop),
     )  # fmt: skip

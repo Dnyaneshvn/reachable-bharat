@@ -17,6 +17,9 @@ import css from "./TownView.module.css";
 
 interface Props {
   state: RunState;
+  real?: SceneModel | undefined;
+  /** Shops are being looked for round the place: a pass of light goes out from it. */
+  looking?: boolean | undefined;
   speaking: Speaker | null;
   /** How loud they are, 0 to 1, read every frame. The light on the thread goes with it. */
   loud?: (() => number) | null;
@@ -95,7 +98,7 @@ const isPhone = (width: number) => width < 760;
 /** Once is enough: whoever comes back from another page finds the town as they left it. */
 let fallen = false;
 
-export function TownView({ state, speaking, loud = null, frame, held = false, asleep = false, dim = false, flow = true, wide = false, start = "phaltan", still, hero = false, picture = "poster", fall = false, sky, onArrive, origin, area, pins, t }: Props) {
+export function TownView({ state, real, looking = false, speaking, loud = null, frame, held = false, asleep = false, dim = false, flow = true, wide = false, start = "phaltan", still, hero = false, picture = "poster", fall = false, sky, onArrive, origin, area, pins, t }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -114,13 +117,14 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
   /** What this map has already, or is getting. */
   const has = useRef(new Set<string>());
   const model = useMemo(() => {
+    if (real) return real;
     const seen = sceneModel(state, speaking);
     // From up there a street is less than a pixel. Shops wait for the ground.
     if (up && home) return { ...seen, origin: flat(home), shops: [], threads: [], active: null };
     if (state.started || !home) return seen;
     const marks = (pins ?? []).map((p) => ({ id: p.id, seed: markSeed(here, p.id), name: p.name, ...flat(p), state: "unreached" as const, approx: false }));
     return { ...seen, origin: flat(home), shops: marks };
-  }, [state, speaking, up, home, pins, here]);
+  }, [real, state, speaking, up, home, pins, here]);
   const refit = useRef<(() => void) | null>(null);
   const now = useRef({ model, frame, onArrive, sky, here, placed });
   now.current = { model, frame, onArrive, sky, here, placed };
@@ -401,6 +405,7 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
 
   const place = state.started?.origin.name ?? "";
   const name = (id: string | null) => {
+    if (real) return real.shops.find(s => s.id === id)?.name ?? "";
     const lead = state.leads.find((l) => l.lead_id === id);
     return lead ? shopName(lead.shop, t.lang) : "";
   };
@@ -422,17 +427,27 @@ export function TownView({ state, speaking, loud = null, frame, held = false, as
       <canvas ref={canvas} className={css.canvas} role="img" aria-label={t("map.label", { place: townName(place || home?.name || "", t.lang) })} />
       {sky && <canvas ref={veil} className={css.veil} aria-hidden="true" />}
       <ul className={css.labels}>
-        <li ref={label("origin")} className={css.you}><i /><span>{up && home ? townName(home.name, t.lang) : origin ?? t("map.you")}</span></li>
+        <li ref={label("origin")} className={css.you}><i />{looking && <b className={css.sweep} aria-hidden="true" />}<span>{up && home ? townName(home.name, t.lang) : origin ?? t("map.you")}</span></li>
         {places.map((p, i) => (
           <li key={`place-${i}`} ref={label(`place-${i}`)} className={css.place} data-town={p.town || undefined} data-area={p.area}><span>{p.town || p.area ? townName(p.en, t.lang) : p[t.lang] ?? p.en}</span></li>
         ))}
-        {!up && !state.started && pins?.map((p) => (
+        {!real && !up && !state.started && pins?.map((p) => (
           <li key={p.id} ref={label(p.id)} className={css.shop} data-state="unreached">
             <i />
             <span><ShopName shop={{ name: p.name, ...(p.name_local && { name_local: p.name_local }) }} lang={t.lang} />{p.tag && <em className={css.tag}>{p.tag}</em>}</span>
           </li>
         ))}
-        {!up && leads(state).map((lead) => {
+        {real?.shops.map(shop => (
+          <li key={shop.id} ref={label(shop.id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined} data-ring={shop.ring || undefined}>
+            <i />
+            {/* On the orbit: where it was found, said on a hover or a tap, because its place on the map says nothing. */}
+            <span tabIndex={shop.ring ? 0 : undefined}>
+              {shop.name}{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}
+              {shop.ring && <em className={css.web}>{[t("map.web"), shop.web, t("map.unlocated")].filter(Boolean).join(" · ")}</em>}
+            </span>
+          </li>
+        ))}
+        {!real && !up && leads(state).map((lead) => {
           const shop = model.shops.find((s) => s.id === lead.lead_id)!;
           return (
             <li key={lead.lead_id} ref={label(lead.lead_id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined}>

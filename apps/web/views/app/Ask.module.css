@@ -83,6 +83,8 @@
 .osm a { color: inherit; }
 /* At the start the place line is low on the screen: its picker opens upwards, over the night. */
 .ask .where [data-picker] { top: auto; bottom: 100%; left: 0; border-top: 1px solid var(--hair); border-bottom: 1.5px solid var(--sodium); }
+/* Opened by itself on a phone, while the drawer is still rising: downward, so its first line, the buyer's location, stays on the screen. */
+@media (max-width: 759px) { .ask .where [data-picker][data-asking] { top: 100%; bottom: auto; border-top: 1.5px solid var(--sodium); border-bottom: 1px solid var(--hair); } }
 .allowance { color: var(--sodium); font-size: var(--text-small); margin-bottom: var(--space-2); }
 
 .realAsk > a { margin-top: var(--space-2); }

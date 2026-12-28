@@ -26,6 +26,8 @@ PHALTAN = Area(name="Phaltan", lat=17.9908, lng=74.4299, radius_km=5)
 NARHE = Area(name="Narhe", lat=18.4447, lng=73.8217, radius_km=5)  # Shree Controls Chowk, Narhe Gaon Road
 # A shop referred from a call is in the same district or the next one. Phaltan to Katraj is 85 km by air.
 NEAR_KM = 100
+# A landmark on a shop's own page is in the search's town: a chowk or a road, looked up only this close.
+LOCAL_KM = 10
 
 _Landmarks = tuple[tuple[tuple[str, ...], float, float], ...]
 _PHALTAN: _Landmarks = (
@@ -162,6 +164,146 @@ def locate(hint: str | None, area: Area = PHALTAN) -> Place:
     return Place(name=hint, lat=best.lat, lng=best.lng, approx=True)
 
 
+# What kind of place a word names, the same in any script, so "भिगवण चौक" is "Bhigwan Chowk". These say
+# where, not which: they never identify a landmark alone, but a chowk is not a nagar. Honorifics (None) are
+# left out altogether: "Shivaji Maharaj Chowk" is "Chhatrapati Shivaji Chowk" on the map.
+_KIND_WORDS: dict[str, str | None] = {
+    **dict.fromkeys(("chowk", "chauk", "chouk", "chok", "square", "चौक"), "chowk"),
+    **dict.fromkeys(("road", "rd", "marg", "path", "रोड", "मार्ग", "रस्ता", "highway", "हायवे"), "road"),
+    **dict.fromkeys(("circle", "सर्कल", "junction", "signal", "corner", "cross", "x-road"), "circle"),
+    **dict.fromkeys(("layout", "extension", "puram", "pet"), "nagar"),
+    **dict.fromkeys(("naka", "नाका"), "naka"),
+    **dict.fromkeys(("phata", "फाटा"), "naka"), **dict.fromkeys(("nagar", "नगर"), "nagar"),
+    **dict.fromkeys(("colony", "कॉलनी", "कॉलोनी"), "colony"), **dict.fromkeys(("peth", "पेठ"), "peth"),
+    **dict.fromkeys(("gate", "वेस", "गेट"), "gate"), **dict.fromkeys(("bridge", "pool", "पूल", "पुल"), "bridge"),
+    **dict.fromkeys(("stand", "स्टँड", "स्टैंड", "stop", "स्टॉप", "station", "स्टेशन", "bustand"), "stand"),
+    **dict.fromkeys(("bus", "बस", "st", "एसटी"), "stand"),
+    **dict.fromkeys(("petrol", "पेट्रोल", "pump", "पंप", "fuel"), "fuel"),
+    **dict.fromkeys(("mandir", "मंदिर", "temple", "masjid", "मशीद", "मस्जिद", "church"), "worship"),
+    **dict.fromkeys(("market", "मार्केट", "bazar", "bazaar", "बाजार", "mandai", "मंडई"), "market"),
+    **dict.fromkeys(("karkhana", "कारखाना", "factory", "sakhar", "साखर", "sugar", "midc"), "works"),
+    **dict.fromkeys(("hospital", "हॉस्पिटल", "दवाखाना", "school", "शाळा", "college", "कॉलेज"), "building"),
+    **dict.fromkeys(("bank", "बँक", "complex", "कॉम्प्लेक्स", "building", "बिल्डिंग", "plaza"), "building"),
+    **dict.fromkeys(
+        ("maharaj", "महाराज", "chhatrapati", "छत्रपती", "shri", "shree", "sri", "श्री", "shrimant", "श्रीमंत",
+         "sant", "संत", "swami", "स्वामी", "dr", "late", "the", "of", "and", "main", "new", "old", "shop",
+         "दुकान", "no", "gala", "गाळा", "floor", "ground", "first", "plot", "office", "ऑफिस"),
+        None,
+    ),
+}  # fmt: skip
+# Where a shop is in relation to its landmark. Cut there: "near X, opposite Y" is two landmarks.
+_RELATION = re.compile(
+    r"\b(?:near(?:by)?|nr|opp|opposite|behind|beside|besides|next\s+to|in\s+front\s+of|front\s+of|"
+    r"facing|at|in|on|off)\b\.?|जवळ(?:ील|च)?|समोर(?:ील)?|मागे|पाठीमागे|शेजारी|बाजूला|के\s+पास|के\s+सामने|"
+    r"के\s+पीछे|पास|सामने|அருகில்|அருகே|எதிரில்|எதிரே|ಹತ್ತಿರ|ಎದುರು|ಬಳಿ|దగ్గర|ఎదురుగా|কাছে|সামনে|પાસે|સામે|"
+    r"അടുത്ത്|എതിർവശം|ਨੇੜੇ|ਸਾਹਮਣੇ|ପାଖରେ|ସାମନାରେ|[,;/|()]|\s-\s",
+    re.IGNORECASE,
+)
+
+
+_DISTRICT = {"dist", "district", "tal", "taluka", "tq", "pin", "pincode", "जि", "जिल्हा", "ता", "तालुका"}
+
+
+# Tamil writes "ga" and "ka", "da" and "ta" with one letter: "காந்திபுரம்" is `kntprm`, "Gandhipuram"
+# `gndprm`. A landmark's name is compared without voicing, so both are `kntprm`.
+_UNVOICED = str.maketrans("gjdb", "kctp")
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in re.split(r"[\s.'’:-]+", text.casefold()) if t and not t.isdecimal()]
+
+
+def _landmark(words: list[str]) -> tuple[set[str], set[str]]:
+    """The sounds that say which landmark, and the kinds of place it is ("chowk")."""
+    which, kinds = set(), set()
+    for word in words:
+        if word in _KIND_WORDS:
+            if kind := _KIND_WORDS[word]:
+                kinds.add(kind)
+        elif sound := skeleton(word).translate(_UNVOICED):  # "Ded" is one sound: the kind must agree too
+            which.add(sound)
+    return which, kinds
+
+
+def pieces(hint: str, town: str = "") -> list[str]:
+    """The landmarks in an address: "near Namdoshi petrol pump, Ring Road, Phaltan" is the pump and the
+    road. Not the town, its district or a PIN code."""
+    towns = {skeleton(w) for w in _tokens(town)} | {skeleton(w) for w in ("Maharashtra", "India")}
+    found = []
+    for part in _RELATION.split(hint):
+        words = _tokens(part or "")
+        if not words or words[0] in _DISTRICT:
+            continue
+        words = [w for w in words if skeleton(w) not in towns]
+        which, kinds = _landmark(words)
+        if (which or kinds == {"stand"}) and (piece := " ".join(words)) not in found:
+            found.append(piece)
+    return found[:3]
+
+
+def same_landmark(piece: str, name: str) -> bool:
+    """`name` on the map is the landmark `piece` says: all its naming sounds are in it, and it is no other
+    kind of place. "Bhigwan chowk" is "भिगवण चौक"; "Mahaveer Chowk" isn't "Ded Chowk", "Shivaji Nagar"
+    isn't "Shivaji Chowk"."""
+    which, kinds = _landmark(_tokens(piece))
+    has, is_kind = _landmark(_tokens(name))
+    if not which and kinds == {"stand"}:  # "ST stand": a town has one
+        return "stand" in is_kind
+    if not which or not which <= has or (kinds and is_kind and not kinds & is_kind):
+        return False
+    # One sound is little to go on ("Ded" and "Dudh" are both `d`): then it is the same kind of place too.
+    return any(len(sound) > 1 for sound in which) or bool(kinds & is_kind)
+
+
+def _says(spelt: str, pieces_: list[str]) -> bool:
+    """An English spelling has a naming sound of the page's words: "Gandhipuram Junction" of "காந்திபுரம்
+    சந்திப்பு" (`gntprm`). So a model writing the spelling can't swap in another landmark."""
+    which, _ = _landmark(_tokens(spelt))
+    return any(which & _landmark(_tokens(piece))[0] for piece in pieces_)
+
+
+def _closeness(piece: str, name: str, order: int) -> tuple[bool, int, int]:
+    """The same kind of place first, then the fewest other words, then Photon's order. For "मोती चौक" in
+    Satara, "Moti Chowk", not "Moti Tale"; for "Rajwada", "Rajwada", not "Rajwada Park" (2026-12-28)."""
+    which, kinds = _landmark(_tokens(piece))
+    has, is_kind = _landmark(_tokens(name))
+    return bool(kinds & is_kind), -len(has - which) - len(is_kind - kinds), order
+
+
+async def nearby_landmark(
+    hint: str, area: Area, client: httpx.AsyncClient, spelled: str | None = None
+) -> Place | None:
+    """A landmark from an address, looked up on OpenStreetMap within `LOCAL_KM` of the area, for any town.
+    `spelled` is the same address in English letters, if somebody wrote it so: Photon finds written names
+    only, so it is what is asked; what is found must still be what `hint` says."""
+    from reachable.anywhere import geo
+
+    wanted = pieces(hint, area.name)
+    # A spelling counts only where it says the page's own name: then its kind words, in English, can stand
+    # for the page's ("சந்திப்பு" is "Junction"), which our word list may not have.
+    spelt = [p for p in pieces(spelled, area.name) if _says(p, wanted)] if spelled else []
+    wanted = [*wanted, *spelt]
+    asked = [*spelt, *wanted]
+    for query in dict.fromkeys(asked):
+        try:
+            found = await geo.near(client, query, area.lat, area.lng, LOCAL_KM)
+        except geo.Unavailable:
+            return None
+        # Not the town itself: "ಮೈಸೂರು" in a Mysuru address is no landmark, and its point is the town centre.
+        town = area.name.split(",")[0]
+        found = [
+            f
+            for f in found
+            if km(area.lat, area.lng, f["lat"], f["lng"]) <= LOCAL_KM
+            and not (f["kind"].startswith(("place=", "boundary=")) and same_landmark(f["name"], town))
+        ]
+        fits = [(f, piece) for f in found for piece in wanted if same_landmark(piece, f["name"])]
+        if fits:
+            best, _ = max(fits, key=lambda fit: _closeness(fit[1], fit[0]["name"], -found.index(fit[0])))
+            return Place(name=best["name"], lat=best["lat"], lng=best["lng"], approx=True)
+    return None
+
+
 @dataclass(frozen=True)
 class Resolved:
     """Where a referred shop is, for the buyer to confirm or correct before it is rung."""
@@ -185,15 +327,33 @@ async def resolve(
     client: httpx.AsyncClient,
     lang: str | None = None,
     meter: Meter | None = None,
+    *,
+    written: bool = False,
+    spelled: str | None = None,
 ) -> Resolved:
-    """Our landmarks first, then Photon near the run's town. If neither is sure, 105B picks one of the places
-    near the run, or none: it can only choose, so it can't make a place up."""
+    """Our landmarks close by first, then any landmark on OpenStreetMap close by, then the rest: our
+    landmarks farther off, and places by that name. If none is sure, 105B picks one of the places near the
+    run, or none: it can only choose, so it can't make a place up.
+
+    `written`: the words were written, on a shop's page, not heard. Then only a name that is there is
+    taken: no sound-alikes, and no 105B guessing which one was meant. `spelled` is the same in English
+    letters, for the lookup."""
     hint = (hint or "").strip()
     if not hint:
         return Resolved(locate(None, area), None, [], "unsaid")
     sure, maybe = _match(hint, area, lang)
+    # Heard, our landmark is sure at any distance: a referral may be to the next district. Written, a far one
+    # is only a name that's in more than one place: "Ring Road" on a Baramati page is not Phaltan's, 24 km
+    # off, and would drop the shop as elsewhere (2026-12-28).
+    if sure and written and km(area.lat, area.lng, sure.lat, sure.lng) > LOCAL_KM:
+        sure, maybe = None, []
+    if sure and (not written or km(area.lat, area.lng, sure.lat, sure.lng) <= LOCAL_KM):
+        return Resolved(sure, hint, [], "ours")
+    if local := await nearby_landmark(hint, area, client, spelled):
+        return Resolved(local, hint, [], "photon")
     if sure:
         return Resolved(sure, hint, [], "ours")
+    unlocated = Place(name=hint, lat=area.lat, lng=area.lng, unlocated=True)
     from reachable.anywhere import geo  # imports settings and OSM code a search doesn't need
 
     try:
@@ -206,13 +366,14 @@ async def resolve(
     for place in photon:
         if place.name.casefold() == hint.casefold() or skeleton(place.name) == skeleton(hint):
             return Resolved(place, hint, [], "photon")
+    if written:
+        return Resolved(unlocated, hint, [], "none")
     candidates = [*maybe, *(p for p in photon if p.name not in {m.name for m in maybe})]
     if not candidates:  # nothing sounds like it: let 105B hear the places round the run
         candidates = [
             Place(name=_display(n, lang), lat=la, lng=ln, approx=True) for n, la, ln in _nearby(area)
         ]
     candidates = candidates[:8]
-    unlocated = Place(name=hint, lat=area.lat, lng=area.lng, unlocated=True)
     if not candidates:
         return Resolved(unlocated, hint, [], "none")
     choice = await _pick(hint, candidates, client, meter or Meter())

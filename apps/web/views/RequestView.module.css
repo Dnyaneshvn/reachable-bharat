@@ -63,3 +63,20 @@
 .calls [data-live=true] p, .calls [data-live=true] .number { color: var(--sodium); }
 .skips { border-top: 1px dashed var(--ink-400); padding-top: var(--space-4); }
 .skips p { margin-top: var(--space-3); line-height: 1.45; }
+
+.searchPage { height: 100dvh; display: flex; flex-direction: column; background: var(--ink-900); color: var(--ink-1); }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(24rem, 34%, 32rem); min-height: 0; flex: 1; }
+.map { position: relative; min-width: 0; overflow: hidden; }
+.credit { left: var(--space-4); bottom: var(--space-2); }
+.record { overflow-y: auto; padding: var(--space-6); border-left: 1px solid var(--hair); overflow-wrap: anywhere; }
+.record:only-child { grid-column: 1 / -1; width: min(100%, 40rem); margin: auto; }
+.record .turns li { grid-template-columns: 1fr; gap: 2px; }
+.record small { display: block; color: var(--ink-3); }
+.record .item span { white-space: normal; }
+.again { display: inline-flex; align-items: center; min-height: 44px; color: var(--sodium); }
+@media (max-width: 759px) {
+  .workspace { grid-template: 40% minmax(0, 1fr) / minmax(0, 1fr); }
+  .record { padding: var(--space-4); border: none; border-top: 1px solid var(--hair); }
+  .record:only-child { grid-row: 1 / -1; }
+  .credit { font-size: 0.625rem; bottom: var(--space-1); }
+}

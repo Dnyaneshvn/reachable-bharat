@@ -223,3 +223,22 @@ def test_price_missing(
         },
     )
     assert client.get(path, headers=h).json()["status"] == expected
+
+
+def test_no_matching_numbers(client: TestClient, world: World) -> None:
+    path, headers = start(client, world, item="iPhone 17")
+    status = client.get(path, headers=headers).json()
+    assert status["reason"] == "no_numbers" and "No calls" in status["message"]
+    assert not world.placed
+
+
+def test_call_hours(client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, h = invite_link(client)
+    monkeypatch.setattr(guard, "ist_time", lambda: "09:00")
+    assert guard.shops_open()
+    monkeypatch.setattr(guard, "ist_time", lambda: "20:30")
+    res = client.post("/api/real-search", headers=h, json=BODY)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "shops_closed"
+    assert not world.placed
+    res = client.post("/api/phone/call", headers=OWNED, json={"phone": "9000000001", "item": "drill"})
+    assert res.status_code == 201 and len(world.placed) == 1

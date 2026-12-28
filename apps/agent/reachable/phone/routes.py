@@ -128,6 +128,11 @@ REFUSALS = {
 }
 
 
+def check_hours() -> None:
+    if not guard.shops_open():
+        raise PhoneError(409, "shops_closed", "Outside shop calling hours. Please try again later.")
+
+
 async def start_call(
     store: Store,
     visitor: str,
@@ -152,6 +157,8 @@ async def start_call(
         day, most = _midnight(), guard.calls_per_day()
         if not guard.real_calls_on():
             raise PhoneError(503, "real_calls_off", "Real calls are switched off.")
+        if callee.from_osm:
+            check_hours()
         reason = await registry.claim(run_id, national, callee.from_osm, callee.invite_id, day)
         if reason != "ok":
             raise PhoneError(409, reason, REFUSALS[reason])

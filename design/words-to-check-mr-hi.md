@@ -325,3 +325,10 @@ Language names come from the browser (`Intl.DisplayNames`), not from us. Chrome 
 | `ref.no` | You said no. Nobody else will be called. | तुम्ही नको म्हणालात. आणखी कोणालाही फोन होणार नाही. | आपने ना कहा। और किसी को फ़ोन नहीं होगा। |
 | `ref.trouble` | Couldn't send your answer right now. Try again. | आत्ता तुमचं उत्तर पाठवता आलं नाही. पुन्हा प्रयत्न करा. | अभी आपका जवाब भेजा नहीं जा सका। फिर कोशिश करें। |
 | `owner.list` | Back to the list | यादीकडे परत | सूची पर वापस |
+
+## frontend-14 (ring and place), 28 Dec 2026
+| Key | English | मराठी | हिंदी |
+|---|---|---|---|
+| map.web | Found on the web | वेबवर सापडलं | वेब पर मिला |
+| map.unlocated | exact location not known | नेमकं ठिकाण माहीत नाही | सही जगह पता नहीं |
+| app.town.note.real | Reachable will call real shops near this place. | रीचेबल या ठिकाणाजवळच्या खऱ्या दुकानांना फोन करेल. | रीचेबल इस जगह के पास की असली दुकानों को फ़ोन करेगा। |

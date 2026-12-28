@@ -66,6 +66,12 @@ function read(): string {
 
 const ALONE: readonly Town[] = [DEFAULT];
 
+/** Whether the place is one this browser chose, not only the default it was given. */
+function readMine(): boolean {
+  if (chosen) return true;
+  try { return localStorage.getItem(KEY) !== null; } catch { return false; }
+}
+
 let picked: { raw: string | null; town: Town | null } = { raw: null, town: null };
 function readPicked(): Town | null {
   let raw: string | null = null;
@@ -98,5 +104,6 @@ export function useTowns() {
   }, []);
   const place = useSyncExternalStore(subscribe, readPicked, () => null);
   const town = towns.find((t) => t.id === id) ?? (place?.id === id ? place : null) ?? towns[0]!;
-  return { towns, town, choose };
+  const mine = useSyncExternalStore(subscribe, readMine, () => false);
+  return { towns, town, choose, mine };
 }

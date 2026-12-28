@@ -106,6 +106,9 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> World:
     for name, value in ENV.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(settings, "RUNS", tmp_path)
+    monkeypatch.setenv("REACHABLE_CALL_HOURS", "09:00-20:30")
+    monkeypatch.setattr(guard, "ist_time", lambda: "12:00")
+    monkeypatch.setenv("REACHABLE_WEB_LOOKUP", "off")
     fake = World()
     monkeypatch.setattr(routes, "outside", lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake)))
     return fake

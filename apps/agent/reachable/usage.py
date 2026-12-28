@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 Side = Literal["agent", "town"]
 What = Literal[
     "stt_s", "tts_chars", "llm_in", "llm_out", "prism_in", "mayura_chars", "dictate_s", "pages", "lid_chars",
-    "open_llm_rupees",
+    "open_llm_rupees", "tavily_credits", "llm_calls",
 ]  # fmt: skip
 
 # List prices on pay as you go (docs.sarvam.ai pricing page, 2026-12-25 and 26). Cached input counts in full.
@@ -25,6 +25,8 @@ RUPEES: dict[What, float] = {
     # in rupees. 105B's own tokens stay `llm_in` and `llm_out`; LiveKit counts only the session's own LLM, so
     # a backup reply is never in those too.
     "open_llm_rupees": 1.0,
+    # Calls are priced by tokens. Report Tavily in credits separately from Sarvam rupees.
+    "tavily_credits": 0, "llm_calls": 0,
 }  # fmt: skip
 
 

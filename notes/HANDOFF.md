@@ -2682,3 +2682,172 @@ PASS GET /real-search/x (200 html)
 - /owner → Invites → Waitlist lists names, places, notes and dates, without emails. The successful approval alone shows contact and full invite link, with Copy email and Copy invite message. The owner sends the email personally. No automated mail.
 - A returning visitor without an invite gets a status check using the saved ID and token. Approval verifies and keeps the invite through /join’s helper. A decline appears once. Transient errors retain the backup. The private link remains available at signup for another device.
 - npx tsc --noEmit, npx vitest run (187 tests), npx next build and mocked production Chrome checks passed. Owner and recovery screenshots also in design/review/waitlist-page/. No live API requests, real calls, email, deployment or commit by this frontend session.
+
+## 28 Dec 2026 — Codex 07, invited web shop discovery
+
+Implemented §0–6 in apps/agent and updated docs/API.md. Item-aware OSM selection, no_numbers and IST hours now apply to real searches. The owner's allowlisted test call is exempt. Preview is invite-only. Selected IDs are rebuilt in order from OSM and the private cache. Web contacts must pass same-page number, shop, item, locality, duplicate, stop and recent-call checks. Unlocated results have no map marker or distance. Going farther still requires permission.
+
+Apply migration 11 after 10. Web lookup defaults off. Enable with TAVILY_API_KEY and REACHABLE_WEB_LOOKUP=tavily. The shared IST cap defaults to 60 credits. Usage logs separate Tavily credits from Sarvam token costs. No production migration, deployment, phone call or commit.
+
+Offline suite 883 passed, 6 skipped. Ruff clean. PGlite verified migration 11, credit reservations and reconciliation, expiry cleanup, service-only access, and web request ID/source constraints.
+
+One live find() dry run for “iPhone 17 256GB” in Phaltan (17.9917, 74.4318, mr-IN), with calls disabled and an isolated temporary store. Two searches spent 4 Tavily credits. Five 105B calls used 4,684 input and 875 output tokens (₹0.07 on the meter). All eight initial candidates came from instagram.com and lacked a reliable position. The run excluded 20 pages without a complete number, 3 pages without an extracted shop, 5 candidates without town evidence, 3 wrong-kind candidates and 1 invalid or missing page number.
+
+Review exposed three unusable names. Added a name check and replayed the eight labels offline. It rejected the town alone, the generic word for mobile and a clipped store description. Five labels passed that replay. The revised full pipeline was tested with fixtures only, without another live search.
+
+- माळी मोबाईल आणि इलेक्ट्रॉनिक (+91 95••• ••008)
+- स्वप्निल मोबाईल & इलेक्ट्रॉनिक्स एजन्सी (+91 98••• ••067)
+- Aniket mobile (+91 98••• ••787)
+- YASH MOBILE (+91 70••• ••520)
+- SS MOBILE (+91 98••• ••435)
+
+## 2026-12-28 · codex-08 B · Real shop selection and live map
+
+Invited buyers can preview shops, keep or remove each in server order, then consent and start with the selected IDs. The town draws exact and approximate marks. Unlocated shops stay in the panel. An empty preview offers the place picker through Look farther because the preview API has no radius parameter. During a search the existing farther proposal still asks permission.
+
+The private link opens the town and progress panel. Status polls every five seconds while calling. The scene uses the returned origin and shop positions for call and referral threads, separates over-budget prices and keeps missed calls unknown. Only confirmed matches within the buyer’s limit turn green.
+
+Integration notes for the backend reviewer. Part A identifies a referral with a null shop_id. Please include referred_from (the source request ID) to identify its parent when multiple shops have answered. Without that field the UI draws the referral only if exactly one earlier call was reached. Optional line_en and transcript text_en show English under the original. Otherwise the English verdict summarizes the result. The connected state needs status connected or reached true while calling. These extra signals were mocked and are outside the documented GET guarantees.
+
+Passed npx tsc --noEmit, npx vitest run (191 tests across 27 files), npx next build and git diff --check. Chrome used mocked API responses including part A fields. Checked ordering, zero selection, consent, web cap and failure, empty results, polling, a private link without a saved invite, referrals, farther refusal, phone-number redaction, reduced and normal motion, and English, Marathi and Hindi layouts down to 320 px. No real calls. Fifteen screenshots including before and after are in design/review/real-search-map/. Uncommitted.
+
+## Backend 17 · Map fields on real-search status; web shops placed near their landmark · Claude (backend) · 28 Dec 2026
+**Status:** done, tested offline. Nothing committed, no deploy, no calls, **no Tavily credits** (the
+landmark lookup is Photon, free).
+
+**1. `GET /api/real-search/{id}`** (`requests/real.py`, `searches.py`, `routes.py`; documented in `docs/API.md`):
+- `origin: {lat, lng}`.
+- On every calls and skipped row:
+  - `shop_id`: the preview id, or null for a shop named during the search;
+  - `lat` and `lng`, left out when unlocated;
+  - `approx` and `unlocated`;
+  - `referred_from`: the `request_id` of the call whose shopkeeper named the shop, null elsewhere.
+- A named shop found on OSM keeps the shop's own position. One with no number there is a skipped row at the
+  place the shopkeeper gave, `approx`.
+- `line_en`: the call's line in English, from the same template the line comes from, so no new
+  translation is made. It is left out when the search is in English.
+- `text_en` on a transcript turn: the record's gloss, if any. Phone runs gloss none today, so in practice
+  it's absent and the page falls back to `line_en` and the verdict.
+- `status: "connected"` with `reached: true` while live, once the run has `call.status connected`. Voice
+  Agents only reports that through its tools (the agent's first `verdict` or `referral`), so a call shows
+  ringing until then. The status is shown, not saved; the stored row settles when the result arrives.
+- Searches started before this have none of the new row fields.
+
+Example (fake data):
+```json
+{"id":"rs_example","status":"calling","place":"Katraj, Pune","origin":{"lat":18.448,"lng":73.858},
+ "calls":[{"request_id":"req_first","shop":"Example Tools","shop_id":"osm-n101","lat":18.452,"lng":73.861,
+           "approx":false,"unlocated":false,"referred_from":null,"status":"done","reached":true,
+           "line":"Example Tools कडे नाही.","line_en":"Example Tools doesn't have it.","transcript":[…]},
+          {"request_id":"req_second","shop":"Patil Tools","shop_id":null,"lat":18.447,"lng":73.866,
+           "approx":false,"unlocated":false,"referred_from":"req_first","status":"connected","reached":true}],
+ "skipped":[{"shop":"Example Mobile","shop_id":"web_0123…","source":"web","source_domain":"instagram.com",
+             "approx":false,"unlocated":true,"road_km":null,"reason":"This shop was called this week."}]}
+```
+
+**2. Web shops near their landmark, in any town** (`places.py`, `anywhere/geo.py`, `requests/webshops.py`):
+- `geo.near`: Photon, boxed and biased to within 10 km of the search's place. It returns any named feature
+  (chowk, road, junction, bus stand, temple), not only `place`.
+- `places.pieces`: splits an address into its landmarks. It cuts at near/opposite/behind in English and
+  the ten languages; it leaves out the town, district, taluka and PIN.
+- `places.same_landmark`: accepts a name only if it has every naming sound of the page's words, in any
+  script (`skeleton`, compared without voicing for Tamil).
+  - Kind words (chowk, road, naka, nagar…) can't conflict: "Shivaji Nagar" isn't "Shivaji Chowk".
+  - A one-sound name ("Ded") needs the kind to agree too.
+  - The search's own town is never taken as a landmark.
+- **No town is hardcoded.** The demo lists `_PHALTAN` and `_PUNE` are untouched.
+- The page reader also returns `landmark_in_english`, which is used only as the Photon query. It counts
+  only if it shares the page's name sound.
+- `resolve(..., written=True)` for page text:
+  - no sound-alikes and no 105B pick;
+  - a demo landmark more than 10 km off is ignored, so Baramati's "Ring Road" isn't Phaltan's;
+  - a place by that name farther than 10 km still drops the shop.
+- Referrals (heard words) keep their order. The new nearby lookup only runs when our own landmarks aren't
+  sure.
+
+**Replay, offline, against Photon's answers recorded on 28 Dec** (`fixtures/osm/photon-landmarks.json`):
+
+| Town | Page says | Result |
+|---|---|---|
+| Phaltan | Shivaji Maharaj Chowk | **unlocated**: not in OSM within 10 km |
+| Phaltan | near Namdoshi petrol pump, Ring Road | **approx**, Ring Road, 0.8 km: the pump isn't in OSM (no fuel station near Phaltan is), the road is |
+| Phaltan | Ded Chowk | **unlocated**: not in OSM; "Mahaveer Chowk" is refused as another name |
+| Phaltan | opposite Shriram Karkhana | **unlocated**: not in OSM within 25 km |
+| Baramati | भिगवण चौक जवळ (+ "Near Bhigwan Chowk") | **approx**, Bhigwan chowk, 0.7 km |
+| Baramati | Opp. Indapur Chowk | **approx**, Indapur Chowk, 1.0 km |
+| Baramati | Ring Road | **unlocated**: Baramati's isn't in Photon, and Phaltan's (24 km) isn't taken |
+| Satara | मोती चौक (+ "Moti Chowk") | **approx**, Moti Chowk, 3.0 km, not "Moti Tale" |
+| Satara | Near Rajwada | **approx**, Rajwada, 3.2 km, not "Rajwada Park" |
+| Satara | Shivaji Maharaj Chowk | **approx**, Chhatrapati Shivaji Maharaj Chowk, 1.6 km |
+
+- **The five Phaltan shops:** codex-07's dry run used a temporary store, and its log doesn't keep the
+  landmark texts. So I replayed the four texts this prompt quotes; the fifth shop's text is unknown to me.
+- **Why most Phaltan shops stay unlocated:** OSM within 10 km of Phaltan has 121 named features (Overpass,
+  28 Dec), and none of these three landmarks is among them. No lookup through OSM can place them.
+- **How to fix it:** add the landmarks to OpenStreetMap, which is public and benefits everyone, or use
+  another geocoder.
+
+**Outside the files named, and why:**
+- `tests/test_webshops.py`: Codex's fake `resolve` now takes `**kwargs`, for the two new arguments.
+- `fixtures/osm/`: the recording and a README line.
+
+Checks: **927 passed, 6 skipped**; `ruff check .` clean. `ruff format --check` flags only
+`reachable/settings.py`, from commit e5d14d0, not this work. New tests:
+- `tests/test_landmarks.py` (37): the replay; address pieces in Marathi, Hindi, Tamil and Kannada; matching
+  rules; a Tamil spelling, and a spelling that names another place being refused; the town itself refused;
+  the far drop; web shops approx and unlocated.
+- `tests/test_real_search_map.py` (7):
+  - the new fields;
+  - connected;
+  - `line_en`;
+  - referral rows;
+  - web rows;
+  - the whole-JSON check: no 5-digit run outside our ids and positions, and no URL.
+
+---
+
+## Frontend report: frontend-14 (ring and place), 28 Dec 2026
+
+Builds on Codex's uncommitted codex-08 part B (not redone). Not committed. No real API, no Sarvam credits: the stand-in on :8130 for places and areas, with real search and invites mocked in the browser.
+
+**Done**
+1. **Sweep while looking up.** `SearchForm` reports `onLooking` while `POST /api/real-search/shops` runs. The map then sends a slow amber ring outward from the place (CSS, 4.8 s a pass), next to the existing "Looking for shops near {place}…".
+   - When the shops arrive, the sweep stops and they light up one every 140 ms. The camera is framed on all of them from the start, so it holds still.
+   - Reduced motion: a still glow around the place, and the line. All shops appear at once.
+2. **Orbit ring.** `scene/real.ts` `orbit()`: unlocated shops sit evenly on one circle around the origin.
+   - Radius is 1.25 × the farthest located shop, clamped to 1.8–9 km scene units. A faint dashed circle is drawn when there are any (`Town.encircle`).
+   - Each sits as a small light with no square. Hover, focus or tap shows "Found on the web · {source_domain} · exact location not known".
+   - Same states as any shop, in the preview and in `realModel`. The call thread goes from the buyer over the roofs, not along streets.
+   - The three looks stay apart: OSM exact, `approx` the existing soft glow, unlocated on the ring.
+3. **Toggle and place.** No new screen or step.
+   - `useTowns` now says whether the place was chosen (`mine`: a stored or picked town).
+   - A chosen place is kept across Demo / Real shops. It already was; verified.
+   - In Real shops on an unchosen default, including `/app?mode=real`, the existing picker opens by itself with **Use my location** first, and "Find it for me" stays disabled until a place is picked.
+   - The picker note follows the mode. Demo is unchanged: closed picker, same note, same order.
+4. **Today's API.** `RealSearch.origin` is optional now.
+   - `realModel` returns null without an origin, so the status page shows the panel alone.
+   - `cleanSearch` tolerates missing `calls`, `skipped`, `questions`, `transcript` and `deal`.
+   - A status with an origin but no row positions puts every shop on the ring and invents no street spot.
+
+**Departures**
+- On phone the picker normally opens upward. The phone drawer rises about 300 px right after load, which pushed the auto-opened picker off the top of the screen. When it opens by itself on phone, it opens downward instead (`data-asking`). Opened by hand, it behaves as before.
+- Unlocated *calls* and *skipped* rows are now drawn on the ring; Codex's model dropped them. I changed Codex's tests in `lib/app/real-search.test.ts` to match the brief.
+- The sweep is a lit ring (a border plus a soft shadow), not a gradient.
+
+**Checks:** `tsc` clean; vitest 195 passed in 28 files (4 new in `lib/app/ring-and-place.test.ts`); `next build` passes.
+
+**Screenshots** in `design/review/real-search-map/`:
+- `f14-1-sweep.png`, `f14-1-sweep-reduced-motion.png`
+- `f14-2-preview-osm-approx-ring.png` (a ring shop hovered)
+- `f14-3-calling-ring-shop.png`
+- `f14-4-picker-by-itself-mr-phone.png`
+- `f14-5-real-note.png`
+- `f14-6-status-without-new-fields.png`
+
+**Not tested:**
+- Against the real backend-17 API.
+- Tap on a real phone (hover and focus work in Chrome).
+- Hindi on screen (strings only).
+- The sweep on a slow GPU.
+
+New mr/hi words are appended to `design/words-to-check-mr-hi.md`.

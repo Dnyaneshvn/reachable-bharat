@@ -35,8 +35,15 @@ const LOCATING: Partial<Record<Locating, MessageKey>> = {
 };
 
 /** Where the search starts, written like an address. It opens a search for any place in India, and the towns. */
-export function Place({ towns, town, onChoose, t }: { towns: readonly Town[]; town: Town; onChoose(next: Town): void; t: Translate }) {
-  const [open, setOpen] = useState(false);
+export function Place({ towns, town, onChoose, t, farther, ask = false, mode = "demo" }: {
+  farther?: boolean;
+  /** Real shops on a place nobody chose: open by itself, with the buyer's own location first. */
+  ask?: boolean;
+  mode?: "demo" | "real";
+  towns: readonly Town[]; town: Town; onChoose(next: Town): void; t: Translate;
+}) {
+  const [open, setOpen] = useState(ask);
+  useEffect(() => { if (ask) setOpen(true); }, [ask]);
   const [typed, setTyped] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLButtonElement>(null);
@@ -55,7 +62,9 @@ export function Place({ towns, town, onChoose, t }: { towns: readonly Town[]; to
   const here = useLocation((place) => pick(fromPlace(place)));
   useEffect(() => {
     if (!open) return;
-    field.current?.focus();
+    // Opened by itself, it offers the buyer's location first, without throwing a phone's keyboard up.
+    if (ask) box.current?.querySelector<HTMLElement>("[data-locate]")?.focus({ preventScroll: true });
+    else field.current?.focus();
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     addEventListener("pointerdown", away);
     addEventListener("focusin", away);
@@ -73,14 +82,24 @@ export function Place({ towns, town, onChoose, t }: { towns: readonly Town[]; to
   const now = address(town, t.lang);
   const said = LOCATING[here.now];
   const results = found.status === "found" ? found.places : [];
+  const locate = (
+    <>
+      <button type="button" data-locate="" className={css.locate} disabled={here.now === "asking"} onClick={here.locate}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" /><path d="M8 1v3M8 12v3M1 8h3M12 8h3" /></svg>
+        {t("place.locate")}
+      </button>
+      <p className={css.located} role="status">{said ? t(said) : ""}</p>
+    </>
+  );
   return (
     <div ref={box} className={css.place} onKeyDown={keys}>
-      <button ref={line} type="button" className={css.line} aria-expanded={open} aria-controls={open ? `${ids}-towns` : undefined} aria-label={t("app.town", { town: now })} onClick={() => setOpen(!open)}>
-        {now}
+      <button ref={line} type="button" className={css.line} aria-expanded={open} aria-controls={open ? `${ids}-towns` : undefined} aria-label={farther ? t("search.look") : t("app.town", { town: now })} onClick={() => setOpen(!open)}>
+        {farther ? t("search.look") + " · " + now : now}
         <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
       </button>
       {open && (
-        <div id={`${ids}-towns`} role="group" aria-label={t("app.town.ask")} className={css.towns} data-picker="">
+        <div id={`${ids}-towns`} role="group" aria-label={t("app.town.ask")} className={css.towns} data-picker="" data-asking={ask || undefined}>
+          {ask && locate}
           <label className={css.find}>
             <span className="sr-only">{t("place.search")}</span>
             <input
@@ -108,12 +127,8 @@ export function Place({ towns, town, onChoose, t }: { towns: readonly Town[]; to
               </li>
             ))}
           </ul>
-          <button type="button" data-locate="" className={css.locate} disabled={here.now === "asking"} onClick={here.locate}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" /><path d="M8 1v3M8 12v3M1 8h3M12 8h3" /></svg>
-            {t("place.locate")}
-          </button>
-          <p className={css.located} role="status">{said ? t(said) : ""}</p>
-          <p>{t("app.town.note")}</p>
+          {!ask && locate}
+          <p>{t(mode === "real" ? "app.town.note.real" : "app.town.note")}</p>
         </div>
       )}
     </div>

@@ -12,6 +12,7 @@ the town, and `district` a ward ("Ward 51"), so `area` is the city and `district
 
 import asyncio
 import logging
+import math
 import re
 import time
 from typing import Any
@@ -116,6 +117,45 @@ async def search(client: httpx.AsyncClient, q: str) -> list[dict[str, Any]]:
         logger.warning("photon search: %r", error)
         raise Unavailable from error
     found = matches(features)
+    _searched.put(key, found)
+    return found
+
+
+async def near(
+    client: httpx.AsyncClient, q: str, lat: float, lng: float, reach_km: float
+) -> list[dict[str, Any]]:
+    """Anything named `q` within about `reach_km`: a chowk, a road, a temple, a bus stand, not only places.
+    For a shop's landmark ("Bhigwan Chowk", Baramati). Biased to the point and boxed round it, since a name
+    like "Shivaji Chowk" is in every town. Photon matches written names only: "पोवई नाका" found nothing in
+    Satara, "Powai Naka" and "Povai Naka" found it (2026-12-28)."""
+    key = f"near|{rounded(lat)}|{rounded(lng)}|{reach_km}|{' '.join(q.casefold().split())}"
+    if (hit := _searched.get(key)) is not None:
+        return hit
+    dlat = reach_km / 110.6
+    dlng = reach_km / (111.3 * max(0.2, math.cos(math.radians(lat))))
+    params = {
+        "q": q, "limit": 10, "lat": lat, "lon": lng,
+        "bbox": f"{lng - dlng},{lat - dlat},{lng + dlng},{lat + dlat}",
+    }  # fmt: skip
+    try:
+        response = await client.get(
+            f"{PHOTON}/api/", params=params, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_S
+        )
+        response.raise_for_status()
+        features = response.json()["features"]
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        logger.warning("photon near: %r", error)
+        raise Unavailable from error
+    found = []
+    for feature in features:
+        p = feature.get("properties", {})
+        try:
+            f_lng, f_lat = feature["geometry"]["coordinates"][:2]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if p.get("name") and p.get("countrycode", "IN") == "IN":
+            kind = f"{p.get('osm_key')}={p.get('osm_value')}"
+            found.append({"name": p["name"], "lat": f_lat, "lng": f_lng, "kind": kind})
     _searched.put(key, found)
     return found
 

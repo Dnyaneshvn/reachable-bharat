@@ -48,6 +48,7 @@ async def ask_json(
     )
     response.raise_for_status()
     body = response.json()
+    meter.add(side, "llm_calls", 1)
     meter.add(side, "llm_in", body["usage"]["prompt_tokens"])
     meter.add(side, "llm_out", body["usage"]["completion_tokens"])
     answer = json.loads(body["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"])

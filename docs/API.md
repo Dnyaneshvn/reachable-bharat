@@ -637,15 +637,55 @@ Every error has the same shape. `message` is English, for logs; show your own te
 Once a run has started, problems arrive as events, not HTTP errors: a failed call is `call.status: failed`, and
 a run that can't go on ends with `run.ended`, reason `stopped`.
 
-## Real shop searches (migration 8)
+## Real shop searches (migrations 8 and 11)
 
-`POST /api/real-search` takes `X-Reachable-Invite` and the following JSON. The fields `name`, `budget_inr` and `lang`
-are optional. Consent must be the boolean true. An absent, unknown or switched-off invite gives 403
+Both preview and start require an active `X-Reachable-Invite` (403 `invite_required`). Shop calls,
+previews and starts outside `REACHABLE_CALL_HOURS` return 409 `shops_closed`. The default is
+`09:00-20:30` IST, inclusive start and exclusive end. Each dial checks the window again.
+The owner's allowlisted test phone is exempt.
+
+### Preview shops without calling
+
+`POST /api/real-search/shops` takes `{item, place: {label, lat, lng, state?}, lang?}`. Send the
+same item, place and language when starting. The 200 response looks like this.
+
+```json
+{
+  "shops": [
+    {"id":"osm-n101","name":"Example Hardware","source":"osm","lat":18.45,"lng":73.86,"road_km":0.4},
+    {"id":"web_0123456789abcdef0123456789abcdef","name":"Example Tools","source":"web",
+     "source_domain":"example.com","approx":false,"unlocated":true}
+  ],
+  "web":"used","credits_left_today":58
+}
+```
+
+Only shops with relevant categories and callable numbers are listed. Stopped numbers and numbers
+called in the last seven days are excluded. OSM comes first. Below seven eligible OSM shops,
+web lookup can supplement the list. No phone or page URL is returned. `approx: true` marks a
+landmark. For `unlocated: true` omit the marker and distance. A web result beyond 5 km still
+needs permission to widen, and a resolved location beyond 10 km is discarded.
+
+`web` is `used`, `cached`, `off` (disabled or unnecessary), `cap` or `failed`. Show the available
+OSM shops even if lookup failed or the credits ran out. Apply migration 11
+(`20261228233000_web_shops.sql`) before deploying. Set server-only `TAVILY_API_KEY` and
+`REACHABLE_WEB_LOOKUP=tavily` to enable it. Default `off` or a missing key disables lookup.
+`REACHABLE_WEB_CREDITS_PER_DAY` defaults to 60 per IST day across all buyers. Each advanced
+query reserves two credits, adjusted to reported usage. The private cache lasts seven days.
+
+### Start and follow a search
+
+`POST /api/real-search` takes `X-Reachable-Invite` and the following JSON. The fields `name`, `budget_inr`,
+`lang` and `shop_ids` are optional. Consent must be the boolean true. An absent, unknown or switched-off invite gives 403
 `invite_required`. A lookup outage gives 503 `shops_unavailable`.
 
 ```json
 {"item":"750 watt drill","budget_inr":3000,"place":{"label":"Katraj, Pune","lat":18.448,"lng":73.858,"state":"Maharashtra"},"lang":"mr-IN","consent":true}
 ```
+
+Pass `shop_ids` as an ordered array of preview IDs to call only those selections initially.
+The server rechecks OSM and cached web results, ignoring unknown, repeated and unavailable IDs.
+An empty array selects nothing. Omitting the field enables automatic discovery.
 
 201 returns `{id, status_url: "/real-search/<id>#t=<token>", token}` once. Use `X-Request-Token` on both
 routes below. Missing, wrong and expired credentials give the same 404. Keep the link for seven days.
@@ -655,17 +695,50 @@ routes below. Missing, wrong and expired credentials give the same 404. Keep the
 ```json
 {
   "id":"rs_example","status":"calling","item":"750 watt drill","budget_inr":3000,
-  "place":"Katraj, Pune","language":"mr-IN","limit":7,"reason":null,
-  "calls":[{"request_id":"req_example","shop":"Example Tools","road_km":1.2,"status":"calling",
-            "line":null,"price_inr":null,"has_item":"unknown","reached":false,"transcript":[]}],
-  "skipped":[{"shop":"Example Hardware","road_km":1.8,"reason":"This shop was called this week."}],
+  "place":"Katraj, Pune","origin":{"lat":18.448,"lng":73.858},"language":"mr-IN","limit":7,"reason":null,
+  "calls":[
+    {"request_id":"req_first","shop":"Example Tools","shop_id":"osm-n101","source":"osm","source_domain":null,
+     "lat":18.452,"lng":73.861,"approx":false,"unlocated":false,"referred_from":null,"road_km":0.6,
+     "status":"done","reached":true,"has_item":"no","price_inr":null,
+     "line":"Example Tools कडे नाही.","line_en":"Example Tools doesn't have it.",
+     "transcript":[{"speaker":"shop","text":"नाही, ते नाही. पाटील टूल्सकडे बघा."}]},
+    {"request_id":"req_second","shop":"Patil Tools","shop_id":null,"source":"osm","source_domain":null,
+     "lat":18.447,"lng":73.866,"approx":false,"unlocated":false,"referred_from":"req_first","road_km":1.1,
+     "status":"connected","reached":true,"has_item":"unknown","price_inr":null,"line":null,"transcript":[]}
+  ],
+  "skipped":[
+    {"shop":"Example Mobile","shop_id":"web_0123456789abcdef0123456789abcdef","source":"web",
+     "source_domain":"instagram.com","approx":false,"unlocated":true,"referred_from":null,"road_km":null,
+     "reason":"This shop was called this week."}
+  ],
   "deal":null,"best_over":null,"questions":[]
 }
 ```
 
 - Search status is `calling`, `asking`, `done` or `stopped`. Reason is null or a code such as `deal`,
   `exhausted`, `search_cap`, `invite_cap`, `daily_cap`, `invite_off`, `real_calls_off`, `not_configured`.
-  Count `calls.length` against `limit`. A skipped shop costs no call.
+  `no_numbers` includes a `message` when no numbers were found. `shops_closed` can stop a search
+  between calls. Count `calls.length` against `limit`. A skipped shop costs no call.
+- Calls and skipped rows include `source` (`osm` or `web`) and `source_domain` (null for OSM).
+  Unlocated shops have `road_km: null`. Owner request rows also support `source: "web"`.
+- For the map (backend-17): `origin` is the search's own point. Every calls and skipped row has `shop_id`
+  (the preview id, `osm-…` or `web_…`; null for a shop a shopkeeper named during the search), `approx`,
+  `unlocated`, and `lat`/`lng` unless unlocated: draw no mark for those. `approx` is a position from a
+  landmark or an area, not the shop's own. A shop a shopkeeper named has `referred_from`, the `request_id`
+  of that shopkeeper's call (null on every other row); a named shop with no number on OpenStreetMap is a
+  skipped row at the place the shopkeeper gave, `approx`. Searches started before this have none of these
+  fields on their rows.
+- `line_en` is the call's line in English, when the search's language isn't English. A transcript turn has
+  `text_en` only where the record has an English gloss: phone calls have none yet, so show the English
+  `line_en` (or the verdict) under the original instead. No new translation is made for this.
+- While a call is live, its status is `connected`, with `reached: true`, once the shopkeeper has answered.
+  Voice Agents says so only through its tools, so it shows when the agent first saves what it heard
+  (`/api/phone/verdict` or `/referral`); until then the call is `calling` (ringing).
+- A web shop's landmark ("near Bhigwan Chowk") is looked up on OpenStreetMap (Photon) within 10 km of the
+  place, in any town: any named feature, not only places, and only one whose name says what the page
+  says, in any script. Found: `approx` with that position. Not found: `unlocated`, never the town centre.
+  A place by that name farther than 10 km drops the shop as elsewhere. Rural OpenStreetMap is thin: of the
+  4 landmarks named on Phaltan shop pages, only Ring Road is mapped within 10 km (28 Dec 2026).
 - Call status is `calling`, `done` or `failed`. Transcript entries are `{speaker: "agent" | "shop", text}`.
   `has_item` is `yes`, `no` or `unknown`. A missed call stays unknown. Both `deal` and `best_over` are
   a call object or null. A budget requires a confirmed price for a deal.
@@ -674,7 +747,7 @@ routes below. Missing, wrong and expired credentials give the same 404. Keep the
   question asks permission for the named area. The initial radius is 5 km. If no farther locality is
   available, the question offers a 10 km radius around the original place. One yes can widen the search
   once. It does not reset the call count. A skipped referral with no matching number has `road_km: null`.
-- The queue takes the nearest 40 phone-bearing OSM shops in the same categories as Real shops. The
+- Automatic discovery checks up to 40 nearby OSM shops with numbers in item-specific categories. The
   webhook advances one call at a time. If a result never arrives, the first poll after four minutes
   closes the attempt as unknown and moves on. A repeat webhook cannot restart an ended search.
 - `POST /api/real-search/{id}/answer` takes `{proposal_id, accepted: boolean, choice?, place?}`. Only a

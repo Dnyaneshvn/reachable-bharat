@@ -17,6 +17,9 @@ import { keep, type Kept } from "@/lib/app/searches.ts";
 import { usePhone } from "@/lib/app/use-phone.ts";
 import { round } from "@/lib/app/places.ts";
 import { KNOWN, useTowns, type Town } from "@/lib/app/towns.ts";
+import { previewModel } from "@/scene/real.ts";
+import type { SceneModel } from "@/scene/model.ts";
+import type { Preview } from "@/lib/live/real-search.ts";
 import { useArea } from "@/lib/app/use-place.ts";
 import { isUiLang, shopName, translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
@@ -66,7 +69,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const [speed, setSpeed] = useState(1);
   const [lost, setLost] = useState(false);
   const live = useSearch();
-  const { towns, town, choose } = useTowns();
+  const { towns, town, choose, mine } = useTowns();
   /** Its invented shops, or the real ones there, which are only shown. */
   const [mode, setMode] = useState<Mode>("demo");
   useEffect(() => {
@@ -245,6 +248,14 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const elsewhere = origin && townAt(origin);
   const home = useMemo((): Town => (elsewhere && elsewhere !== town.id ? KNOWN[elsewhere] : town), [elsewhere, town]);
   // Before a search, round a place chosen anywhere: what the mode shows. Nearest first; the far ones are only on the map.
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const real = page === "ask" && mode === "real";
+  const choosing = real && preview;
+  const all = useMemo(() => choosing ? previewModel({ lat: round(town.lat), lng: round(town.lng) }, choosing.shops) : undefined, [choosing, town]);
+  // While the shops are looked for, a pass of light goes out from the place; when they come, they light one by one.
+  const [looking, setLooking] = useState(false);
+  const lit = useReveal(all?.shops.length ?? 0);
+  const selection = useMemo(() => all && { ...all, shops: all.shops.slice(0, lit) }, [all, lit]);
   const browsing = !running && area && town.place && home === town;
   const pins = useMemo((): Pin[] | undefined => {
     if (!browsing) return undefined;
@@ -253,15 +264,19 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   }, [browsing, mode, area, t]);
   const fits = useMemo(() => (!browsing ? 0 : mode === "real" ? Math.min(12, area.real?.length ?? 0) : area.demo.filter((s) => s.road_km <= area.radius_km).length), [browsing, mode, area]);
   // At the start the question is in the middle of the screen: the shops are shown above it.
-  const frame = useMemo(() => (pins ? browseShot(fits, !running) : workShot(now, !running || state.leads.length === 0)), [pins, fits, now, running, state.leads.length]);
+  const frame = useMemo(() => {
+    // Framed on every shop from the start, so the picture holds still while they light.
+    if (all) return (m: SceneModel, phone: boolean) => browseShot(all.shops.length)({ ...m, shops: all.shops }, phone);
+    return pins ? browseShot(fits, !running) : workShot(now, !running || state.leads.length === 0);
+  }, [all, pins, fits, now, running, state.leads.length]);
   /** A place chosen anywhere is shown as soon as its map is here, and stays down for its search. */
   const placed = Boolean(area) && home === town && (!running || !tape);
 
   // Above India until the first shop is about to be called, then down to the town.
-  const up = !placed && (!running || stage === "reading" || stage === "asking" || (stage === "plan" && !(tape ? playing : live.begun)));
+  const up = !selection && !placed && (!running || stage === "reading" || stage === "asking" || (stage === "plan" && !(tape ? playing : live.begun)));
   const [landed, setLanded] = useState(false);
   if (up && landed) setLanded(false);
-  const whole = up || !landed;
+  const whole = !selection && (up || !landed);
   const land = useCallback(() => setLanded(true), []);
   const app = useRef<HTMLElement>(null);
   // Only the first call is come down to. Opened anywhere later, the picture changes.
@@ -283,7 +298,6 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
     const speaks = next.lang.slice(0, 2);
     if (next.place || isUiLang(speaks)) setWanted((w) => ({ ...w, speaks }));
   };
-  const real = page === "ask" && mode === "real";
 
   // The panel: open at the start unless it was folded, folded to its strip while a search runs. On a phone, a drawer.
   const phone = usePhone();
@@ -326,7 +340,8 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
     setRecord(null);
   }, []);
 
-  const where = <Place towns={towns} town={town} onChoose={move} t={t} />;
+  // Real shops call real shops near the place, so it must be one the buyer chose: the picker opens by itself until then.
+  const where = <Place farther={preview?.shops.length === 0} ask={real && !mine} mode={mode} towns={towns} town={town} onChoose={move} t={t} />;
   // Demo · Real shops, always there at the start: in a demo town as much as anywhere.
   const switcher = <ModeSwitch mode={mode} onMode={setMode} className={css.mode} t={t} />;
   const panel = (
@@ -343,14 +358,14 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
 
   return (
     <main
-      ref={app} className={css.app} data-stage={showing} data-start={start || undefined} data-folded={folded || undefined}
+      ref={app} className={css.app} data-stage={showing} data-start={(start && !selection) || undefined} data-folded={folded || undefined}
       data-sky={up || undefined} data-whole={whole || undefined} data-paused={tape && running && !playing && going && stage !== "gate" ? "" : undefined}
     >
       {!phone && <div className={css.side}>{panel}</div>}
       {phone && panel}
       <section className={css.map}>
         <TownView
-          state={state} speaking={speaking} loud={loud} frame={frame} held={running && stage === "gate"} still={false} hero picture="work" sky={sky} onArrive={land}
+          real={selection} looking={real && looking && !selection} state={state} speaking={speaking} loud={loud} frame={frame} held={running && stage === "gate"} still={false} hero picture="work" sky={sky} onArrive={land}
           wide={running && (tape ? tape.events.some((e) => e.type === "proposal.raised") : calling)}
           area={area && town.place ? { id: town.id, map: area.map } : undefined} pins={pins} t={t}
         />
@@ -367,12 +382,12 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
         <MapCredit className={css.credit} night={whole} buildings={!(town.place && home === town)} />
       </section>
       {start ? (
-        <div ref={column} className={css.start} tabIndex={-1}>
+        <div ref={column} className={selection ? css.choose : css.start} tabIndex={-1}>
           <Ask wanted={wanted} onChange={setWanted} onFind={find} town={town} choice={towns.length > 1} problem={lost ? { kind: "recording" } : live.problem} recordings={recordings} onWatch={(id) => void watch(id)} t={t}
             where={where} switcher={switcher}
             status={town.place && !real ? <AreaNote around={around} mode={mode} place={town.from} t={t} /> : undefined}
             waiting={town.place && !area ? { note: AREA_NOTE } : undefined}
-            real={real ? { shops: area ? area.real : around.status === "failed" ? null : undefined, onDemo: () => setMode("demo"), status: <AreaNote around={around} mode={mode} place={town.from} t={t} inside /> } : undefined} />
+            real={real ? { onPreview: setPreview, onLooking: setLooking, placed: mine, shops: area ? area.real : around.status === "failed" ? null : undefined, onDemo: () => setMode("demo"), status: <AreaNote around={around} mode={mode} place={town.from} t={t} inside /> } : undefined} />
         </div>
       ) : (
         <div ref={column} className={css.column} tabIndex={-1}>
@@ -417,4 +432,22 @@ function news(state: RunState, t: ReturnType<typeof translator>): string {
   const verdict = state.verdicts[lead.lead_id];
   const said = verdict?.call_id === call.call_id ? t(`verdict.${answerOf(state, lead)}`) : t(`status.${call.status ?? "dialing"}`);
   return `${shopName(lead.shop, t.lang)}: ${said}`;
+}
+
+/** How many of `n` are lit: one more every 140 ms, all at once for anybody who asked for less motion. */
+function useReveal(n: number) {
+  const [lit, setLit] = useState(0);
+  useEffect(() => {
+    if (n === 0) return setLit(0);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setLit(n);
+    setLit(0);
+    let i = 0;
+    const timer = setInterval(() => {
+      i += 1;
+      setLit(i);
+      if (i >= n) clearInterval(timer);
+    }, 140);
+    return () => clearInterval(timer);
+  }, [n]);
+  return lit;
 }

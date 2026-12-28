@@ -8,7 +8,9 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from reachable.call.numbers import mask_phone, normalise_phone
 
@@ -52,6 +54,19 @@ def call_seconds() -> int:
 def real_calls_on() -> bool:
     """Off unless it says on: a missing or mistyped value never rings anybody."""
     return os.environ.get("REACHABLE_REAL_CALLS", "off").strip().lower() == "on"
+
+
+def ist_time() -> str:
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M")
+
+
+def shops_open() -> bool:
+    hours = os.getenv("REACHABLE_CALL_HOURS", "09:00-20:30").strip()
+    clock = r"(?:[01]\d|2[0-3]):[0-5]\d"
+    if not re.fullmatch(f"{clock}-{clock}", hours):
+        return False
+    start, end = hours.split("-")
+    return start <= ist_time() < end
 
 
 def allowlist() -> set[str]:

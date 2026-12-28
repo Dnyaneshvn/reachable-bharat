@@ -20,25 +20,32 @@ from reachable.phone.registry import digest
 from reachable.phone.routes import REFUSALS, Answer, PhoneError, Runs, Visitor, _midnight
 from reachable.phone.run import PhoneRun, lock
 from reachable.places import resolve
+from reachable.requests import webshops
 from reachable.requests.book import KEEP, Book, CallRequest, now
 from reachable.requests.routes import InviteHeader, Requests, Where, _dial, require_invite, settle
 from reachable.requests.searches import Candidate, Row, Search, Searches
-from reachable.requests.shops import RealShop, ShopUnavailable, find_near, nearby
+from reachable.requests.shops import RealShop, ShopUnavailable, find_near, item_kinds, nearby
+from reachable.requests.webcache import WebCache, WebShop
 from reachable.spoken import Spoken
 from reachable.store import DailyLimit, Quota, Store
+from reachable.usage import Meter
 
 router = APIRouter(prefix="/api/real-search")
 Token = Annotated[str | None, Header(alias="X-Request-Token")]
 DEADLINE = timedelta(minutes=4)
 
 
-class Start(BaseModel):
+class Preview(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     item: Annotated[str, Field(min_length=1, max_length=100)]
-    name: Annotated[str, Field(min_length=1, max_length=80)] | None = None
-    budget_inr: Annotated[int, Field(ge=1, le=10_000_000)] | None = None
     place: Where
     lang: Spoken | None = None
+
+
+class Start(Preview):
+    name: Annotated[str, Field(min_length=1, max_length=80)] | None = None
+    budget_inr: Annotated[int, Field(ge=1, le=10_000_000)] | None = None
+    shop_ids: list[Annotated[str, Field(max_length=80)]] | None = Field(default=None, max_length=100)
     consent: StrictBool = False
 
 
@@ -50,8 +57,37 @@ def distance(s: Search, p: RealShop | Place) -> float:
     return Flat(s.origin.lat, s.origin.lng).metres(p.lat, p.lng)
 
 
-def description(s: Search, shop: RealShop) -> Row:
-    return {"shop": NumberMask()(shop.name), "road_km": road_km(distance(s, shop))}
+def description(origin: Place, shop: RealShop, candidate: Candidate | None = None) -> Row:
+    """A call or skipped row, with where the map draws it. A shop a shopkeeper named has no preview id: it
+    says whose call it came from instead."""
+    row = shop_row(origin, shop)
+    referred = candidate is not None and candidate.sender is not None
+    return {
+        "shop": row["name"],
+        "shop_id": None if referred else row["id"],
+        "road_km": row.get("road_km"),
+        "source": row["source"],
+        "source_domain": row.get("source_domain"),
+        **{k: row[k] for k in ("lat", "lng") if k in row},
+        "approx": row.get("approx", False),
+        "unlocated": row.get("unlocated", False),
+        "referred_from": candidate.source_id if referred and candidate else None,
+    }
+
+
+def shop_row(origin: Place, shop: RealShop) -> Row:
+    row: Row = {"id": shop.osm_id, "name": webshops.public_text(shop.name), "source": "osm"}
+    if isinstance(shop, WebShop):
+        row.update(
+            source="web",
+            source_domain=webshops.public_text(shop.source_domain),
+            approx=shop.approx,
+            unlocated=shop.unlocated,
+        )
+        if shop.unlocated:
+            return row
+    metres = Flat(origin.lat, origin.lng).metres(shop.lat, shop.lng)
+    return row | {"lat": shop.lat, "lng": shop.lng, "road_km": road_km(metres)}
 
 
 async def authorized(store: Store, sid: str, token: str | None) -> Search:
@@ -67,6 +103,8 @@ async def limit_reason(store: Store, s: Search) -> str | None:
         return "search_cap"
     if not guard.real_calls_on():
         return "real_calls_off"
+    if not guard.shops_open():
+        return "shops_closed"
     registry = Searches(store)
     day, cap = _midnight(), guard.calls_per_day()
     invite = next((i for i in await registry.invites() if i.id == s.invite_id), None)
@@ -100,12 +138,13 @@ def request_for(s: Search, candidate: Candidate) -> CallRequest:
         place_lng=s.origin.lng,
         language=s.language,
         shop_osm_id=shop.osm_id,
-        shop_name=NumberMask()(shop.name),
+        shop_name=webshops.public_text(shop.name),
         shop_phone=shop.phone,
         shop_address=NumberMask()(shop.address) if shop.address else None,
         shop_lat=shop.lat,
         shop_lng=shop.lng,
-        source="referral" if candidate.sender else "buyer",
+        source="web" if isinstance(shop, WebShop) else ("referral" if candidate.sender else "buyer"),
+        unlocated=isinstance(shop, WebShop) and shop.unlocated,
         referred_from=candidate.source_id,
         referring_shop=candidate.sender,
     )
@@ -117,7 +156,10 @@ def ask_farther(s: Search) -> None:
     target = s.farther or s.origin
     where = f"around {target.name}" if s.farther else f"up to 10 km from {target.name}"
     limit = f" within ₹{s.budget_inr:,}" if s.budget_inr else ""
-    message = f"No confirmed match nearby{limit}. Look farther, {where}?"
+    summary = f"No confirmed match nearby{limit}." if s.calls else "No callable numbers nearby."
+    if s.queue:
+        summary = "The next shop is outside the first 5 km."
+    message = f"{summary} Look farther, {where}?"
     s.questions.append(
         {
             "kind": "farther",
@@ -132,7 +174,7 @@ def ask_farther(s: Search) -> None:
 async def proceed(store: Store, book: Book, s: Search) -> bool:
     """The versioned write, before dialing, excludes competing polls, webhooks and duplicate answers."""
     repo = Searches(store)
-    if not s.deal and (reason := await limit_reason(store, s)):
+    if not s.reason and (reason := await limit_reason(store, s)):
         s.end(reason)
     blocked = {}
     if s.queue:
@@ -140,10 +182,19 @@ async def proceed(store: Store, book: Book, s: Search) -> bool:
     while s.queue:
         candidate = s.queue.pop(0)
         shop = candidate.shop
-        row = description(s, shop)
+        row = description(s.origin, shop, candidate)
         if code := blocked.get(digest(shop.phone or "")):
             s.skipped.append(row | {"reason": REFUSALS[code]})
             continue
+        if (
+            isinstance(shop, WebShop)
+            and not shop.unlocated
+            and not s.widened
+            and distance(s, shop) > SHOP_REACH_M
+        ):
+            s.queue.insert(0, candidate)
+            s.farther = None
+            break
         request = request_for(s, candidate)
         s.calls.append(
             row
@@ -193,10 +244,19 @@ async def referral(s: Search, q: Row, place: Place, http: httpx.AsyncClient, *, 
         s.questions.append(q)
         return
     if not shop or not shop.phone:
+        # Where the shopkeeper said it is, as roughly as that was known.
+        at = {"lat": place.lat, "lng": place.lng} if not place.unlocated else {}
         s.skipped.append(
             {
                 "shop": q["_shop"],
+                "shop_id": None,
+                "source": "osm",
+                "source_domain": None,
                 "road_km": None,
+                **at,
+                "approx": not place.unlocated,
+                "unlocated": place.unlocated,
+                "referred_from": q["_source"],
                 "reason": "No matching shop with a number on OpenStreetMap.",
             }
         )
@@ -266,14 +326,64 @@ async def advance(store: Store, book: Book, sid: str, request_id: str) -> None:
     await proceed(store, book, s)
 
 
-async def area(place: Place, *, wider: bool = False) -> tuple[list[RealShop], Place | None]:
+async def area(place: Place, kinds: list[str], *, wider: bool = False) -> tuple[list[RealShop], Place | None]:
     try:
         async with routes.outside() as http:
-            return await nearby(http, place.lat, place.lng, wider=wider)
+            return await nearby(http, place.lat, place.lng, tags_allowed=kinds, wider=wider)
     except ShopUnavailable as error:
         raise PhoneError(
             503, "shops_unavailable", "We couldn't look up nearby shops. Try again soon."
         ) from error
+
+
+def location(body: Preview) -> tuple[Place, Spoken]:
+    place = Place(name=NumberMask()(body.place.label), lat=body.place.lat, lng=body.place.lng)
+    lang = body.lang or (of_state(body.place.state)["lang"] if body.place.state else "hi-IN")
+    return place, lang
+
+
+async def discover(
+    store: Store, body: Preview, *, selected: list[str] | None = None, skipped: list[Row] | None = None
+) -> tuple[list[RealShop], Place | None, webshops.Lookup]:
+    origin, lang = location(body)
+    meter = Meter()
+    async with routes.outside() as http:
+        kinds = await item_kinds(body.item, http, meter)
+        osm, farther = await area(origin, kinds)
+        cache = WebCache(store)
+        blocked = await cache.blocked({digest(shop.phone) for shop in osm if shop.phone})
+        lookup = webshops.Lookup(cache, kinds, cache_only=selected is not None)
+        for shop in osm:
+            if code := blocked.get(digest(shop.phone or "")):
+                if skipped is not None and (selected is None or shop.osm_id in selected):
+                    skipped.append(description(origin, shop) | {"reason": REFUSALS[code]})
+            elif not any(shop.phone == other.phone for other in lookup.osm):
+                lookup.osm.append(shop)
+        web = await webshops.find(body.item, origin, lang, http, meter, lookup=lookup)
+    if selected is None:
+        web.sort(
+            key=lambda shop: (
+                not shop.unlocated and Flat(origin.lat, origin.lng).metres(shop.lat, shop.lng) > SHOP_REACH_M
+            )
+        )
+    shops = [*lookup.osm, *web]
+    if selected is not None:
+        by_id = {shop.osm_id: shop for shop in shops}
+        shops = [by_id[key] for key in dict.fromkeys(selected) if key in by_id]
+    return shops, farther, lookup
+
+
+@router.post("/shops")
+async def preview(body: Preview, store: Runs, invite_token: InviteHeader = None) -> Row:
+    await require_invite(store, invite_token)
+    routes.check_hours()
+    origin, _ = location(body)
+    shops, _, lookup = await discover(store, body)
+    return {
+        "shops": [shop_row(origin, shop) for shop in shops],
+        "web": lookup.web,
+        "credits_left_today": lookup.left,
+    }
 
 
 @router.post("", status_code=201)
@@ -283,9 +393,9 @@ async def start(
     invite = await require_invite(store, invite_token)
     if not body.consent:
         raise PhoneError(400, "no_consent", "Tick the box to agree before asking for a call.")
+    routes.check_hours()
     token = secrets.token_urlsafe(24)
-    origin = Place(name=NumberMask()(body.place.label), lat=body.place.lat, lng=body.place.lng)
-    lang = body.lang or (of_state(body.place.state)["lang"] if body.place.state else "hi-IN")
+    origin, lang = location(body)
     s = Search(
         id=f"rs_{secrets.token_urlsafe(12)}",
         invite_id=invite.id,
@@ -307,11 +417,14 @@ async def start(
         raise PhoneError(429, "daily_cap", "No more requests from here today.") from error
     if guard.real_calls_on():
         try:
-            shops, s.farther = await area(origin)
+            shops, s.farther, lookup = await discover(store, body, selected=body.shop_ids, skipped=s.skipped)
+            s.kinds = lookup.kinds or []
         except PhoneError:
             await store.give_back(s.id)
             raise
         s.queue = [Candidate(shop=shop) for shop in shops]
+        if not s.queue and not s.skipped:
+            s.end("no_numbers")
     await proceed(store, book, s)
     return {"id": s.id, "status_url": f"/real-search/{s.id}#t={token}", "token": token}
 
@@ -325,7 +438,17 @@ async def status(sid: str, store: Runs, book: Requests, token: Token = None) -> 
         if (req and req.result) or (s.started and now() - s.started >= DEADLINE):
             await advance(store, book, s.id, current)
             s = await authorized(store, sid, token)
+        elif req and req.run_id and await answered(store, req.run_id):
+            # Shown, not saved: the call's row stays "calling" in the search until its result settles it.
+            s.calls[-1] = s.calls[-1] | {"status": "connected", "reached": True}
     return s.public()
+
+
+async def answered(store: Store, run_id: str) -> bool:
+    """The shopkeeper picked up. Voice Agents says so only through its tools, the first time the agent asks
+    one (`/api/phone/verdict` or `/referral`), so a call shows ringing until then."""
+    run = await PhoneRun.load(store, run_id)
+    return bool(run) and any(e.type == "call.status" and e.status == "connected" for e in run.log.events)
 
 
 @router.post("/{sid}/answer")
@@ -339,10 +462,16 @@ async def answer(sid: str, store: Runs, book: Requests, body: Reply, token: Toke
         q["kind"] == "farther" and (body.choice is not None or body.place)
     ):
         raise PhoneError(400, "invalid_request", "Choose one place for a referral.")
+    if body.accepted:
+        routes.check_hours()
     if q["kind"] == "farther":
         s.widened = True
-        if body.accepted:
-            shops, _ = await area(s.farther or s.origin, wider=s.farther is None)
+        if s.queue:
+            # A web shop between 5 and 10 km triggered this question. Preserve the buyer's order.
+            if not body.accepted:
+                s.queue = [c for c in s.queue if distance(s, c.shop) <= SHOP_REACH_M]
+        elif body.accepted:
+            shops, _ = await area(s.farther or s.origin, s.kinds, wider=s.farther is None)
             s.queue = [Candidate(shop=shop) for shop in shops if distance(s, shop) > SHOP_REACH_M]
     elif body.accepted:
         place = Place.model_validate(q["place"])

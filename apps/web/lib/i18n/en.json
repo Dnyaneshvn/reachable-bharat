@@ -620,6 +620,14 @@
   "join.start": "Start a real search",
   "join.disclosure": "Every call says it's an AI assistant and that it's recorded. Shops can ask never to be called again.",
   "join.thanks": "For Sarvam's reviewers: thank you for trying it.",
+  "search.see": "See shops",
+  "search.looking": "Looking for shops near {place}…",
+  "search.how": "Reachable calls up to 7, one at a time, and stops when one has it.",
+  "search.web": "Found on the web",
+  "search.unlocated": "Location not known",
+  "search.mapOnly": "Showing shops from the map only right now.",
+  "search.empty": "No nearby shop numbers found for this item. No calls made.",
+  "search.look": "Look farther",
   "join.title": "You're in.",
   "join.info": "Reachable will phone real shops for you, in their language. You have {limit} real calls a day.",
   "invite.checkError": "We couldn't check your invite. Try again or forget it to join the waitlist.",
@@ -657,5 +665,8 @@
   "ref.nobody": "Nobody is called until you agree. A yes may start a call immediately.",
   "ref.no": "You said no. Nobody else will be called.",
   "ref.trouble": "Couldn't send your answer right now. Try again.",
-  "owner.list": "Back to the list"
+  "owner.list": "Back to the list",
+  "map.web": "Found on the web",
+  "map.unlocated": "exact location not known",
+  "app.town.note.real": "Reachable will call real shops near this place."
 }
