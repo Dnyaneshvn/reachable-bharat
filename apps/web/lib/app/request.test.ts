@@ -286,3 +286,39 @@ test("invited form keeps consent, skips email, and preserves a waiting reason", 
   const sent = { message, status_url: "/request/req_x#t=example" };
   expect(text(html(createElement(SentNote, { sent, t: mr })))).toContain(message);
 });
+
+test("a revoked invite is forgotten, while a late check cannot overwrite a newer choice", async () => {
+  const { INVITE_KEY, checkInvite, join, keptInvite } = await import("@/lib/live/invites.ts");
+  const saved = new Map([[INVITE_KEY, "first"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  });
+  vi.stubGlobal("fetch", answer({ on: false }));
+  expect(await checkInvite("first")).toBeNull();
+  expect(keptInvite()).toBeNull();
+  vi.stubGlobal("fetch", answer({ on: true, per_day: 5, left_today: 3 }));
+  await join("second");
+  await join("first", () => false);
+  expect(keptInvite()).toBe("second");
+  vi.stubGlobal("fetch", answer({ error: { code: "not_found" } }, 404));
+  expect(await checkInvite("first")).toBeNull();
+  expect(keptInvite()).toBe("second");
+  expect(await checkInvite("second")).toBeNull();
+  expect(keptInvite()).toBeNull();
+});
+
+test("the owner can decline a blocked request but cannot approve it", async () => {
+  vi.stubGlobal("fetch", answer({ requests: [{
+    id: "req_x", created_at: "2026-12-28T05:30:00Z", status: "waiting", item: "Drill", budget_inr: null,
+    invite_label: "Review team", message: "This shop asked not to be called.", callable: false,
+    shop: { osm_id: "osm-n101", name: "Shinde Hardware", address: null, phone_masked: "+91 90••• ••001" },
+  }] }));
+  const list = await waitingList("owner");
+  const page = text(html(createElement(Requests, { list, busy: null, onAct() {}, onStop() {}, t: en })));
+  expect(page).toContain("Review team");
+  expect(page).toContain("This shop asked not to be called.");
+  expect(page).toContain(en("owner.decline"));
+  expect(page).not.toContain(en("owner.approve"));
+});

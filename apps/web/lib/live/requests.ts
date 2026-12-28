@@ -77,15 +77,17 @@ export interface Waiting {
   invite_label?: string | null;
 }
 
+// An invited POST can include an OSM lookup and call placement before returning its one status link.
+const CALL_TIMEOUT_MS = 90_000;
 const at = (id: string) => `/api/requests/${encodeURIComponent(id)}`;
 const owner = (key: string) => ({ authorization: `Bearer ${key}` });
 
 export const askForCall = (body: CallAsk) => call<Sent>("/api/requests", {
   method: "POST", headers: { ...inviteHeaders(), "content-type": "application/json" }, body: JSON.stringify(body),
-});
+}, CALL_TIMEOUT_MS);
 export const requestStatus = (id: string, token: string) => call<RequestStatus>(at(id), { headers: { "x-request-token": token } });
 export const answerRequest = (id: string, token: string, said: Said) =>
-  call<Answered>(`${at(id)}/answer`, { method: "POST", headers: { ...inviteHeaders(), "x-request-token": token, "content-type": "application/json" }, body: JSON.stringify(said) });
+  call<Answered>(`${at(id)}/answer`, { method: "POST", headers: { ...inviteHeaders(), "x-request-token": token, "content-type": "application/json" }, body: JSON.stringify(said) }, CALL_TIMEOUT_MS);
 
 /** Only what the page shows: the number, even masked, is left behind. */
 export async function waitingList(key: string): Promise<Waiting[]> {

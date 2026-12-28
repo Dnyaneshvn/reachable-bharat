@@ -6,7 +6,7 @@ import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
-import { forgetInvite, join, joinToken, type Invite } from "@/lib/live/invites.ts";
+import { INVITE_KEY, forgetInvite, join, joinToken, keptInvite, type Invite } from "@/lib/live/invites.ts";
 import css from "./RequestView.module.css";
 
 export function JoinView() {
@@ -28,9 +28,20 @@ export function JoinView() {
         if (id === revision) setState("error");
       }
     };
+    const changed = (event: StorageEvent) => {
+      if (event.key && event.key !== INVITE_KEY) return;
+      token.current = keptInvite();
+      if (token.current) void read();
+      else { revision++; setState("forgot"); }
+    };
     void read();
+    window.addEventListener("storage", changed);
     window.addEventListener("hashchange", read);
-    return () => { revision++; window.removeEventListener("hashchange", read); };
+    return () => {
+      revision++;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("hashchange", read);
+    };
   }, []);
   const forget = () => {
     try { forgetInvite(); token.current = null; setState("forgot"); } catch { setState("error"); }
@@ -41,10 +52,16 @@ export function JoinView() {
         <Logo name={t("brand")} />
         <LangSwitch setLang={setLang} t={t} />
       </header>
-      <section className={css.sheet} aria-live="polite">
+      <section className={`${css.sheet} ${css.join}`} aria-live="polite">
         {typeof state === "object" ? <>
           <h1 className={css.item}>{t("join.title")}</h1>
-          <p className={css.say}>{t("join.info", { limit: state.per_day, left: state.left_today })}</p>
+          <p className={css.say}>{t("join.info", { limit: state.per_day })}</p>
+          <div className={css.quota}>
+            {t("invite.left", { left: state.left_today, limit: state.per_day })}
+            <div aria-hidden="true">
+              {Array.from({ length: state.per_day }, (_, i) => <span key={i} data-left={i < state.left_today} />)}
+            </div>
+          </div>
         </> : <h1 className={css.item}>{t(`join.${state}`)}</h1>}
         {state !== "loading" && <div className={css.actions}>
           <LinkButton look="main" href="/app">{t("join.find")}</LinkButton>

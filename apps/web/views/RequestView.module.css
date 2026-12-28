@@ -40,3 +40,14 @@
   .turns li { grid-template-columns: 1fr; gap: 2px; }
 }
 .actions { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-5); }
+
+.join { max-width: 34rem; padding-top: clamp(3rem, 10vh, 7rem); }
+.join .item { font-size: clamp(2rem, 6vw, 2.75rem); }
+.join .say { color: var(--ink-2); }
+.quota { margin-block: var(--space-5) var(--space-6); font-size: var(--text-small); }
+.quota > div { display: flex; gap: 5px; margin-top: var(--space-2); }
+.quota span { flex: 1; height: 5px; background: var(--ink-700); }
+.quota [data-left=true] { background: var(--sodium); }
+@media (max-width: 520px) {
+  .actions > * { width: 100%; }
+}

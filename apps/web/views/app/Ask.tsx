@@ -19,7 +19,7 @@ import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
 import { callsLine, langName } from "./Place.tsx";
-import { checkInvite, keptInvite, type Invite } from "@/lib/live/invites.ts";
+import { INVITE_KEY, checkInvite, forgetInvite, keptInvite, type Invite } from "@/lib/live/invites.ts";
 import { ShopRequest, type Asking } from "./ShopRequest.tsx";
 
 /** What the buyer wants, as they left it. */
@@ -163,31 +163,51 @@ export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.
  * Nothing to type: there is no search to run here. `status`: the area still coming, or its roads missing. */
 export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
   const [invite, setInvite] = useState<Invite | null>(null);
+  const [check, setCheck] = useState<"loading" | "error" | null>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let active = true;
-    const refresh = () => {
+    let revision = 0;
+    const refresh = async () => {
+      const id = ++revision;
       const token = keptInvite();
-      if (!token) return setInvite(null);
-      checkInvite(token).then(info => {
-        if (active && (!keptInvite() || keptInvite() === token)) setInvite(info);
-      }).catch(() => { if (active) setInvite(null); });
+      setInvite(null);
+      setCheck(token ? "loading" : null);
+      if (!token) return;
+      try {
+        const info = await checkInvite(token);
+        if (revision !== id) return;
+        setInvite(keptInvite() === token ? info : null);
+        setCheck(null);
+      } catch {
+        if (revision === id) setCheck("error");
+      }
     };
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener("pageshow", refresh);
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) void refresh(); };
+    const changed = (event: StorageEvent) => {
+      if (!event.key || event.key === INVITE_KEY) void refresh();
+    };
+    void refresh();
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", restored);
     return () => {
-      active = false;
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("pageshow", refresh);
+      revision++;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", restored);
     };
-  }, []);
+  }, [retry]);
   return (
     <div className={css.realAsk}>
       {invite && <p className={css.allowance}>{t("invite.left", { left: invite.left_today, limit: invite.per_day })}</p>}
-      <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "real.next")}</b> {t("real.until")}</p>
+      {check ? <div role="status" className={css.next}>
+        {check === "loading" ? t("join.loading") : <>
+          <p>{t("invite.checkError")}</p>
+          <Button look="plain" onClick={() => setRetry(n => n + 1)}>{t("area.again")}</Button>
+          <Button look="plain" onClick={() => { forgetInvite(); setRetry(n => n + 1); }}>{t("join.forget")}</Button>
+        </>}
+      </div> : <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "real.next")}</b> {t("real.until")}</p>}
       <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
       {status}
-      <RealShops shops={shops} place={place} asking={asking && { ...asking, invite }} t={t} />
+      <RealShops shops={shops} place={place} asking={check ? undefined : asking && { ...asking, invite }} t={t} />
     </div>
   );
 }

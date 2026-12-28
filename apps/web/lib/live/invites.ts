@@ -1,15 +1,15 @@
 import { ApiProblem, call } from "./api.ts";
 
-const STORAGE = "reachable.invite";
+export const INVITE_KEY = "reachable.invite";
 export type Kind = "person" | "reviewers";
 export interface Invite { label: string; kind: Kind; per_day: number; on: boolean; left_today: number }
 
 export function keptInvite() {
-  try { return localStorage.getItem(STORAGE); } catch { return null; }
+  try { return localStorage.getItem(INVITE_KEY); } catch { return null; }
 }
 
 export function forgetInvite() {
-  localStorage.removeItem(STORAGE);
+  localStorage.removeItem(INVITE_KEY);
 }
 
 export function joinToken() {
@@ -37,6 +37,6 @@ export async function checkInvite(token: string): Promise<Invite | null> {
 export async function join(token: string | null, current = () => true) {
   if (!token) return null;
   const info = await checkInvite(token);
-  if (info && current()) localStorage.setItem(STORAGE, token);
+  if (info && current()) localStorage.setItem(INVITE_KEY, token);
   return info;
 }

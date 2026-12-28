@@ -81,6 +81,7 @@ export function OwnerView() {
     try {
       await stopShop(key, r.id);
       setStopped(ids => [...ids, r.id]);
+      await load(key);
     } catch (error) {
       setProblem(refusal(error));
     } finally { setBusy(null); }
@@ -150,13 +151,14 @@ export function Requests({ list, busy, onAct, onStop, stopped, t }: { onStop?(r:
             {r.invite_label && <p className={css.small}>{t("inv.by", { label: r.invite_label })}</p>}
             <p className={css.state}>
               <b>{t(`rs.step.${r.status === "failed" ? "failed" : r.status}`)}</b>
-              {r.status === "waiting" && <span>{why ? t(why) : r.message}</span>}
+              {r.status === "waiting" && !stopped?.includes(r.id) && <span>{why ? t(why) : r.message}</span>}
             </p>
             {onStop && r.canStop && (stopped?.includes(r.id) ? <p role="status">{t("inv.stopped")}</p> :
               <button className={css.stop} disabled={busy !== null} onClick={() => onStop(r)}>{t("inv.stop")}</button>)}
-            {!stopped?.includes(r.id) && r.status === "waiting" && (
+            {r.status === "waiting" && (
               <div className={css.act}>
-                <Button disabled={busy !== null} onClick={() => onAct(r, true)}>{t(busy === r.id ? "owner.calling" : "owner.approve")}</Button>
+                {r.callable && !stopped?.includes(r.id) &&
+                  <Button disabled={busy !== null} onClick={() => onAct(r, true)}>{t("owner.approve")}</Button>}
                 <Button look="plain" disabled={busy !== null} onClick={() => onAct(r, false)}>{t("owner.decline")}</Button>
               </div>
             )}
