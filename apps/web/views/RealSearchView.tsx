@@ -126,7 +126,7 @@ function distance(km: number | null, t: Translate) {
 function outcome(row: SearchCall, t: Translate) {
   if (row.status === "connected" || (row.status === "calling" && row.reached)) return t("status.connected");
   if (row.status === "calling") return t("rs.step.calling");
-  if (!row.reached || row.status === "failed") return t("rs.step.failed");
+  if (!row.reached || row.status === "failed") return t("rs.noanswer");
   if (row.has_item === "yes" && row.price_inr != null) return t("outcome.price", { price: rupees(row.price_inr) });
   return t(`outcome.${row.has_item}`);
 }
@@ -134,6 +134,7 @@ function outcome(row: SearchCall, t: Translate) {
 const stops: Partial<Record<string, Parameters<Translate>[0]>> = {
   no_numbers: "search.empty", search_cap: "search.cap", invite_cap: "search.day", daily_cap: "search.global",
   invite_off: "join.invalid", real_calls_off: "search.off", not_configured: "search.off",
+  none_farther: "search.farther_none",
 };
 
 export function SearchRecord({ search: s, t, children }: { search: RealSearch; t: Translate; children?: React.ReactNode }) {

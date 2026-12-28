@@ -451,6 +451,19 @@ async def answered(store: Store, run_id: str) -> bool:
     return bool(run) and any(e.type == "call.status" and e.status == "connected" for e in run.log.events)
 
 
+async def farther_web(store: Store, s: Search, osm: list[RealShop]) -> list[WebShop]:
+    """The buyer said yes to looking farther: the same web lookup, for the next town out. Only shops this
+    search hasn't already called or skipped."""
+    if s.farther is None:
+        return []
+    lookup = webshops.Lookup(WebCache(store), s.kinds or None)
+    lookup.osm.extend(osm)
+    async with routes.outside() as http:
+        web = await webshops.find(s.item, s.farther, s.language, http, Meter(), lookup=lookup)
+    seen = {row.get("shop_id") for row in [*s.calls, *s.skipped]}
+    return [shop for shop in web if shop.osm_id not in seen]
+
+
 @router.post("/{sid}/answer")
 async def answer(sid: str, store: Runs, book: Requests, body: Reply, token: Token = None) -> Row:
     s = await authorized(store, sid, token)
@@ -472,7 +485,10 @@ async def answer(sid: str, store: Runs, book: Requests, body: Reply, token: Toke
                 s.queue = [c for c in s.queue if distance(s, c.shop) <= SHOP_REACH_M]
         elif body.accepted:
             shops, _ = await area(s.farther or s.origin, s.kinds, wider=s.farther is None)
-            s.queue = [Candidate(shop=shop) for shop in shops if distance(s, shop) > SHOP_REACH_M]
+            near = [shop for shop in shops if distance(s, shop) > SHOP_REACH_M]
+            s.queue = [Candidate(shop=shop) for shop in [*near, *await farther_web(store, s, near)]]
+            if not s.queue:
+                s.end("none_farther")
     elif body.accepted:
         place = Place.model_validate(q["place"])
         async with routes.outside() as http:

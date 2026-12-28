@@ -242,3 +242,55 @@ def test_call_hours(client: TestClient, world: World, monkeypatch: pytest.Monkey
     assert not world.placed
     res = client.post("/api/phone/call", headers=OWNED, json={"phone": "9000000001", "item": "drill"})
     assert res.status_code == 201 and len(world.placed) == 1
+
+
+def test_farther_also_looks_on_the_web_for_the_next_town(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from reachable.requests import real
+    from reachable.requests.webcache import WebShop
+
+    asked: list[str] = []
+
+    async def find(item: str, place: object, lang: str, *args: object, **kwargs: object) -> list[WebShop]:
+        asked.append(getattr(place, "name", ""))
+        if getattr(place, "name", "") != "Ambegaon":
+            return []
+        shop = WebShop(
+            osm_id="web-1",
+            name="Ambegaon Tools",
+            address=None,
+            lat=18.50,
+            lng=73.858,
+            phone="+919000000011",
+            source_url="https://example.in/a",
+            source_domain="example.in",
+            approx=False,
+            unlocated=True,
+        )
+        return [shop]
+
+    monkeypatch.setattr(real.webshops, "find", find)
+    village = shop_at(300, 18.50, 73.858, name="Ambegaon", place="village")
+    world.near = [village, shop_at(1, 18.449, 73.858, name="Shop 1", phone="+919000000001")]
+    _, headers = invite_link(client, 21)
+    row = client.post("/api/real-search", headers=headers, json=BODY).json()
+    path, h = "/api/real-search/" + row["id"], {"X-Request-Token": row["token"]}
+    world.near = [village]
+    hook(client, world, monkeypatch)
+    assert client.get(path, headers=h).json()["status"] == "asking"
+    body = {"proposal_id": "farther", "accepted": True}
+    s = client.post(path + "/answer", json=body, headers=h).json()
+    assert s["status"] == "calling" and s["calls"][-1]["shop"] == "Ambegaon Tools" and "Ambegaon" in asked
+    assert world.placed[-1]["user_config"]["user_phone_number"] == "+919000000011"
+
+
+def test_farther_with_nothing_found_says_so(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, h = start(client, world, 1)
+    world.near = []
+    hook(client, world, monkeypatch)
+    body = {"proposal_id": "farther", "accepted": True}
+    s = client.post(path + "/answer", json=body, headers=h).json()
+    assert s["status"] == "stopped" and s["reason"] == "none_farther" and len(world.placed) == 1

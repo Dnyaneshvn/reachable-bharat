@@ -51,8 +51,9 @@ test("only a confirmed match is green, and skipped shops never consume calls", (
   expect(html).toContain("हो");
   for (const price_inr of [null, 3100]) expect(render({ deal: { ...row, price_inr } })).not.toContain('data-end="found"');
   expect(render({ deal: null, best_over: { ...row, price_inr: 3100 } })).toContain("Best price above your budget");
-  expect(render({ deal: null, calls: [{ ...row, status: "failed", reached: false, line: null, has_item: "unknown" }] })).toContain("Not reached");
+  expect(render({ deal: null, calls: [{ ...row, status: "failed", reached: false, line: null, has_item: "unknown" }] })).toContain("pick up");
   expect(render({ deal: null, status: "stopped", reason: "invite_cap" })).toContain("used all your real calls");
+  expect(render({ deal: null, status: "stopped", reason: "none_farther" })).toContain("within 10 km");
 });
 
 test("looking farther offers only yes and no", () => {
