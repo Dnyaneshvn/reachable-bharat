@@ -747,12 +747,26 @@ routes below. Missing, wrong and expired credentials give the same 404. Keep the
   question asks permission for the named area. The initial radius is 5 km. If no farther locality is
   available, the question offers a 10 km radius around the original place. One yes can widen the search
   once. It does not reset the call count. A skipped referral with no matching number has `road_km: null`.
+- A yes to `farther` calls nobody. It looks up OSM shops 5–10 km out plus the web lookup for that next town
+  (2–6 Tavily credits, 20–40 s), then either ends with reason `none_farther` (status `stopped`) or returns
+  `asking` with one question `{proposal_id: "choose", kind: "choose", message, message_en, place,
+  shops: [<the /shops row shape: id, name, source, source_domain?, lat?, lng?, approx?, unlocated?,
+  road_km?>]}`. Answer it with `{proposal_id: "choose", accepted: true, shop_ids: [...]}` (at least one,
+  else 400) to call those in order, or `accepted: false` to call nobody (status `done`, reason `exhausted`).
 - Automatic discovery checks up to 40 nearby OSM shops with numbers in item-specific categories. The
   webhook advances one call at a time. If a result never arrives, the first poll after four minutes
   closes the attempt as unknown and moves on. A repeat webhook cannot restart an ended search.
-- `POST /api/real-search/{id}/answer` takes `{proposal_id, accepted: boolean, choice?, place?}`. Only a
-  referral may take a zero-based candidate index or typed place. Returns the updated GET shape. A stale
+- `POST /api/real-search/{id}/answer` takes `{proposal_id, accepted: boolean, choice?, place?, shop_ids?}`. Only
+  a referral may take a zero-based candidate index or typed place; only `choose` takes `shop_ids`. Returns the updated GET shape. A stale
   answer gives 409 `already_answered`, an unresolved place gives 409 `needs_place`.
+- `POST /api/real-search/self` (invite header) rings **the buyer's own phone**, which plays the shop: the same
+  agent, opening and status page, for testing with no shop involved. Body `{item, place, lang?, budget_inr?,
+  phone, consent: true, own_number: true}` (either false: 400 `no_consent`; not a whole Indian mobile: 400
+  `invalid_number`). One number per invite (another: 409 `other_number`), two a day (429 `self_cap`), counted in
+  the invite's calls; the stop list holds; calling hours apply. It isn't a shop dial, so no 7-day block. Returns
+  `{id, status_url, token}` like `POST /api/real-search`. The search has `limit: 1`, `own_phone: true`, one call
+  row named "Your phone" at the place, never asks to look farther, never rings a shop the tester names, and ends
+  `done` / `exhausted` (or `deal`). Every search's GET shape now has `own_phone: boolean`.
 - `GET /api/owner/requests` adds `search_id` (nullable) to each request and a top-level `searches` array
   with the same search shape plus `invite_label`. Invite creation now accepts 1–30 calls per day.
 

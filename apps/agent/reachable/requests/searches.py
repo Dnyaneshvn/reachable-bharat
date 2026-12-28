@@ -37,6 +37,7 @@ class Search(BaseModel):
     farther: Place | None
     kinds: list[str] = Field(default_factory=list)
     widened: bool = False
+    own_hash: str | None = None  # a test call to the buyer's own phone: that number's digest
     status: Literal["calling", "asking", "done", "stopped"] = "calling"
     reason: str | None = None
     started: datetime | None = None
@@ -57,6 +58,7 @@ class Search(BaseModel):
             "limit": self.limit,
             "status": self.status,
             "reason": self.reason,
+            "own_phone": self.own_hash is not None,
             **(
                 {"message": "No nearby shop numbers found for this item. No calls made."}
                 if self.reason == "no_numbers"

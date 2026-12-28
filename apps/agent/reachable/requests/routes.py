@@ -41,6 +41,7 @@ from reachable.spoken import Spoken
 from reachable.store import DailyLimit, Quota, Store
 
 logger = logging.getLogger("reachable.requests")
+SELF = "self"  # the shop id of a buyer's own phone, in a test call (`/api/real-search/self`)
 router = APIRouter()
 
 PER_ADDRESS, PER_DAY = 2, 50
@@ -500,6 +501,7 @@ async def _dial(
                **flags},
         origin={"name": found.place_label, "lat": found.place_lat, "lng": found.place_lng},
         intro=intro_for_a_shop(found.language, found.referring_shop),
+        own=found.shop_osm_id == SELF,
     )  # fmt: skip
     try:
         placed = await start_call(

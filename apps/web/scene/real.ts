@@ -68,7 +68,8 @@ export function realModel(search: RealSearch): SceneModel | null {
     if (from) model.threads.push({ id: "r-" + id, kind: "referral", from, to: id, ...result, status: null, approx });
     const live = result.state === "dialing" || result.state === "connected";
     if (live) model.active = id;
-    model.threads.push({ id: "c-" + id, kind: "call", from: null, to: id, ...result,
+    // A self call starts and ends at the buyer. There is no route to draw.
+    if (!search.own_phone) model.threads.push({ id: "c-" + id, kind: "call", from: null, to: id, ...result,
       status: result.state === "dialing" ? "dialing" : live || call.reached ? "connected" : "failed", approx });
     sources.set(id, id);
     if (call.shop_id) sources.set(call.shop_id, id);

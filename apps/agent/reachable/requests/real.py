@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from reachable import settings
 from reachable.anywhere.language import of_state
 from reachable.anywhere.osm import SHOP_REACH_M, Flat, road_km
-from reachable.call.numbers import NumberMask
+from reachable.call.numbers import NumberMask, normalise_phone
 from reachable.events import Area, Place
 from reachable.phone import guard, routes
 from reachable.phone.registry import digest
@@ -22,7 +22,7 @@ from reachable.phone.run import PhoneRun, lock
 from reachable.places import resolve
 from reachable.requests import webshops
 from reachable.requests.book import KEEP, Book, CallRequest, now
-from reachable.requests.routes import InviteHeader, Requests, Where, _dial, require_invite, settle
+from reachable.requests.routes import SELF, InviteHeader, Requests, Where, _dial, require_invite, settle
 from reachable.requests.searches import Candidate, Row, Search, Searches
 from reachable.requests.shops import RealShop, ShopUnavailable, find_near, item_kinds, nearby
 from reachable.requests.webcache import WebCache, WebShop
@@ -49,8 +49,19 @@ class Start(Preview):
     consent: StrictBool = False
 
 
+class SelfStart(Preview):
+    phone: Annotated[str, Field(min_length=10, max_length=20)]
+    budget_inr: Annotated[int, Field(ge=1, le=10_000_000)] | None = None
+    consent: StrictBool = False
+    own_number: StrictBool = False
+
+
+SELF_PER_DAY = 2
+
+
 class Reply(Answer):
     accepted: StrictBool
+    shop_ids: Annotated[list[Annotated[str, Field(max_length=80)]], Field(max_length=20)] | None = None
 
 
 def distance(s: Search, p: RealShop | Place) -> float:
@@ -100,7 +111,7 @@ async def authorized(store: Store, sid: str, token: str | None) -> Search:
 
 async def limit_reason(store: Store, s: Search) -> str | None:
     if len(s.calls) >= s.limit:
-        return "search_cap"
+        return "exhausted" if s.own_hash else "search_cap"  # a test call is one call, then simply over
     if not guard.real_calls_on():
         return "real_calls_off"
     if not guard.shops_open():
@@ -316,7 +327,8 @@ async def advance(store: Store, book: Book, sid: str, request_id: str) -> None:
         if not s.deal and req.run_id and len(s.calls) < s.limit:
             run = await PhoneRun.load(store, req.run_id)
             if run and call["reached"]:
-                await referrals(s, run, req)
+                if s.own_hash is None:  # a tester's made-up shop names never ring a real shop
+                    await referrals(s, run, req)
     elif timed_out:
         call.update(status="failed", line="No call result arrived in four minutes.")
         if req:
@@ -429,6 +441,56 @@ async def start(
     return {"id": s.id, "status_url": f"/real-search/{s.id}#t={token}", "token": token}
 
 
+@router.post("/self", status_code=201)
+async def self_call(
+    body: SelfStart, store: Runs, book: Requests, visitor: Visitor, invite_token: InviteHeader = None
+) -> Row:
+    """The buyer's own phone rings and they play the shop: the whole real flow, with no shop involved. Only
+    with an invite, one number per invite, two a day, counted in the invite's calls; the stop list holds."""
+    invite = await require_invite(store, invite_token)
+    if not body.consent or not body.own_number:
+        raise PhoneError(400, "no_consent", "Tick both boxes to agree before asking for a call.")
+    routes.check_hours()
+    national = normalise_phone(body.phone)
+    if national is None:
+        raise PhoneError(400, "invalid_number", "That isn't a whole Indian mobile number.")
+    own = digest(national)
+    repo, day = Searches(store), _midnight()
+    mine = [x for x in await repo.all() if x.invite_id == invite.id and x.own_hash]
+    if any(x.own_hash != own for x in mine):
+        raise PhoneError(409, "other_number", "This invite already rings another number.")
+    if sum(1 for x in mine if x.expires_at - KEEP >= day) >= SELF_PER_DAY:
+        raise PhoneError(429, "self_cap", "Two test calls a day. Try again tomorrow.")
+    token = secrets.token_urlsafe(24)
+    origin, lang = location(body)
+    s = Search(
+        id=f"rs_{secrets.token_urlsafe(12)}",
+        invite_id=invite.id,
+        token_hash=digest(token),
+        name=invite.label[:80],
+        item=body.item,
+        budget_inr=body.budget_inr,
+        origin=origin,
+        language=lang,
+        limit=1,
+        expires_at=now() + KEEP,
+        queue=[],
+        farther=None,
+        widened=True,  # one call, then done: never asks to look farther
+        own_hash=own,
+    )
+    try:
+        await store.reserve(Quota("invited", 50, day, None, day), visitor, s.id)
+    except DailyLimit as error:
+        raise PhoneError(429, "daily_cap", "No more requests from here today.") from error
+    shop = RealShop(
+        osm_id=SELF, name="Your phone", address=None, lat=origin.lat, lng=origin.lng, phone=national
+    )
+    s.queue = [Candidate(shop=shop)]
+    await proceed(store, book, s)
+    return {"id": s.id, "status_url": f"/real-search/{s.id}#t={token}", "token": token}
+
+
 @router.get("/{sid}")
 async def status(sid: str, store: Runs, book: Requests, token: Token = None) -> Row:
     s = await authorized(store, sid, token)
@@ -472,9 +534,11 @@ async def answer(sid: str, store: Runs, book: Requests, body: Reply, token: Toke
         raise PhoneError(409, "already_answered", "No such proposal still open.")
     s.questions.remove(q)
     if (body.choice is not None and body.place) or (
-        q["kind"] == "farther" and (body.choice is not None or body.place)
+        q["kind"] in ("farther", "choose") and (body.choice is not None or body.place)
     ):
         raise PhoneError(400, "invalid_request", "Choose one place for a referral.")
+    if body.shop_ids is not None and q["kind"] != "choose":
+        raise PhoneError(400, "invalid_request", "Only a list of shops takes shop_ids.")
     if body.accepted:
         routes.check_hours()
     if q["kind"] == "farther":
@@ -486,9 +550,36 @@ async def answer(sid: str, store: Runs, book: Requests, body: Reply, token: Toke
         elif body.accepted:
             shops, _ = await area(s.farther or s.origin, s.kinds, wider=s.farther is None)
             near = [shop for shop in shops if distance(s, shop) > SHOP_REACH_M]
-            s.queue = [Candidate(shop=shop) for shop in [*near, *await farther_web(store, s, near)]]
-            if not s.queue:
+            found = [*near, *await farther_web(store, s, near)]
+            if not found:
                 s.end("none_farther")
+            else:
+                # Found, not called: the buyer ticks which, as in the first list.
+                s.queue = [Candidate(shop=shop) for shop in found]
+                target = s.farther or s.origin
+                message = f"Shops around {target.name}. Choose which to call."
+                s.questions.append(
+                    {
+                        "kind": "choose",
+                        "proposal_id": "choose",
+                        "message": message,
+                        "message_en": message,
+                        "place": target.model_dump(exclude_none=True),
+                        "shops": [shop_row(s.origin, shop) for shop in found],
+                    }
+                )
+                s.status = "asking"
+                if not await Searches(store).save(s):
+                    raise PhoneError(409, "already_answered", "Somebody else just answered.")
+                return s.public()
+    elif q["kind"] == "choose":
+        if body.accepted:
+            by_id = {c.shop.osm_id: c for c in s.queue}
+            s.queue = [by_id[key] for key in dict.fromkeys(body.shop_ids or []) if key in by_id]
+            if not s.queue:
+                raise PhoneError(400, "invalid_request", "Tick at least one shop to call.")
+        else:
+            s.queue = []
     elif body.accepted:
         place = Place.model_validate(q["place"])
         async with routes.outside() as http:

@@ -48,7 +48,7 @@ interface Props {
   choice: boolean;
   onWatch(id: string): void;
   /** Invited buyers can preview a search or ask a single shop. */
-  real?: { onPreview?: ShowPreview; onLooking?(looking: boolean): void; placed?: boolean; shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode } | undefined;
+  real?: { resume?: boolean; onPreview?: ShowPreview; onLooking?(looking: boolean): void; placed?: boolean; shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode } | undefined;
   /** A place chosen anywhere whose area isn't in: its shops don't exist yet, so the search can't start. `note`: the id
    * of the line that says why. */
   waiting?: { note: string } | undefined;
@@ -162,7 +162,7 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
 export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.en, `kind.${kind}`) ? t(`kind.${kind}` as MessageKey) : kind);
 
 /** Only a verified invite unlocks the search and individual shop actions. */
-export function RealAsk({ onPreview, onLooking, placed = true, shops, onDemo, status, place, asking, t }: { onPreview?: ShowPreview; onLooking?(looking: boolean): void; placed?: boolean; shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
+export function RealAsk({ resume, onPreview, onLooking, placed = true, shops, onDemo, status, place, asking, t }: { resume?: boolean; onPreview?: ShowPreview; onLooking?(looking: boolean): void; placed?: boolean; shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
   const [search, setSearch] = useState(false);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [check, setCheck] = useState<"loading" | "error" | null>(null);
@@ -173,7 +173,7 @@ export function RealAsk({ onPreview, onLooking, placed = true, shops, onDemo, st
       const id = ++revision;
       const token = keptInvite();
       setInvite(null);
-      setSearch(false);
+      setSearch(!!resume);
       setCheck(token ? "loading" : null);
       if (!token) return;
       try {
@@ -199,8 +199,8 @@ export function RealAsk({ onPreview, onLooking, placed = true, shops, onDemo, st
       window.removeEventListener("storage", changed);
       window.removeEventListener("pageshow", restored);
     };
-  }, [retry]);
-  if (search && invite && asking) return <SearchForm onPreview={onPreview} onLooking={onLooking} asking={asking} onClose={() => setSearch(false)} t={t} />;
+  }, [retry, resume]);
+  if (search && invite && asking) return <SearchForm onPreview={onPreview} onLooking={onLooking} asking={{ ...asking, invite }} onClose={() => setSearch(false)} t={t} />;
   return (
     <div className={css.realAsk}>
       {invite && <p className={css.allowance}>{t("access.approved", { limit: invite.per_day })} · {t("wait.left", { left: invite.left_today })}</p>}
@@ -210,9 +210,9 @@ export function RealAsk({ onPreview, onLooking, placed = true, shops, onDemo, st
           <Button look="plain" onClick={() => setRetry(n => n + 1)}>{t("area.again")}</Button>
           <Button look="plain" onClick={() => { forgetInvite(); setRetry(n => n + 1); }}>{t("join.forget")}</Button>
         </>}
-      </div> : <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "access.only")}</b></p>}
+      </div> : <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "search.day" : "access.only")}</b></p>}
       {/* It waits for a place the buyer chose: the picker above is open for it. */}
-      {invite && asking && <Button disabled={!invite.left_today || !placed} onClick={() => setSearch(true)}>{t("search.find")}</Button>}
+      {invite && asking && <Button disabled={!placed} onClick={() => setSearch(true)}>{t("search.find")}</Button>}
       {!check && !invite && <LinkButton look="main" href="/waitlist">{t("access.ask")}</LinkButton>}
       <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
       {status}

@@ -21,6 +21,7 @@ from reachable import settings
 from reachable.api.limits import visitor_id
 from reachable.brief import Brief
 from reachable.call import prompt
+from reachable.call.numbers import NumberMask
 from reachable.demo_town.town import HOME
 from reachable.events import LeadAdded, Place
 from reachable.phone import guard, voice_agents
@@ -118,6 +119,7 @@ class Callee:
     place: dict[str, Any] | None = None  # the shop's, if known
     origin: dict[str, Any] | None = None  # where the buyer is; Phaltan for the owner's test calls
     intro: str | None = None  # the first sentence, if not `prompt.disclosure`
+    own: bool = False  # a buyer's own phone, playing the shop: not a shop dial, so no 7-day block
 
 
 REFUSALS = {
@@ -159,7 +161,8 @@ async def start_call(
             raise PhoneError(503, "real_calls_off", "Real calls are switched off.")
         if callee.from_osm:
             check_hours()
-        reason = await registry.claim(run_id, national, callee.from_osm, callee.invite_id, day)
+        shop = callee.from_osm and not callee.own
+        reason = await registry.claim(run_id, national, shop, callee.invite_id, day)
         if reason != "ok":
             raise PhoneError(409, reason, REFUSALS[reason])
         try:
@@ -455,7 +458,16 @@ async def ended(store: Runs, client: Client, request: Request) -> dict[str, bool
             await run.propose_referrals(http)  # the buyer confirms where, before anybody rings it
         run.close()
         await run.save()
-    logger.info("call %s ended: %s, %d turns", run_id, status, len(turns))
+    why = payload.get("failure_reason")
+    provider = (payload.get("channel_info") or {}).get("channel_provider")
+    logger.info(
+        "call %s ended: %s, %d turns, provider=%s, reason=%s",
+        run_id,
+        status,
+        len(turns),
+        provider if isinstance(provider, str) else None,
+        NumberMask()(why)[:200] if isinstance(why, str) else None,
+    )
     for after in AFTER_CALL:
         try:
             await after(store, run)

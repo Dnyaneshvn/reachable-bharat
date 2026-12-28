@@ -62,6 +62,7 @@ def sarvam_key() -> str:
         raise RuntimeError("SARVAM_API_KEY is not set. See .env.example.")
     return key
 
+
 REAL_SEARCH_CALLS = 7
 
 # Daily access grants are snapshotted on approval. Existing invites retain their terms.

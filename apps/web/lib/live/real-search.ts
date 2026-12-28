@@ -33,7 +33,12 @@ export interface SearchCall extends SearchShop, Omit<Outcome, "line" | "lang" | 
   status: "calling" | "connected" | "done" | "failed";
   line: string | null;
 }
+export type SearchQuestion = Referral & { kind: "referral" | "farther" | "choose"; shops?: PreviewShop[] };
+export type SearchAnswer = Said & { shop_ids?: string[] };
+export type Draft = Omit<SearchAsk, "consent">;
+
 export interface RealSearch {
+  own_phone?: boolean;
   id: string;
   status: "calling" | "asking" | "done" | "stopped";
   item: string;
@@ -48,7 +53,7 @@ export interface RealSearch {
   skipped: (SearchShop & { reason: string })[];
   deal: SearchCall | null;
   best_over: SearchCall | null;
-  questions: (Referral & { kind: "referral" | "farther" })[];
+  questions: SearchQuestion[];
 }
 
 type Context = Pick<SearchAsk, "place" | "lang">;
@@ -71,6 +76,9 @@ export function searchBody(item: string, budget: string, consent: boolean, conte
 // Shop names, messages and speech can contain numbers even when contact fields are omitted.
 export const publicText = (text: string) => text.replace(/\+?(?:\p{Nd}[ \t().-]*){8,}\p{Nd}/gu, "…");
 
+const cleanShop = (shop: PreviewShop) => ({ ...shop, name: publicText(shop.name),
+  ...(shop.source_domain && { source_domain: publicText(shop.source_domain) }) });
+
 function cleanSearch(search: RealSearch): RealSearch {
   const cleanCall = (row: SearchCall): SearchCall => ({
     ...row, shop: publicText(row.shop), line: row.line && publicText(row.line),
@@ -85,6 +93,7 @@ function cleanSearch(search: RealSearch): RealSearch {
     best_over: search.best_over ? cleanCall(search.best_over) : null,
     skipped: (search.skipped ?? []).map(row => ({ ...row, shop: publicText(row.shop), reason: publicText(row.reason) })),
     questions: (search.questions ?? []).map(q => ({ ...q, message: publicText(q.message),
+      ...(q.shops && { shops: q.shops.map(cleanShop) }),
       ...(q.message_en && { message_en: publicText(q.message_en) }),
       ...(q.heard && { heard: publicText(q.heard) }),
       ...(q.place && { place: { ...q.place, name: publicText(q.place.name) } }),
@@ -99,19 +108,50 @@ export const previewShops = ({ item, place, lang }: Pick<SearchAsk, "item" | "pl
     method: "POST", headers: { ...inviteHeaders(), "content-type": "application/json" },
     body: JSON.stringify({ item, place, lang }),
   }, CALL_TIMEOUT_MS).then(({ web, shops }) => ({
-    web, shops: shops.map(shop => ({ ...shop, name: publicText(shop.name),
-      ...(shop.source_domain && { source_domain: publicText(shop.source_domain) }) })),
+    web, shops: shops.map(cleanShop),
   }));
 
-export const startRealSearch = (body: SearchAsk & { shop_ids: string[] }) =>
-  call<{ id: string; status_url: string; token: string }>("/api/real-search", {
+const start = (endpoint: string, body: SearchAsk) =>
+  call<{ id: string; status_url: string; token: string }>(endpoint, {
     method: "POST", headers: { ...inviteHeaders(), "content-type": "application/json" }, body: JSON.stringify(body),
   }, CALL_TIMEOUT_MS);
 
 export const readRealSearch = (id: string, token: string) =>
   call<RealSearch>(path(id), { headers: { "X-Request-Token": token }, cache: "no-store" }, CALL_TIMEOUT_MS).then(cleanSearch);
 
-export const answerRealSearch = (id: string, token: string, said: Said) =>
+export const answerRealSearch = (id: string, token: string, said: SearchAnswer) =>
   call<RealSearch>(path(id) + "/answer", {
     method: "POST", headers: { "X-Request-Token": token, "content-type": "application/json" }, body: JSON.stringify(said),
   }, CALL_TIMEOUT_MS).then(cleanSearch);
+
+export const startRealSearch = (body: SearchAsk & { shop_ids: string[] }) => start("/api/real-search", body);
+export const startSelf = (body: SearchAsk & { phone: string; own_number: true }) => start("/api/real-search/self", body);
+
+const DRAFT = "reachable.realDraft";
+
+// Only the fields needed to repeat the search. Never persist consent, credentials or a test number.
+export function saveDraft({ item, place: { label, lat, lng, state }, lang, budget_inr }: Draft) {
+  try {
+    localStorage.setItem(DRAFT, JSON.stringify({ item: publicText(item), place: { label: publicText(label), lat, lng, state }, lang, budget_inr }));
+  } catch { /* Storage is optional. */ }
+}
+
+export function readDraft(): Draft | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT) ?? "null");
+    const place = saved?.place;
+    if (!place || typeof place.label !== "string" || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)
+      || typeof saved.item !== "string" || typeof saved.lang !== "string") return null;
+    return searchDraft(saved.item, String(saved.budget_inr ?? ""), saved);
+  } catch { return null; }
+}
+
+export function resultDraft(search: RealSearch): Draft | null {
+  if (!search.origin) return null;
+  const { lat, lng } = search.origin;
+  const saved = readDraft()?.place;
+  const state = saved?.lat === lat && saved.lng === lng ? saved.state : undefined;
+  return searchDraft(search.item, String(search.budget_inr ?? ""), {
+    place: { label: search.place, lat, lng, ...(state && { state }) }, lang: search.language,
+  });
+}

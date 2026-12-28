@@ -4,7 +4,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { translator } from "@/lib/i18n/index.ts";
 import { previewModel, realModel } from "@/scene/real.ts";
 import { answerRealSearch, previewShops, readRealSearch, searchBody, startRealSearch, type RealSearch, type SearchCall } from "@/lib/live/real-search.ts";
-import { SearchRecord } from "@/views/RealSearchView.tsx";
+import { readDraft, saveDraft, startSelf, type SearchQuestion } from "@/lib/live/real-search.ts";
+import { TestPhone, testNumber, phoneError } from "@/views/app/TestPhone.tsx";
+import { choices, ChooseShops, FartherLoader, SearchRecord } from "@/views/RealSearchView.tsx";
 import { ReferralCard } from "@/views/app/Referral.tsx";
 
 const t = translator("en");
@@ -126,4 +128,92 @@ test("verdict and thread agree for live, over-budget and uncertain calls", () =>
   check({ price_inr: null }, "unknown");
   check({ price_inr: 3001 }, "no", true);
   check({ has_item: "no" }, "no");
+});
+
+test("test call needs a full number, ownership and recording consent", () => {
+  const html = renderToStaticMarkup(createElement(TestPhone, {
+    draft: { ...context, item: "Drill" }, left: 1, close() {}, t,
+  }));
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Call my phone/);
+  expect(html).toContain('type="tel"');
+  expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+  const valid = "+91 90000 00001";
+  expect(testNumber(valid, true, true)).toBe("9000000001");
+  for (const ok of ["9000000001", "09000000001", "919000000001", "90000-00001"]) expect(testNumber(ok, true, true)).toBe("9000000001");
+  expect(testNumber(valid, false, true)).toBeNull();
+  expect(testNumber(valid, true, false)).toBeNull();
+  for (const bad of ["", "900000000", "0000000000", "1000000000", "a90000000001"]) expect(testNumber(bad, true, true)).toBeNull();
+});
+
+test("only the self POST gets the phone and confirmations, the draft restores only search fields", async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => key === "reachable.invite" ? "invite" : saved.get(key),
+    setItem: (key: string, value: string) => saved.set(key, value) });
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
+  const mock = vi.fn<typeof fetch>(async () => Response.json({ id: "test" }, { status: 201 }));
+  vi.stubGlobal("fetch", mock);
+  const draft = { ...context, item: "Drill", budget_inr: 3000, place: { ...context.place, state: "Maharashtra" } };
+  const body = { ...draft, consent: true, own_number: true, phone: "0000000000" } as const;
+  await startSelf(body);
+  expect(saved.size).toBe(0);
+  const [url, init] = mock.mock.calls[0]!;
+  expect(url).toBe("https://api.example.test/api/real-search/self");
+  expect(new Headers(init?.headers).get("X-Reachable-Invite")).toBe("invite");
+  expect(JSON.parse(String(init?.body))).toEqual(body);
+  saveDraft(body);
+  expect(saved.size).toBe(1);
+  expect(JSON.parse([...saved.values()][0]!)).toEqual(draft);
+  expect(readDraft()).toEqual(draft);
+});
+
+test("self errors use local copy, including hours, invite cap and the generic fallback", () => {
+  for (const [code, text] of Object.entries({
+    invalid_number: "That isn't a whole Indian mobile number.",
+    other_number: "This invite already uses another number for test calls.",
+    self_cap: "Two test calls a day. Try again tomorrow.",
+    invite_cap: t("search.day"), shops_closed: t("search.closed"), unexpected: t("req.err.offline"),
+  })) expect(t(phoneError(code))).toBe(text);
+});
+
+test("own phone results keep the transcript and return to real shops without other prompts or distances", () => {
+  const html = render({ own_phone: true, deal: null, skipped: [] });
+  for (const text of ["Test call to your phone", "Your phone", "What they said", "Try with real shops"]) expect(html).toContain(text);
+  for (const text of ["Search again", "/try?", "Example Tools", " km"]) expect(html).not.toContain(text);
+});
+
+test("only finished searches without a match offer the shopkeeper link", () => {
+  expect(render({ status: "stopped", deal: null, reason: "none_farther" })).toContain("/try?item=Drill");
+  expect(render({ deal: null, calls: [{ ...row, status: "failed", reached: false }] })).toContain(t("search.try"));
+  expect(render({ status: "calling", deal: null })).not.toContain("/try?");
+  expect(render({})).not.toContain("/try?");
+});
+
+test("farther loader names the place and choose starts with all shops ticked", () => {
+  const place = { ...context.place, name: "Katraj" };
+  const loader = renderToStaticMarkup(createElement(FartherLoader, { place: place.name, t }));
+  expect(loader).toContain('role="status"');
+  expect(loader).toContain("Looking for shops around Katraj");
+  const question: SearchQuestion = { proposal_id: "choose", message: "", place, kind: "choose",
+    shops: [{ id: "z", name: "Tools", source: "osm" }, { id: "a", name: "Parts", source: "web", unlocated: true }] };
+  const html = renderToStaticMarkup(createElement(ChooseShops, { question, send() {}, t }));
+  expect(html.match(/checked=""/g)).toHaveLength(2);
+  expect(html).toContain("Shops around Katraj");
+  expect(html).toContain("Call these");
+  expect(html).toContain("Stop here");
+});
+
+test("choosing sends only selected ids in server order and declining sends no ids", async () => {
+  const shops = ["z", "x", "a"].map(id => ({ id, name: id, source: "osm" as const }));
+  const question: SearchQuestion = { proposal_id: "choose", kind: "choose", message: "", shops };
+  expect(choices(question, new Set(["z", "a", "x"])).call).toBeNull();
+  const { call, stop } = choices(question, new Set(["x"]));
+  const mock = vi.fn<typeof fetch>(async () => Response.json(search));
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
+  vi.stubGlobal("fetch", mock);
+  await answerRealSearch(search.id, "token", call!);
+  await answerRealSearch(search.id, "token", stop);
+  expect(mock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+    { proposal_id: "choose", accepted: true, shop_ids: ["z", "a"] },
+    { proposal_id: "choose", accepted: false },
+  ]);
 });

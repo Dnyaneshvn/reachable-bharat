@@ -15,11 +15,11 @@ import { setFolded, useFolded } from "@/lib/app/fold.ts";
 import { useNotice } from "@/lib/app/notify.ts";
 import { keep, type Kept } from "@/lib/app/searches.ts";
 import { usePhone } from "@/lib/app/use-phone.ts";
-import { round } from "@/lib/app/places.ts";
-import { KNOWN, useTowns, type Town } from "@/lib/app/towns.ts";
+import { readPlace, round } from "@/lib/app/places.ts";
+import { fromPlace, KNOWN, useTowns, type Town } from "@/lib/app/towns.ts";
 import { previewModel } from "@/scene/real.ts";
 import type { SceneModel } from "@/scene/model.ts";
-import type { Preview } from "@/lib/live/real-search.ts";
+import { readDraft, type Preview } from "@/lib/live/real-search.ts";
 import { useArea } from "@/lib/app/use-place.ts";
 import { isUiLang, shopName, translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
@@ -72,8 +72,24 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const { towns, town, choose, mine } = useTowns();
   /** Its invented shops, or the real ones there, which are only shown. */
   const [mode, setMode] = useState<Mode>("demo");
+  const [resume, setResume] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("mode") === "real") setMode("real");
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") !== "real") return;
+    setMode("real");
+    const draft = params.has("again") && readDraft();
+    if (!draft) return;
+    const { place, lang } = draft;
+    const restored = readPlace({
+      ...place, id: `draft-${place.lat}-${place.lng}`, name: place.label, state: place.state || "India", language: { lang },
+    });
+    if (!restored) return;
+    if (!mine || round(town.lat) !== place.lat || round(town.lng) !== place.lng ||
+      [...new Set([town.from, town.name])].join(", ") !== place.label) choose(fromPlace(restored));
+    setWanted({ text: draft.item, limits: { ...NO_LIMITS, price: draft.budget_inr ?? null }, speaks: restored.language.lang.slice(0, 2) });
+    setResume(true);
+    // Only opening the page restores the draft. The buyer can then pick another town.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // A place chosen anywhere always has its area. A demo town has its own map and shops, and asks for the area round its
   // centre only for the real shops there.
@@ -387,7 +403,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
             where={where} switcher={switcher}
             status={town.place && !real ? <AreaNote around={around} mode={mode} place={town.from} t={t} /> : undefined}
             waiting={town.place && !area ? { note: AREA_NOTE } : undefined}
-            real={real ? { onPreview: setPreview, onLooking: setLooking, placed: mine, shops: area ? area.real : around.status === "failed" ? null : undefined, onDemo: () => setMode("demo"), status: <AreaNote around={around} mode={mode} place={town.from} t={t} inside /> } : undefined} />
+            real={real ? { resume, onPreview: setPreview, onLooking: setLooking, placed: mine, shops: area ? area.real : around.status === "failed" ? null : undefined, onDemo: () => setMode("demo"), status: <AreaNote around={around} mode={mode} place={town.from} t={t} inside /> } : undefined} />
         </div>
       ) : (
         <div ref={column} className={css.column} tabIndex={-1}>

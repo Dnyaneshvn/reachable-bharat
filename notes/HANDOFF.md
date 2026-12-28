@@ -2851,3 +2851,13 @@ Builds on Codex's uncommitted codex-08 part B (not redone). Not committed. No re
 - The sweep on a slow GPU.
 
 New mr/hi words are appended to `design/words-to-check-mr-hi.md`.
+
+## 2026-12-28 · Frontend-15 and frontend-16 · Real search and test calls
+
+Implemented both together as frontend-16 permits. Farther lookup now sweeps the new place, then asks which shops to call. The map follows the active shop unless motion is reduced. No-match searches and empty previews offer the browser shopkeeper demo. Search again restores the draft via a non-personal again flag.
+
+Invite holders can open the phone test in the same sheet from either the preview or a no-match result. The number stays out of the draft, logs and URL. The panel checks both ticks, handles quota and localized errors, clears the input on success and loads the private link in full. An own-phone result marks the buyer’s location without a zero-length route and offers Try with real shops.
+
+Changed apps/web files include lib/live/real-search.ts, lib/app/real-search.test.ts, lib/i18n/{en,mr,hi}.json, scene/real.ts, views/{AppView,RealSearchView}.tsx, views/app/{Ask,SearchForm,TestPhone}.tsx and views/app/ShopRequest.module.css.
+
+Passed tsc --noEmit, vitest (202 tests, 28 files), next build and mocked local Chrome checks. Covered farther retry, choosing and declining, invite and quota gates, both phone entry points, privacy, connected and completed results, draft restoration and reduced motion at 320 px. No real calls. Screenshots in design/review/real-search-map/ include f15-{sweep,choose,missed-mr,ringing,again}.png and f16-{panel,error-mr,phone-hi,connected,result}.png. No backend changes or commit.

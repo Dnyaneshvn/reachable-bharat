@@ -1,6 +1,7 @@
 """Voice Agents and Overpass run entirely on the test transport."""
 
 import asyncio
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -123,8 +124,16 @@ def test_skip_and_widen_only_with_consent(
     assert len(world.placed) == 1 and not s["calls"]
     world.near = [shop_at(111, 18.51, 73.858, name="Far", phone="+919000000009")]
     body = {"proposal_id": "farther", "accepted": True}
-    assert client.post(path + "/answer", json=body, headers=h).json()["status"] == "calling"
+    s = client.post(path + "/answer", json=body, headers=h).json()
+    assert s["status"] == "asking" and len(world.placed) == 1  # found, not called
+    shops = s["questions"][0]["shops"]
+    assert s["questions"][0]["kind"] == "choose" and [x["name"] for x in shops] == ["Far"]
+    assert "9000000009" not in json.dumps(s) and 'phone": "' not in json.dumps(s)
     assert client.post(path + "/answer", json=body, headers=h).status_code == 409
+    pick = {"proposal_id": "choose", "accepted": True, "shop_ids": []}
+    assert client.post(path + "/answer", json=pick, headers=h).status_code == 400
+    pick["shop_ids"] = [shops[0]["id"]]
+    assert client.post(path + "/answer", json=pick, headers=h).json()["status"] == "calling"
     hook(client, world, monkeypatch)
     assert len(world.placed) == 2 and client.get(path, headers=h).json()["reason"] == "exhausted"
 
@@ -281,7 +290,12 @@ def test_farther_also_looks_on_the_web_for_the_next_town(
     assert client.get(path, headers=h).json()["status"] == "asking"
     body = {"proposal_id": "farther", "accepted": True}
     s = client.post(path + "/answer", json=body, headers=h).json()
-    assert s["status"] == "calling" and s["calls"][-1]["shop"] == "Ambegaon Tools" and "Ambegaon" in asked
+    q = s["questions"][0]
+    assert s["status"] == "asking" and "Ambegaon" in asked and "Ambegaon" in q["message"]
+    assert [x["name"] for x in q["shops"]] == ["Ambegaon Tools"] and q["shops"][0]["source"] == "web"
+    pick = {"proposal_id": "choose", "accepted": True, "shop_ids": ["web-1"]}
+    s = client.post(path + "/answer", json=pick, headers=h).json()
+    assert s["status"] == "calling" and s["calls"][-1]["shop"] == "Ambegaon Tools"
     assert world.placed[-1]["user_config"]["user_phone_number"] == "+919000000011"
 
 
@@ -294,3 +308,50 @@ def test_farther_with_nothing_found_says_so(
     body = {"proposal_id": "farther", "accepted": True}
     s = client.post(path + "/answer", json=body, headers=h).json()
     assert s["status"] == "stopped" and s["reason"] == "none_farther" and len(world.placed) == 1
+
+
+def test_choosing_none_of_the_farther_shops_calls_nobody(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, h = start(client, world, 1)
+    world.near = [shop_at(111, 18.51, 73.858, name="Far", phone="+919000000009")]
+    hook(client, world, monkeypatch)
+    client.post(path + "/answer", json={"proposal_id": "farther", "accepted": True}, headers=h)
+    s = client.post(path + "/answer", json={"proposal_id": "choose", "accepted": False}, headers=h).json()
+    assert s["status"] == "done" and len(world.placed) == 1
+
+
+def own_call(client: TestClient, headers: dict[str, str], phone: str, **extra: object):  # noqa: ANN201
+    body = {k: v for k, v in BODY.items() if k != "consent"}
+    return client.post(
+        "/api/real-search/self",
+        headers=headers,
+        json=body | {"phone": phone, "consent": True, "own_number": True} | extra,
+    )
+
+
+def test_own_phone_rings_once_as_the_shop(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, headers = invite_link(client, 21)
+    assert own_call(client, headers, "90000 00077", own_number=False).status_code == 400
+    assert own_call(client, headers, "12345").status_code in (400, 422)
+    row = own_call(client, headers, "+91 90000 00077").json()
+    path, h = "/api/real-search/" + row["id"], {"X-Request-Token": row["token"]}
+    assert world.placed[-1]["user_config"]["user_phone_number"] == "+919000000077"
+    s = client.get(path, headers=h).json()
+    assert (
+        s["own_phone"] is True and s["calls"][0]["shop"] == "Your phone" and "9000000077" not in json.dumps(s)
+    )
+    hook(client, world, monkeypatch)
+    s = client.get(path, headers=h).json()
+    assert s["status"] == "done" and not s["questions"]  # never asks to look farther
+    # Not a shop dial: the same number can test again today, and can still be called as a shop.
+    assert own_call(client, headers, "9000000077").status_code == 201
+    assert own_call(client, headers, "9000000077").status_code == 429
+    assert own_call(client, headers, "9000000078").status_code == 409
+    assert len(world.placed) == 2
+
+
+def test_own_phone_needs_an_invite(client: TestClient) -> None:
+    assert own_call(client, {}, "9000000077").status_code in (401, 403)

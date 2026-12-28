@@ -23,3 +23,6 @@
 .choice input:not(:checked) + span { color: var(--ink-3); }
 .choice small { display: block; color: var(--ink-3); font-size: var(--text-small); }
 .title { overflow-wrap: anywhere; }
+
+.alternative { display: flex; align-items: center; min-height: 44px; text-align: left; font: 400 var(--text-small) / 1.45 var(--font); color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--sodium); text-underline-offset: 4px; }
+.alternative:hover { color: var(--ink-1); }

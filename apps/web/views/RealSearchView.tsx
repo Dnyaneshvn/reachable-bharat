@@ -1,20 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { Button } from "@/components/Button.tsx";
 import { initialState } from "@reachable/run";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
 import { useArea } from "@/lib/app/use-place.ts";
 import { townAt } from "@/lib/map/towns.ts";
-import { realModel, verdict } from "@/scene/real.ts";
+import { previewModel, realModel, verdict } from "@/scene/real.ts";
 import { browseShot } from "./shots.ts";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
-import { answerRealSearch, readRealSearch, type RealSearch, type SearchCall } from "@/lib/live/real-search.ts";
-import { tokenOf, type Said } from "@/lib/live/requests.ts";
+import { answerRealSearch, readRealSearch, publicText, saveDraft, resultDraft, type RealSearch, type SearchCall, type SearchQuestion, type SearchAnswer } from "@/lib/live/real-search.ts";
+import { tokenOf } from "@/lib/live/requests.ts";
+import { checkInvite, keptInvite, INVITE_KEY, type Invite } from "@/lib/live/invites.ts";
+import { ShopChoices, Shopkeeper, selectedIds } from "./app/SearchForm.tsx";
+import { TestPhone } from "./app/TestPhone.tsx";
+import form from "./app/ShopRequest.module.css";
 import { ReferralCard } from "./app/Referral.tsx";
 import css from "./RequestView.module.css";
 
@@ -36,17 +40,30 @@ export function RealSearchView({ id }: { id: string }) {
 }
 
 const empty = initialState();
-const frame = browseShot(Infinity);
+const whole = browseShot(Infinity);
+const frame: typeof whole = (model, phone) => {
+  const shot = whole(model, phone);
+  if (!model.active || matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
+  return { ...shot, lean: model.shops.find(shop => shop.id === model.active) };
+};
 
-function SearchMap({ search, origin, t }: { search: RealSearch; origin: { lat: number; lng: number }; t: Translate }) {
-  const model = useMemo(() => realModel(search) ?? undefined, [search]);
+function SearchMap({ search, origin, question, looking, t }: {
+  search: RealSearch; origin: { lat: number; lng: number }; question: SearchQuestion | undefined; looking: boolean; t: Translate;
+}) {
+  const model = useMemo(() => {
+    if (question) return previewModel(origin, question.shops ?? []);
+    if (search.own_phone) return realModel({ ...search, calls: search.calls.map(row => ({
+      ...row, ...origin, unlocated: false, shop: t("self.name"),
+    })) }) ?? undefined;
+    return realModel(search) ?? undefined;
+  }, [search, question, origin, t]);
   const mapped = townAt(origin);
   const around = useArea(mapped ? undefined : origin);
   const map = around.status === "ready" ? around.area.map : null;
   return <section className={css.map}>
-    <TownView state={empty} real={model} speaking={null} frame={frame} still={false} hero picture="work"
-      sky={{ home: { ...origin, name: search.place }, up: false, fly: false, covered: null }}
-      area={{ id: map ? search.id : "loading", map }} t={t} />
+    <TownView looking={looking} state={empty} real={model} speaking={null} frame={frame} still={false} hero picture="work"
+      sky={{ home: { ...origin, name: question?.place?.name ?? search.place }, up: false, fly: false, covered: null }}
+      area={{ id: map ? `${origin.lat},${origin.lng}` : "loading", map }} t={t} />
     <MapCredit className={css.credit} night={false} buildings={!!mapped} />
   </section>;
 }
@@ -54,7 +71,9 @@ function SearchMap({ search, origin, t }: { search: RealSearch; origin: { lat: n
 function Live({ id, token, t }: { id: string; token: string; t: Translate }) {
   const [search, setSearch] = useState<RealSearch | null>(null);
   const [error, setError] = useState<"rs.offline" | "rs.gone" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<SearchAnswer | null>(null);
+  const [problem, setProblem] = useState("");
+  const busy = !!pending;
   const polling = !search || search.status === "calling";
   // An answer returns a fresh snapshot. Ignore any older poll still in flight.
   useEffect(() => {
@@ -79,30 +98,91 @@ function Live({ id, token, t }: { id: string; token: string; t: Translate }) {
     return () => { current = false; clearTimeout(timer); };
   }, [id, token, busy, polling]);
 
-  const answer = async (_id: string, _token: string, said: Said) => {
-    setBusy(true);
+  const answer = async (_id: string, _token: string, said: SearchAnswer) => {
+    setPending(said);
+    setProblem("");
     try {
       setSearch(await answerRealSearch(id, token, said));
       setError(null);
       return { accepted: said.accepted };
-    } finally { setBusy(false); }
+    } catch (e) {
+      if (search?.questions.some(q => q.proposal_id === said.proposal_id && (q.kind === "choose" || (q.kind === "farther" && said.accepted)))) {
+        setProblem(e instanceof ApiProblem && publicText(e.said) || t("ref.trouble"));
+      }
+      throw e;
+    } finally { setPending(null); }
   };
 
   if (!search || error === "rs.gone") return <p role="status" className={css.sheet}>{t(error ?? "rs.loading")}</p>;
+  const questions = search.status === "asking" && !search.own_phone ? search.questions : [];
+  const looking = questions.find(q => q.kind === "farther" && pending?.accepted && q.proposal_id === pending.proposal_id);
+  const question = looking ?? questions.find(q => q.kind === "choose");
+  const origin = question?.place ?? search.origin;
   return <div className={css.workspace}>
-    {search.origin && <SearchMap search={search} origin={search.origin} t={t} />}
+    {origin && <SearchMap search={search} origin={origin} question={question} looking={!!looking} t={t} />}
     <section className={css.record}>
       {error && <p role="status">{t(error)}</p>}
       <SearchRecord search={search} t={t}>
-        {search.status === "asking" && search.questions.map(question =>
-          <fieldset key={question.proposal_id} disabled={busy} className={css.question}>
-            <ReferralCard asked={question} farther={question.kind === "farther"} id={id} token={token}
-              lang={search.language} send={answer} onDone={() => {}} t={t} />
+        {problem && <p role="alert" className={form.problem}>{problem}</p>}
+        {questions.map(q =>
+          <fieldset key={q.proposal_id} disabled={busy} className={css.question}>
+            {looking === q ? <FartherLoader place={q.place?.name ?? search.place} t={t} /> :
+              q.kind === "choose" ? <ChooseShops question={q} t={t} send={said => void answer(id, token, said).catch(() => {})} /> :
+              <ReferralCard asked={q} farther={q.kind === "farther"} id={id} token={token}
+                lang={search.language} send={answer} onDone={() => {}} t={t} />}
           </fieldset>)}
       </SearchRecord>
-      <Link className={css.again} href="/app?mode=real">{t("app.again")}</Link>
     </section>
   </div>;
+}
+
+export function FartherLoader({ place, t }: { place: string; t: Translate }) {
+  return <p role="status" className={css.say}>{t("search.around", { place })}</p>;
+}
+
+export function choices({ proposal_id, shops = [] }: SearchQuestion, off: Set<string>) {
+  const shop_ids = selectedIds(shops, off);
+  return {
+    call: shop_ids.length ? { proposal_id, accepted: true as const, shop_ids } : null,
+    stop: { proposal_id, accepted: false as const },
+  };
+}
+
+export function ChooseShops({ question, send, t }: { question: SearchQuestion; send(value: SearchAnswer): void; t: Translate }) {
+  const [off, setOff] = useState(new Set<string>());
+  const shops = question.shops ?? [];
+  const { call, stop } = choices(question, off);
+  return <div className={form.form}>
+    <h2 className={form.title}>{t("search.near", { place: question.place?.name ?? "" })}</h2>
+    <p>{t("search.choose")}</p>
+    <ShopChoices shops={shops} off={off} setOff={setOff} busy={false} t={t} />
+    <div className={form.act}>
+      <Button disabled={!call} onClick={() => call && send(call)}>{t("search.callThese")}</Button>
+      <Button look="plain" onClick={() => send(stop)}>{t("search.stop")}</Button>
+    </div>
+  </div>;
+}
+
+function PhoneOffer({ search, t }: { search: RealSearch; t: Translate }) {
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let current = true;
+    const token = keptInvite();
+    if (token) void checkInvite(token).then(info => {
+      if (current && keptInvite() === token) setInvite(info);
+    }).catch(() => {});
+    const changed = (e: StorageEvent) => {
+      if (!e.key || e.key === INVITE_KEY) { current = false; setInvite(null); }
+    };
+    window.addEventListener("storage", changed);
+    return () => { current = false; window.removeEventListener("storage", changed); };
+  }, []);
+  if (!invite) return null;
+  const draft = resultDraft(search);
+  if (!draft) return null;
+  return open ? <TestPhone draft={draft} left={invite.left_today} close={() => setOpen(false)} t={t} /> :
+    <button type="button" className={form.alternative} onClick={() => setOpen(true)}>{t("self.offer")}</button>;
 }
 
 function CallSummary({ row, language, t }: { row: SearchCall; language: string; t: Translate }) {
@@ -132,7 +212,7 @@ function outcome(row: SearchCall, t: Translate) {
 }
 
 const stops: Partial<Record<string, Parameters<Translate>[0]>> = {
-  no_numbers: "search.empty", search_cap: "search.cap", invite_cap: "search.day", daily_cap: "search.global",
+  shops_closed: "search.closed", no_numbers: "search.empty", search_cap: "search.cap", invite_cap: "search.day", daily_cap: "search.global",
   invite_off: "join.invalid", real_calls_off: "search.off", not_configured: "search.off",
   none_farther: "search.farther_none",
 };
@@ -143,14 +223,15 @@ export function SearchRecord({ search: s, t, children }: { search: RealSearch; t
   const reason = stops[s.reason ?? ""] ?? "search.stopped";
   return <>
     <div aria-live="polite">
+      {s.own_phone && <p className={css.progress}>{t("self.result")}</p>}
       <p className={css.progress}>{t("search.count", { count: s.calls.length, limit: s.limit })}</p>
       <h1 className={css.item}>{s.item}{s.budget_inr != null && <span> · {t("brief.budget", { price: rupees(s.budget_inr) })}</span>}</h1>
       <p className={css.from}>{s.place}</p>
       {s.status === "stopped" && <p className={css.say}>{t(reason)}</p>}
       {best ? <div className={css.best}>
         <p className={css.kicker}>{t(deal ? "search.deal" : "search.over")}</p>
-        <h2 className={css.line} data-end={deal ? "found" : "over"}>{best.shop}{best.price_inr != null && " · " + rupees(best.price_inr)}</h2>
-        <p className={css.from}>{s.place}{distance(best.road_km, t)}</p>
+        <h2 className={css.line} data-end={deal ? "found" : "over"}>{s.own_phone ? t("self.name") : best.shop}{best.price_inr != null && " · " + rupees(best.price_inr)}</h2>
+        <p className={css.from}>{s.place}{!s.own_phone && distance(best.road_km, t)}</p>
       </div> : s.status === "done" && <p className={css.say}>{t("search.none")}</p>}
     </div>
     {children}
@@ -158,7 +239,7 @@ export function SearchRecord({ search: s, t, children }: { search: RealSearch; t
       {s.calls.map((row, i) => <li key={row.request_id} data-live={row.status === "calling" || row.status === "connected"}>
         <span className={css.number}>{i + 1}</span>
         <div>
-          <h2>{row.shop}<span className={css.from}>{distance(row.road_km, t)}</span></h2>
+          <h2>{s.own_phone ? t("self.name") : row.shop}<span className={css.from}>{s.own_phone ? " · " + s.place : distance(row.road_km, t)}</span></h2>
           <CallSummary row={row} language={s.language} t={t} />
           {row.transcript.length > 0 && <details>
             <summary>{t("search.words")}</summary>
@@ -173,6 +254,14 @@ export function SearchRecord({ search: s, t, children }: { search: RealSearch; t
       <h2>{t("search.skipped")}</h2>
       {s.skipped.map((row, i) => <p key={i}>{row.shop}{distance(row.road_km, t)}<br /><span lang="en">{row.reason}</span></p>)}
     </section>}
+    {!s.own_phone && !deal && (s.status === "done" || s.status === "stopped") && <>
+      <Shopkeeper item={s.item} t={t} />
+      <PhoneOffer search={s} t={t} />
+    </>}
     <p className={css.keep}>{t("search.keep")}</p>
+    <a className={css.again} href="/app?mode=real&again=1" onClick={() => {
+      const draft = resultDraft(s);
+      if (draft) saveDraft(draft);
+    }}>{t(s.own_phone ? "self.real" : "app.again")}</a>
   </>;
 }
