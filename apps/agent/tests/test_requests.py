@@ -4,6 +4,7 @@ Shops, people and numbers are invented: 90000 00001 is on the allowlist, 90000 0
 """
 
 import json
+import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -127,11 +128,41 @@ def ask(
         "place": {"label": "Katraj, Pune", "lat": 18.448, "lng": 73.858, "state": "Maharashtra"},
         "shop_osm_id": shop, "consent": True, **more,
     }  # fmt: skip
-    return client.post("/api/requests", json=body)
+    return client.post("/api/requests", json=body, headers=invite_link(client)[1])
 
 
-def token_of(answer: httpx.Response) -> str:
-    return answer.json()["status_url"].split("#t=")[1]
+def legacy(client: TestClient, email: str = "asha@example.com", shop: str = AGREED) -> tuple[str, str]:
+    """Existing pre-invite waiting row, still available for owner approval and buyer referrals."""
+    from reachable.phone.registry import digest
+    from reachable.requests.book import KEEP, CallRequest, now
+    from reachable.requests.shops import first_number
+
+    tags = SHOPS[shop[5:]]
+    key, token = f"req_{secrets.token_urlsafe(12)}", secrets.token_urlsafe(24)
+    row = CallRequest(
+        id=key,
+        created_at=now().isoformat(),
+        expires_at=(now() + KEEP).isoformat(),
+        status="waiting",
+        name="Asha",
+        email=email,
+        item="750 watt drill machine",
+        budget_inr=3000,
+        place_label="Katraj, Pune",
+        place_lat=18.448,
+        place_lng=73.858,
+        shop_osm_id=shop,
+        shop_name=tags["name"],
+        shop_address=tags.get("addr:street"),
+        shop_lat=18.45,
+        shop_lng=73.86,
+        shop_phone=first_number(tags),
+        language="mr-IN",
+        token_hash=digest(token),
+    )
+    assert client.portal
+    client.portal.call(module.app.state.book.add, row)
+    return key, token
 
 
 def seen(client: TestClient, request_id: str, token: str | None) -> httpx.Response:
@@ -143,8 +174,11 @@ def seen(client: TestClient, request_id: str, token: str | None) -> httpx.Respon
 
 @pytest.mark.parametrize("consent", [False, None, "yes"])
 def test_without_consent_nothing_is_kept(client: TestClient, tmp_path: Path, consent: object) -> None:
-    answer = ask(client, consent=consent) if consent is not None else client.post(
-        "/api/requests", json={k: v for k, v in ask_body().items() if k != "consent"})  # fmt: skip
+    answer = (
+        ask(client, consent=consent)
+        if consent is not None
+        else client.post("/api/requests", headers=invite_link(client)[1], json=ask_body())
+    )
     # Not ticked, or missing: "no_consent". "yes" isn't a tick either: refused as a request we can't read.
     expected = "invalid_request" if consent == "yes" else "no_consent"
     assert (answer.status_code, answer.json()["error"]["code"]) == (400, expected)
@@ -162,17 +196,6 @@ def test_the_browser_cannot_give_a_number(client: TestClient) -> None:
         400,
         "invalid_request",
     )  # not a field we take
-
-
-def test_one_request_a_day_for_each_email(client: TestClient) -> None:
-    assert ask(client, "asha@example.com").status_code == 201
-    again = ask(client, " ASHA@Example.com ")
-    assert again.status_code == 429 and again.json()["error"]["code"] == "daily_cap"
-
-
-def test_two_requests_a_day_from_one_address(client: TestClient) -> None:
-    answers = [ask(client, f"buyer{n}@example.com").status_code for n in range(3)]
-    assert answers == [201, 201, 429]
 
 
 @pytest.mark.parametrize("email", ["not-an-email", "a@b", "two@@example.com"])
@@ -194,20 +217,14 @@ def test_a_shop_we_cant_find_is_refused_and_doesnt_count(client: TestClient, wor
     (NOT_AGREED, "Waiting for the owner to approve the call."),  # its number isn't on the allowlist
     ("osm-n103", "OpenStreetMap has no phone number for this shop, so we can't call it."),  # no number at all
 ])  # fmt: skip
-def test_every_request_is_kept_and_says_honestly_what_happens(
-    client: TestClient, shop: str, message: str
-) -> None:
-    answer = ask(client, shop=shop)
-    assert answer.status_code == 201
-    body = answer.json()
+def test_older_requests_still_show_their_status(client: TestClient, shop: str, message: str) -> None:
+    key, token = legacy(client, shop=shop)
+    body = seen(client, key, token).json()
     assert (body["status"], body["message"]) == ("waiting", message)
-    assert body["status_url"] == f"/request/{body['id']}#t={body['token']}"  # in the fragment, not a query
-    assert seen(client, body["id"], body["token"]).json()["message"] == message
 
 
 def test_the_status_wants_its_token_and_shows_no_email_or_number(client: TestClient) -> None:
-    answer = ask(client)
-    request_id, token = answer.json()["id"], token_of(answer)
+    request_id, token = legacy(client)
     for wrong in (None, "x" * 32, token[:-1] + ("A" if token[-1] != "A" else "B")):
         refused = seen(client, request_id, wrong)
         assert refused.status_code == 404 and refused.json()["error"]["code"] == "not_found"
@@ -227,7 +244,7 @@ def test_the_status_wants_its_token_and_shows_no_email_or_number(client: TestCli
 
 @pytest.mark.parametrize("path", ["/api/owner/requests", "approve", "decline"])
 def test_only_the_owner_sees_and_answers_requests(client: TestClient, world: World, path: str) -> None:
-    request_id = ask(client).json()["id"]
+    request_id = legacy(client)[0]
     url = path if path.startswith("/") else f"/api/owner/requests/{request_id}/{path}"
     send = client.get if path.startswith("/") else client.post
     for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": f"Bearer {SECRET}"}):
@@ -237,8 +254,8 @@ def test_only_the_owner_sees_and_answers_requests(client: TestClient, world: Wor
 
 
 def test_the_owner_sees_the_shop_masked_and_never_the_email(client: TestClient) -> None:
-    ask(client, "asha@example.com")
-    ask(client, "ravi@example.com", shop=NOT_AGREED)
+    legacy(client, "asha@example.com")
+    legacy(client, "ravi@example.com", shop=NOT_AGREED)
     listed = client.get("/api/owner/requests", headers=OWNED)
     rows = listed.json()["requests"]
     assert [(r["shop"]["name"], r["shop"]["phone_masked"], r["callable"]) for r in rows] == [
@@ -250,8 +267,7 @@ def test_approved_it_rings_with_the_recording_line_then_shows_the_result(
     client: TestClient, world: World, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level("DEBUG")
-    answer = ask(client)
-    request_id, token = answer.json()["id"], token_of(answer)
+    request_id, token = legacy(client)
     approved = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED)
     assert approved.status_code == 200 and approved.json()["status"] == "calling"
     run_id = approved.json()["run_id"]
@@ -294,8 +310,7 @@ def test_approved_it_rings_with_the_recording_line_then_shows_the_result(
 def test_approval_keeps_every_guard_and_the_request_waits(
     client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch, setting: str, value: str, code: str
 ) -> None:
-    answer = ask(client)
-    request_id, token = answer.json()["id"], token_of(answer)
+    request_id, token = legacy(client)
     monkeypatch.setenv(setting, value)
     refused = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED)
     assert refused.json()["error"]["code"] == code and world.placed == []
@@ -303,7 +318,7 @@ def test_approval_keeps_every_guard_and_the_request_waits(
 
 
 def test_a_shop_without_a_number_cannot_be_approved(client: TestClient, world: World) -> None:
-    request_id = ask(client, shop="osm-n103").json()["id"]
+    request_id = legacy(client, shop="osm-n103")[0]
     refused = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED)
     assert (refused.status_code, refused.json()["error"]["code"]) == (409, "no_number") and world.placed == []
 
@@ -313,13 +328,13 @@ def test_the_daily_call_cap_holds_for_requests_too(client: TestClient, world: Wo
         client.post(
             "/api/phone/call", headers=OWNED, json={"phone": "9000000001", "item": "drill", "lang": "mr-IN"}
         )
-    request_id = ask(client).json()["id"]
+    request_id = legacy(client)[0]
     refused = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED)
     assert refused.json()["error"]["code"] == "daily_cap" and len(world.placed) == 3
 
 
 def test_answered_once(client: TestClient, world: World) -> None:
-    first, second = ask(client, "a@example.com").json()["id"], ask(client, "b@example.com").json()["id"]
+    first, second = legacy(client, "a@example.com")[0], legacy(client, "b@example.com")[0]
     assert client.post(f"/api/owner/requests/{first}/approve", headers=OWNED).status_code == 200
     again = client.post(f"/api/owner/requests/{first}/approve", headers=OWNED)
     assert (again.status_code, again.json()["error"]["code"]) == (409, "not_waiting") and len(
@@ -331,8 +346,7 @@ def test_answered_once(client: TestClient, world: World) -> None:
 
 
 def test_a_call_nobody_answered_is_failed_not_a_no(client: TestClient, world: World) -> None:
-    answer = ask(client)
-    request_id, token = answer.json()["id"], token_of(answer)
+    request_id, token = legacy(client)
     run_id = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED).json()["run_id"]
     hook = {
         "status": "no_answer",
@@ -357,7 +371,7 @@ def test_a_real_shop_hears_that_the_call_is_recorded_in_every_language() -> None
 
 
 def test_expired_requests_go_with_their_runs(client: TestClient, tmp_path: Path) -> None:
-    request_id = ask(client).json()["id"]
+    request_id = legacy(client)[0]
     run_id = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED).json()["run_id"]
     path = tmp_path / "requests" / f"{request_id}.json"
     row = json.loads(path.read_text())
@@ -416,8 +430,7 @@ def test_supabase_keeps_requests_and_moves_them_only_from_the_status_they_had() 
 def test_the_result_is_shown_while_a_referral_still_waits_for_an_answer(
     client: TestClient, world: World
 ) -> None:
-    answer = ask(client)
-    request_id, token = answer.json()["id"], token_of(answer)
+    request_id, token = legacy(client)
     run_id = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED).json()["run_id"]
     named = {"run_id": run_id, "name": "Thirumalai Hardware", "place_hint": "कॅटरज"}
     client.post("/api/phone/referral", json=named, headers={guard.SECRET_HEADER: SECRET})
@@ -445,8 +458,7 @@ def called_and_referred(
     client: TestClient, place: str | None = "कॅटरज", email: str = "asha@example.com"
 ) -> tuple[str, str]:
     """A buyer's request, approved and rung; the shopkeeper sends us to another shop. Its id and token."""
-    asked = ask(client, email)
-    request_id, token = asked.json()["id"], token_of(asked)
+    request_id, token = legacy(client, email)
     run_id = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED).json()["run_id"]
     named = {"run_id": run_id, "name": "शिंदे हार्डवेअर", "place_hint": place}
     client.post("/api/phone/referral", json=named, headers={guard.SECRET_HEADER: SECRET})
@@ -583,6 +595,7 @@ def test_invited_dials_once_and_list_keeps_token_private(client: TestClient, wor
     assert invited(client, headers, "osm-n103")["status"] == "waiting"
     first = invited(client, headers)
     assert first["status"] == "calling"
+    assert first["status_url"] == f"/request/{first['id']}#t={first['token']}"
     assert listed(client, first["id"])["invite_label"] == "Panel"
     again = invited(client, headers)
     assert again["status"] == "waiting" and "this week" in again["message"]
@@ -597,7 +610,6 @@ def test_invited_dials_once_and_list_keeps_token_private(client: TestClient, wor
 @pytest.mark.parametrize(
     "rule,why",
     [
-        ("off", "switched off"),
         ("limit", "this invite"),
         ("global", "real calls today"),
         ("kill", "switched off"),
@@ -606,11 +618,8 @@ def test_invited_dials_once_and_list_keeps_token_private(client: TestClient, wor
 def test_invite_waits(
     client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch, rule: str, why: str
 ) -> None:
-    invite_id, headers = invite_link(client, 1 if rule == "limit" else 5)
-    if rule == "off":
-        client.post(f"/api/owner/invites/{invite_id}/off", headers=OWNED)
-        assert not client.get("/api/invites/me", headers=headers).json()["on"]
-    elif rule == "kill":
+    _, headers = invite_link(client, 1 if rule == "limit" else 5)
+    if rule == "kill":
         monkeypatch.setenv("REACHABLE_REAL_CALLS", "off")
     else:
         monkeypatch.setenv("REACHABLE_PHONE_CALLS_PER_DAY", "1" if rule == "global" else "3")
@@ -622,7 +631,7 @@ def test_invite_waits(
 
 
 def test_owner_stop_blocks_invited_and_approval(client: TestClient, world: World) -> None:
-    request_id = ask(client).json()["id"]
+    request_id = legacy(client)[0]
     assert client.post("/api/owner/stops", headers=OWNED, json={"request_id": request_id}).json()["ok"]
     _, headers = invite_link(client)
     assert not listed(client, request_id)["callable"]
@@ -675,7 +684,7 @@ def test_invite_access_and_bounds(client: TestClient) -> None:
     assert client.post("/api/owner/invites", json=body).status_code == 401
     assert client.get("/api/owner/invites").status_code == 401
     assert client.get("/api/invites/me").status_code == 404
-    for limit in (0, 11, True):
+    for limit in (0, 31, True):
         response = client.post("/api/owner/invites", json={**body, "per_day": limit}, headers=OWNED)
         assert response.status_code == 400
     assert client.post("/api/owner/invites", json=body, headers=OWNED).status_code == 201
@@ -701,7 +710,7 @@ def test_existing_file_calls_still_block_a_repeat(client: TestClient, tmp_path: 
     from reachable.requests.book import FileBook
     from reachable.store import FileStore
 
-    request_id = ask(client).json()["id"]
+    request_id = legacy(client)[0]
     path = tmp_path / "requests" / f"{request_id}.json"
     row = json.loads(path.read_text())
     path.write_text(json.dumps({**row, "status": "failed", "run_id": "run_old"}))

@@ -2601,3 +2601,32 @@ Tests: **842 passed, 6 skipped**; `ruff check .` clean.
   switch off; "Don't call this shop again" on calls.
 - Checks: typecheck, 174 tests, build; browser checks on mocked API responses only, no real calls.
   Screenshots in `design/review/invites/` (moved there from `apps/web/design/` by the supervisor).
+
+## codex-04 §3–4 · Access requests · Frontend · 28 Dec 2026
+
+- Real shops offers uninvited visitors a consent-gated access request and a private status link with Copy. The status page clears the fragment, checks every 30 seconds while waiting and verifies an approved invite through the same path as /join. Keep the original link to reopen the page.
+- In /owner → Invites, Access requests shows waiting names, notes and dates. The owner can grant Tester (5/day), Real search (21/day) or decline. No email is displayed. English, Hindi and Marathi included.
+- Typecheck, all 179 tests and production build passed. Mocked Chrome checks covered submission, approval, invite storage and access to Ask this shop. Five phone screenshots in design/review/access/. No real calls. Assumed GET /api/owner/access wraps rows in {requests}, like the call list, pending backend. No commit.
+
+## Codex 03 §1–3 · Real searches backend · 28 Dec 2026
+
+Migration 8 (`20261228210000_real_searches.sql`) keeps the private queue and pending questions in a versioned search row. Each dial still uses a linked `call_requests` row and the existing Voice Agents guards. Only the writer that wins the version check can start the next call. Webhook settlement advances the queue, and a status poll recovers a missed result after four minutes.
+
+The 5 km list uses OSM categories and nearest-first order. An exact repeat of the search origin is a known place. Approximate, unlocated and outside referrals need confirmation. With no named farther locality the question offers a 10 km radius. The owner response includes `searches` and request `search_id`. Defaults and rollout values are in docs/API.md and docs/DEPLOY.md.
+
+Offline suite 859 passed, 6 skipped. Ruff clean. Migration tested in isolated PGlite for version conflicts, expiry and anonymous denial. No live calls, deployment, web edits or commit.
+
+## codex-03 §4 · Real search · Frontend · 28 Dec 2026
+
+- With a verified invite, Real shops offers Find it for me alongside Ask this shop. Starting a search requires the item and consent. Budget is optional. The private noindex page reads the fragment token and polls every five seconds until done or stopped.
+- Calls stay in server order, with transcripts, separate skips and reasons, and the server’s call limit. Only a confirmed match within any supplied budget gets a green deal. The buyer can correct a referral or accept or decline looking farther. English, Hindi and Marathi included.
+- Checked the current docs/API.md and backend response shapes for both tasks, including the access list’s requests field. Mocked Chrome checks exercised the five-second update, candidate correction, deal and declining a wider search. Nine phone screenshots in design/review/real-search/. Added Hindi and Marathi decline screenshots to design/review/access/ (seven total). No real calls or live backend tests.
+- npx tsc --noEmit, npx vitest run (182 tests) and npx next build passed. Vitest now uses at most four workers in apps/web because the existing 2,000-shop mark test repeatedly exceeded five seconds at default parallelism. No timeout or assertion was relaxed. No commit.
+
+## Codex 04 §1–2 · Access requests backend · 28 Dec 2026
+
+Run `20261228220000_access_requests.sql` after migration 8. `GET /api/owner/access` returns `{requests: [...]}` with waiting rows first and no email. Approval and invite creation are one transaction in both stores. Tester grants person/5 and real_search grants reviewers/21 by default. The private status token recovers the same invite on each approved read. Only hashes of both tokens are stored.
+
+Single-shop submissions and real searches require active invites. Older status links, referral answers and approvals still work. The API and deployment docs include both migrations and the configurable limits.
+
+Final offline backend suite 866 passed, 6 skipped. Ruff clean. Isolated PGlite checks passed for same-day email uniqueness, repeat decisions, approval, decline and anonymous denial. No live calls, production migrations, frontend edits or commit.

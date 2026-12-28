@@ -12,12 +12,13 @@ import css from "./Referral.module.css";
  * A shopkeeper sent us to another shop: ring it? A yes can start a call immediately. The
  * place can be put right first, from the places offered or typed. The backend's words are shown as they are.
  */
-export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequest, t }: {
+export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequest, farther = false, t }: {
   asked: Asked; id: string; token: string;
   /** The request's language: its message is in it, with English under it for anybody else. */
   lang: string;
   onDone(): void;
   send?: typeof answerRequest;
+  farther?: boolean;
   t: Translate;
 }) {
   const name = useId();
@@ -53,7 +54,7 @@ export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequ
     const request = answered.request;
     return (
       <section className={css.card} data-answered="" role="status">
-        <p className={css.kicker}>{t("ref.kicker")}</p>
+        <p className={css.kicker}>{t(farther ? "search.farther" : "ref.kicker")}</p>
         {!answered.accepted ? <p className={css.said}>{t("ref.no")}</p> : (
           <>
             {request?.message && <p className={css.said} lang="en">{request.message}</p>}
@@ -66,7 +67,7 @@ export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequ
   return (
     <section className={css.card} aria-labelledby={`${name}-ask`}>
       <i className={css.bar} aria-hidden="true" />
-      <p className={css.kicker}>{t("ref.kicker")}</p>
+      <p className={css.kicker}>{t(farther ? "search.farther" : "ref.kicker")}</p>
       <h2 id={`${name}-ask`} lang={own || !asked.message_en ? lang.slice(0, 2) : "en"}>{own || !asked.message_en ? asked.message : asked.message_en}</h2>
       {!own && asked.message_en && asked.message_en !== asked.message && <p className={css.gloss} lang={lang.slice(0, 2)}>{asked.message}</p>}
       <p className={css.where}>
@@ -75,8 +76,8 @@ export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequ
       </p>
       {!fixing ? (
         <div className={css.act}>
-          <Button disabled={sending || unknown} onClick={() => void say({ proposal_id: asked.proposal_id, accepted: true })}>{t("ref.yes")}</Button>
-          <Button look="plain" disabled={sending} onClick={() => setFixing(true)}>{t("ref.fix")} <span aria-hidden="true">✎</span></Button>
+          <Button disabled={sending || unknown} onClick={() => void say({ proposal_id: asked.proposal_id, accepted: true })}>{t(farther ? "search.widen" : "ref.yes")}</Button>
+          {!farther && <Button look="plain" disabled={sending} onClick={() => setFixing(true)}>{t("ref.fix")} <span aria-hidden="true">✎</span></Button>}
           <Button look="plain" disabled={sending} onClick={() => void say({ proposal_id: asked.proposal_id, accepted: false })}>{t("ref.decline")}</Button>
         </div>
       ) : (
@@ -100,7 +101,7 @@ export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequ
         </fieldset>
       )}
       {problem && <p role="alert" className={css.problem}>{problem}</p>}
-      <p className={css.still}>{t("ref.nobody")}</p>
+      <p className={css.still}>{t(farther ? "search.permission" : "ref.nobody")}</p>
     </section>
   );
 }

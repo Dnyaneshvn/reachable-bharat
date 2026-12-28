@@ -81,7 +81,7 @@ export function SentNote({ sent, t }: { sent: Pick<Sent, "message" | "status_url
 }
 
 /** A status link with Copy: the only way back to a request, so it is shown whole. */
-export function StatusLink({ url, t }: { url: string; t: Translate }) {
+export function StatusLink({ url, t, hint }: { url: string; t: Translate; hint?: string }) {
   const [copied, setCopied] = useState(false);
   const link = typeof location === "undefined" ? url : new URL(url, location.origin).href;
   const copy = async () => {
@@ -92,7 +92,7 @@ export function StatusLink({ url, t }: { url: string; t: Translate }) {
   };
   return (
     <>
-      <p className={css.small}>{t("req.link")}</p>
+      <p className={css.small}>{hint ?? t("req.link")}</p>
       <div className={css.link}>
         <a href={url}>{link}</a>
         <button type="button" onClick={() => void copy()}>{t(copied ? "req.copied" : "req.copy")}</button>

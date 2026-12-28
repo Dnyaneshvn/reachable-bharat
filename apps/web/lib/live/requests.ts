@@ -78,7 +78,7 @@ export interface Waiting {
 }
 
 // An invited POST can include an OSM lookup and call placement before returning its one status link.
-const CALL_TIMEOUT_MS = 90_000;
+export const CALL_TIMEOUT_MS = 90_000;
 const at = (id: string) => `/api/requests/${encodeURIComponent(id)}`;
 const owner = (key: string) => ({ authorization: `Bearer ${key}` });
 

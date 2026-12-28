@@ -46,7 +46,9 @@ from reachable.demo_town.town import BY_ID, HOME, TOWN_LOCAL, TOWNS, shops
 from reachable.events import Place, RunEvent
 from reachable.phone.routes import AFTER_CALL, REFERRED, PhoneError
 from reachable.phone.routes import router as phone_routes
+from reachable.requests.access import router as access_routes
 from reachable.requests.book import Book, open_book
+from reachable.requests.real import router as real_routes
 from reachable.requests.routes import after_call, referred
 from reachable.requests.routes import router as request_routes
 from reachable.sarvam import dictate
@@ -151,6 +153,8 @@ async def phone_error(_: Request, error: PhoneError) -> JSONResponse:
 
 app.include_router(phone_routes)
 app.include_router(request_routes)
+app.include_router(real_routes)
+app.include_router(access_routes)
 
 
 @app.exception_handler(httpx.HTTPError)

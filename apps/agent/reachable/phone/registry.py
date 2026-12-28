@@ -49,6 +49,13 @@ class Registry:
             db.execute("""create table if not exists phone_dials (
                 run_id text primary key, number_hash text, at text, shop integer, invite_id text)""")
             db.execute("delete from phone_dials where at <= ?", (stamp(7),))
+            db.execute("""create table if not exists real_searches (
+                id text primary key, version integer, data text, expires_at text)""")
+            db.execute("delete from real_searches where expires_at <= ?", (stamp(),))
+            db.execute("""create table if not exists access_requests (
+                id text primary key, created_at text, name text, email text, note text,
+                status text default 'waiting', token_hash text, invite_hash text, invite_id text,
+                decided_at text, day text, unique(email,day))""")
             yield db
 
     async def add(self, invite: Invite) -> None:

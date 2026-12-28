@@ -3,11 +3,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button.tsx";
 import type { Translate } from "@/lib/i18n/index.ts";
+import { decideAccess, waitingAccess, type Category } from "@/lib/live/access.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
 import { createInvite, listInvites, switchOff, type ListedInvite } from "@/lib/live/requests.ts";
 import css from "./OwnerView.module.css";
 
 export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }) {
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof waitingAccess>> | null>(null);
   const [rows, setRows] = useState<ListedInvite[] | null>(null);
   const [created, setCreated] = useState<{ id: string; link: string } | null>(null);
   const link = created?.link;
@@ -18,6 +20,11 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
   useEffect(() => {
     let active = true;
     setError("");
+    waitingAccess(ownerKey).then(list => {
+      if (active) setAccess(list);
+    }, e => {
+      if (active) setError(e instanceof ApiProblem && e.said || t("owner.err.offline"));
+    });
     listInvites(ownerKey).then(list => {
       if (active) setRows(list);
     }, e => {
@@ -38,6 +45,10 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
       setBusy(false);
     }
   };
+  const decide = (id: string, category: Category | null) => void change(async () => {
+    await decideAccess(ownerKey, id, category);
+    setAccess(list => list?.filter(row => row.id !== id) ?? null);
+  });
   const create = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -58,6 +69,20 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
   };
   return (
     <>
+      <section className={css.access}>
+        <h2 className={css.item}>{t("access.title")}</h2>
+        {access?.length === 0 && <p className={css.small}>{t("access.none")}</p>}
+        {access?.map(row => <article key={row.id}>
+          <h3 className={css.shop}>{row.name}</h3>
+          <time className={css.small} dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(`${t.lang}-IN`, { dateStyle: "medium", timeStyle: "short" })}</time>
+          {row.note && <p className={css.state}>{row.note}</p>}
+          <div className={css.act}>
+            {(["tester", "real_search"] as const).map(category => <Button key={category} disabled={busy} onClick={() => decide(row.id, category)}>{t(`access.${category}`)}</Button>)}
+            <Button look="plain" disabled={busy} onClick={() => decide(row.id, null)}>{t("owner.decline")}</Button>
+          </div>
+        </article>)}
+      </section>
+      <h2 className={css.item}>{t("inv.title")}</h2>
       {link ? <div className={css.once} role="status">
         <label htmlFor="invite-link">{t("inv.once")}</label>
         <input id="invite-link" readOnly value={link} onFocus={e => e.target.select()} />

@@ -20,6 +20,8 @@ import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
 import { callsLine, langName } from "./Place.tsx";
 import { INVITE_KEY, checkInvite, forgetInvite, keptInvite, type Invite } from "@/lib/live/invites.ts";
+import { SearchForm } from "./SearchForm.tsx";
+import { AccessForm } from "./AccessForm.tsx";
 import { ShopRequest, type Asking } from "./ShopRequest.tsx";
 
 /** What the buyer wants, as they left it. */
@@ -159,9 +161,10 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
 /** The contract's kinds have names; anything newer is shown as it came. */
 export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.en, `kind.${kind}`) ? t(`kind.${kind}` as MessageKey) : kind);
 
-/** Real shops mode: what is next first, then the search that can't start yet, the way back to the demo, and the shops.
- * Nothing to type: there is no search to run here. `status`: the area still coming, or its roads missing. */
+/** Only a verified invite unlocks the search and individual shop actions. */
 export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
+  const [search, setSearch] = useState(false);
+  const [access, setAccess] = useState(false);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [check, setCheck] = useState<"loading" | "error" | null>(null);
   const [retry, setRetry] = useState(0);
@@ -171,6 +174,7 @@ export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: Re
       const id = ++revision;
       const token = keptInvite();
       setInvite(null);
+      setSearch(false);
       setCheck(token ? "loading" : null);
       if (!token) return;
       try {
@@ -195,6 +199,8 @@ export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: Re
       window.removeEventListener("pageshow", restored);
     };
   }, [retry]);
+  if (search && invite && asking) return <SearchForm asking={asking} onClose={() => setSearch(false)} t={t} />;
+  if (access && !invite && !check) return <AccessForm t={t} onClose={() => setAccess(false)} />;
   return (
     <div className={css.realAsk}>
       {invite && <p className={css.allowance}>{t("invite.left", { left: invite.left_today, limit: invite.per_day })}</p>}
@@ -204,10 +210,12 @@ export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: Re
           <Button look="plain" onClick={() => setRetry(n => n + 1)}>{t("area.again")}</Button>
           <Button look="plain" onClick={() => { forgetInvite(); setRetry(n => n + 1); }}>{t("join.forget")}</Button>
         </>}
-      </div> : <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "real.next")}</b> {t("real.until")}</p>}
+      </div> : <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "access.only")}</b></p>}
+      {invite && asking && <Button disabled={!invite.left_today} onClick={() => setSearch(true)}>{t("search.find")}</Button>}
+      {!check && !invite && <Button onClick={() => setAccess(true)}>{t("access.ask")}</Button>}
       <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
       {status}
-      <RealShops shops={shops} place={place} asking={check ? undefined : asking && { ...asking, invite }} t={t} />
+      <RealShops shops={shops} place={place} asking={invite && asking ? { ...asking, invite } : undefined} t={t} />
     </div>
   );
 }

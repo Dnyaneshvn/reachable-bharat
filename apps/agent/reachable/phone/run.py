@@ -30,7 +30,7 @@ from reachable.events import (
 )
 from reachable.langdetect import guess
 from reachable.phone.referral import call_it
-from reachable.places import locate, resolve
+from reachable.places import Resolved, locate, resolve
 from reachable.runlog import RunLog
 from reachable.store import Store
 from reachable.usage import Meter
@@ -229,7 +229,18 @@ class PhoneRun:
                 e.type == "proposal.raised" and e.lead_id == lead_id for e in self.log.events
             ):
                 continue
-            found = await resolve(heard, self.brief.area, client, self.lang, meter)
+            area = self.brief.area
+            # An explicit repeat of the exact search origin needs no fuzzy landmark or Photon guess.
+            if (
+                heard
+                and heard.strip().casefold() == area.name.casefold()
+                and not area.approx
+                and not area.unlocated
+            ):
+                point = Place(name=area.name, lat=area.lat, lng=area.lng)
+                found = Resolved(point, heard, [], "ours")
+            else:
+                found = await resolve(heard, area, client, self.lang, meter)
             self._move(lead, found.place)
             where = found.heard if found.place.unlocated else found.place.name
             self.log.emit(

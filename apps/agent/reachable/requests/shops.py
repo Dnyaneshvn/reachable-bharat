@@ -1,7 +1,7 @@
 """A real shop by its OpenStreetMap ID, with its phone number, looked up here and never from the browser.
 
 Built areas drop shops' numbers before anything is kept (`anywhere.osm._KEPT_TAGS`), so the number is asked
-for again, for this one shop, when a request comes in. It goes into the request's row and nowhere else.
+for again when a request comes in. A search keeps the remaining numbers only in its private queue.
 Data © OpenStreetMap contributors (ODbL).
 """
 
@@ -13,8 +13,10 @@ from typing import Any
 
 import httpx
 
+from reachable.anywhere import osm
 from reachable.anywhere.osm import SERVERS, USER_AGENT
-from reachable.call.numbers import normalise_phone
+from reachable.call.numbers import NumberMask, normalise_phone
+from reachable.events import Place
 from reachable.places import km, skeleton
 
 logger = logging.getLogger("reachable.requests")
@@ -54,7 +56,7 @@ async def look_up(client: httpx.AsyncClient, osm_id: str) -> RealShop | None:
     if not match:
         return None
     kind, number = _TYPE[match[1]], match[2]
-    query = f"[out:json][timeout:10];{kind}({number});out tags center;"
+    query = f"[out:json][timeout:10];{kind}({number});out body center;"
     for server in SERVERS:
         try:
             response = await client.post(server, data={"data": query}, headers={"User-Agent": USER_AGENT},
@@ -109,7 +111,7 @@ async def find_near(client: httpx.AsyncClient, name: str, lat: float, lng: float
     if OpenStreetMap has no shop of that name there."""
     query = (
         f'[out:json][timeout:20];nwr(around:{NEAR_M},{lat:.5f},{lng:.5f})[name][~"^(shop|craft)$"~"."];'
-        "out tags center;"
+        "out body center;"
     )
     for server in SERVERS:
         try:
@@ -132,3 +134,50 @@ async def find_near(client: httpx.AsyncClient, name: str, lat: float, lng: float
         return None
     e = min(found, key=lambda pair: pair[0])[1]
     return _shop(f"osm-{e['type'][0]}{e['id']}", e)
+
+
+async def nearby(
+    client: httpx.AsyncClient, lat: float, lng: float, *, wider: bool = False
+) -> tuple[list[RealShop], Place | None]:
+    """As in /area, with number tags kept only for this private queue. No roads needed."""
+    radius = osm.PLACE_REACH_M if wider else osm.SHOP_REACH_M
+    kinds = "|".join(tag.split("=")[1] for tag in osm.KIND if tag.startswith("shop="))
+    around = f"(around:{radius},{lat},{lng})"
+    query = (
+        f'[out:json][timeout:20];(nwr["shop"~"^({kinds})$"][name]{around};'
+        f'nwr["amenity"="pharmacy"][name]{around};'
+        f'node["place"~"^(suburb|neighbourhood|quarter|village|town)$"][name]'
+        f"(around:{osm.PLACE_REACH_M},{lat},{lng}););out body center;"
+    )
+    for server in SERVERS:
+        try:
+            response = await client.post(
+                server, data={"data": query}, headers={"User-Agent": USER_AGENT}, timeout=25
+            )
+            response.raise_for_status()
+            elements = response.json()["elements"]
+            break
+        except (httpx.HTTPError, KeyError, ValueError):
+            continue
+    else:
+        raise ShopUnavailable
+    flat = osm.Flat(lat, lng)
+    shops: list[RealShop] = []
+    places: list[Place] = []
+    for e in elements:
+        tags = e.get("tags", {})
+        if not tags.get("name"):
+            continue
+        found = _shop(f"osm-{e['type'][0]}{e['id']}", e)
+        if not found:
+            continue
+        metres = flat.metres(found.lat, found.lng)
+        if tags.get("place") and osm.SHOP_REACH_M < metres <= osm.PLACE_REACH_M:
+            places.append(Place(name=NumberMask()(found.name), lat=found.lat, lng=found.lng))
+        elif (
+            found.phone and osm._kind(tags) and metres <= radius and (not wider or metres > osm.SHOP_REACH_M)
+        ):
+            shops.append(found)
+    shops.sort(key=lambda s: flat.metres(s.lat, s.lng))
+    next_place = min(places, key=lambda p: flat.metres(p.lat, p.lng), default=None)
+    return shops[: osm.REAL_SHOWN], next_place

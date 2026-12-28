@@ -440,7 +440,7 @@ After the 2 minutes (plus 30 s of ringing), or once `REACHABLE_REAL_CALLS` is of
 call now". Numbers are masked in every event and log line.
 
 ## Real calls on request (`/api/requests`, `/api/owner/requests`)
-The owner can approve a single request or invite someone to call immediately. Every shop call needs
+New requests require an active invite. The owner can still approve older waiting requests. Every shop call needs
 `REACHABLE_REAL_CALLS=on`, a number looked up by the server for that shop, no permanent stop, no shop call
 to the same number in the last seven days, and room under the shared phone cap. The allowlist still
 controls direct owner test calls. Daily limits reset at midnight IST.
@@ -450,11 +450,11 @@ controls direct owner test calls. Daily limits reset at midnight IST.
 Use the owner bearer key for all `/api/owner` endpoints.
 
 - `POST /api/owner/invites` takes `{label, kind, per_day?}`. Label is 1–120 characters, kind is `person`
-  or `reviewers`, and per_day is an integer from 1 to 10, default 5. The 201 response
+  or `reviewers`, and per_day is an integer from 1 to 30, default 5. The 201 response
   `{"id":"inv_…","link":"/join#i=<token>"}` is the only copy of the link. Only its token hash is stored.
 - `GET /api/owner/invites` returns `{invites: [{id, label, kind, per_day, calls_today, last_used_at, on}]}`.
   Everyone using a reviewers link shares its allowance.
-- `POST /api/owner/invites/{id}/off` returns `{id, on: false}`. Future requests wait for approval.
+- `POST /api/owner/invites/{id}/off` returns `{id, on: false}`. Future submissions with this invite are refused.
 - `GET /api/invites/me` takes `X-Reachable-Invite: <token>` and returns
   `{label, kind, per_day, left_today, on}`. A missing or unknown token gives 404. After 100 checks per
   address in a day it returns 429.
@@ -463,7 +463,7 @@ Use the owner bearer key for all `/api/owner` endpoints.
 
 ### Buyer requests
 
-**`POST /api/requests`** (public):
+**`POST /api/requests`** requires `X-Reachable-Invite`.
 ```json
 { "name": "Asha", "email": "asha@example.com", "item": "750 watt drill machine", "budget_inr": 3000,
   "place": { "label": "Katraj, Pune", "lat": 18.448, "lng": 73.858, "state": "Maharashtra" },
@@ -474,9 +474,9 @@ from `/api/area`. The number is looked up here, from OpenStreetMap, and a field 
 `201`: `{ "id", "status": "waiting", "message", "status_url": "/request/{id}#t=<token>", "token" }`. The token is
 shown once: there is no email. Keep it in the fragment, never in a query string.
 
-Send the invite in `X-Reachable-Invite` to omit email. Consent is still required. An active invite allows
+Email is optional. Consent is still required. An active invite allows
 up to 50 submissions per address per day. Eligible requests return `status: "calling"` immediately.
-A switched-off or exhausted invite, a missing number, a stop, a recent call, the kill switch or the global
+An exhausted invite, a missing number, a stop, a recent call, the kill switch or the global
 cap leaves the request `waiting` with the reason in `message`. Only calls placed using the invite consume
 its allowance, including unanswered calls. A provider refusal returns `failed` and frees the slot.
 
@@ -484,7 +484,8 @@ its allowance, including unanswered calls. A provider refusal returns `failed` a
 |---|---|---|
 | 400 | `no_consent` | `consent` isn't `true` (exactly: "yes" is `invalid_request`) |
 | 400 | `invalid_email`, `invalid_shop` | |
-| 429 | `daily_cap` | without an invite, a second request from one email today, or a third from one address |
+| 403 | `invite_required` | missing, invalid or switched-off invite |
+| 429 | `daily_cap` | 50 submissions per address per IST day, shared with real searches |
 | 404 | `unknown_shop` | OpenStreetMap has no such named shop (doesn't count towards the limits) |
 | 503 | `shops_unavailable` | Overpass didn't answer (doesn't count) |
 
@@ -635,3 +636,70 @@ Every error has the same shape. `message` is English, for logs; show your own te
 
 Once a run has started, problems arrive as events, not HTTP errors: a failed call is `call.status: failed`, and
 a run that can't go on ends with `run.ended`, reason `stopped`.
+
+## Real shop searches (migration 8)
+
+`POST /api/real-search` takes `X-Reachable-Invite` and the following JSON. The fields `name`, `budget_inr` and `lang`
+are optional. Consent must be the boolean true. An absent, unknown or switched-off invite gives 403
+`invite_required`. A lookup outage gives 503 `shops_unavailable`.
+
+```json
+{"item":"750 watt drill","budget_inr":3000,"place":{"label":"Katraj, Pune","lat":18.448,"lng":73.858,"state":"Maharashtra"},"lang":"mr-IN","consent":true}
+```
+
+201 returns `{id, status_url: "/real-search/<id>#t=<token>", token}` once. Use `X-Request-Token` on both
+routes below. Missing, wrong and expired credentials give the same 404. Keep the link for seven days.
+
+`GET /api/real-search/{id}` returns the following shape. Poll every five seconds during `calling`.
+
+```json
+{
+  "id":"rs_example","status":"calling","item":"750 watt drill","budget_inr":3000,
+  "place":"Katraj, Pune","language":"mr-IN","limit":7,"reason":null,
+  "calls":[{"request_id":"req_example","shop":"Example Tools","road_km":1.2,"status":"calling",
+            "line":null,"price_inr":null,"has_item":"unknown","reached":false,"transcript":[]}],
+  "skipped":[{"shop":"Example Hardware","road_km":1.8,"reason":"This shop was called this week."}],
+  "deal":null,"best_over":null,"questions":[]
+}
+```
+
+- Search status is `calling`, `asking`, `done` or `stopped`. Reason is null or a code such as `deal`,
+  `exhausted`, `search_cap`, `invite_cap`, `daily_cap`, `invite_off`, `real_calls_off`, `not_configured`.
+  Count `calls.length` against `limit`. A skipped shop costs no call.
+- Call status is `calling`, `done` or `failed`. Transcript entries are `{speaker: "agent" | "shop", text}`.
+  `has_item` is `yes`, `no` or `unknown`. A missed call stays unknown. Both `deal` and `best_over` are
+  a call object or null. A budget requires a confirmed price for a deal.
+- Present questions when `asking`. Each has `{proposal_id, kind: "referral" | "farther", message, message_en,
+  place: {name, lat, lng, approx?, unlocated?}, heard?, candidates?}` like a request referral. A farther
+  question asks permission for the named area. The initial radius is 5 km. If no farther locality is
+  available, the question offers a 10 km radius around the original place. One yes can widen the search
+  once. It does not reset the call count. A skipped referral with no matching number has `road_km: null`.
+- The queue takes the nearest 40 phone-bearing OSM shops in the same categories as Real shops. The
+  webhook advances one call at a time. If a result never arrives, the first poll after four minutes
+  closes the attempt as unknown and moves on. A repeat webhook cannot restart an ended search.
+- `POST /api/real-search/{id}/answer` takes `{proposal_id, accepted: boolean, choice?, place?}`. Only a
+  referral may take a zero-based candidate index or typed place. Returns the updated GET shape. A stale
+  answer gives 409 `already_answered`, an unresolved place gives 409 `needs_place`.
+- `GET /api/owner/requests` adds `search_id` (nullable) to each request and a top-level `searches` array
+  with the same search shape plus `invite_label`. Invite creation now accepts 1–30 calls per day.
+
+## Requesting real-call access (migration 9)
+
+The demo remains public. Both new single-shop requests and real searches require a valid active
+`X-Reachable-Invite`. Otherwise the response is 403 `invite_required` with “Real calls are by invite.
+Ask for access and we'll let you know on your status page.” Existing request status and referral links
+still use their original request token. Owners can still approve earlier waiting requests.
+
+- `POST /api/access` takes `{name, email, note?, consent: true}`. Name is 1–80 characters, note at most
+  300. Consent must be the boolean true. One request per lower-cased email, two per address and 50
+  total per IST day. Errors include 400 `no_consent`, 400 `invalid_email` and 429 `daily_cap`.
+  The 201 reply is `{id, status_url: "/access/<id>#t=<token>", token}` once. Keep the original link.
+- `GET /api/access/{id}` with `X-Request-Token` returns `{status, message}`. Status is `waiting`,
+  `approved` or `declined`. Approval also returns `{invite_token, kind, per_day}` on each authenticated
+  read. Keep this status link private. Verify the invite through `GET /api/invites/me` before saving it. A wrong or missing token gives 404.
+- `GET /api/owner/access` returns `{requests: [{id, name, note, created_at, status}]}`, waiting first,
+  newest first within each group. No email, tokens or hashes appear.
+- `POST /api/owner/access/{id}/approve` takes `{"category":"tester"}` (person, 5/day) or
+  `{"category":"real_search"}` (reviewers, 21/day). The invite label is the supplied name.
+  `POST /api/owner/access/{id}/decline` needs no body. Both require the usual owner bearer key,
+  return `{id, status}` and give 409 `not_waiting` on a repeat decision.

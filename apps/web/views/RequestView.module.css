@@ -51,3 +51,19 @@
 @media (max-width: 520px) {
   .actions > * { width: 100%; }
 }
+
+.progress { color: var(--sodium); font-size: var(--text-small); margin-bottom: var(--space-2); }
+.question { margin: 0; padding: 0; border: none; min-width: 0; }
+.best { margin-top: var(--space-4); padding: var(--space-4); background: var(--ink-800); border-left: 2px solid var(--ink-400); }
+.best .line { margin-block: var(--space-1); }
+.calls, .skips { margin-top: var(--space-5); overflow-wrap: anywhere; }
+.calls > li { display: grid; grid-template-columns: 2rem 1fr; padding-block: var(--space-4); border-top: 1px solid var(--hair); line-height: 1.5; }
+.number { color: var(--ink-3); font: 400 var(--text-small) / 1.6 var(--font-mono); }
+.calls h2, .skips h2 { font: 400 1.25rem / 1.4 var(--font-display); }
+.calls h2 span { font-family: var(--font); white-space: nowrap; }
+.detail, .skips span, .calls summary { font-size: var(--text-small); color: var(--ink-2); }
+.calls summary { cursor: pointer; padding-block: var(--space-2); }
+.calls [data-live=true] { border-color: var(--sodium); }
+.calls [data-live=true] p, .calls [data-live=true] .number { color: var(--sodium); }
+.skips { border-top: 1px dashed var(--ink-400); padding-top: var(--space-4); }
+.skips p { margin-top: var(--space-3); line-height: 1.45; }

@@ -43,6 +43,7 @@ class CallRequest:
     shop_phone: str | None
     language: str
     token_hash: str
+    search_id: str | None = None
     invite_id: str | None = None
     waiting_reason: str | None = None
     referring_shop: str | None = None
@@ -196,6 +197,8 @@ class FileBook:
 
     async def forget_old(self) -> None:
         """Expired requests, and the runs of their calls."""
+        with Registry(self.store).local():
+            pass  # also expire private queues on a quiet server
         for path in self.directory.glob("req_*.json"):
             with suppress(FileNotFoundError, ValueError, TypeError, KeyError):
                 row = json.loads(path.read_text(encoding="utf-8"))

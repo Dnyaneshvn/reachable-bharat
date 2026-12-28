@@ -32,6 +32,7 @@ from reachable.phone.run import PhoneRun
 from reachable.places import km
 from reachable.requests.book import KEEP, REQUEST_ID, Book, CallRequest, now
 from reachable.requests.recorded import intro_for_a_shop
+from reachable.requests.searches import Searches
 from reachable.requests.shops import OSM_ID, ShopUnavailable, find_near, look_up
 from reachable.search.words import UNCONFIRMED, Finding, plain_summary
 from reachable.spoken import Spoken
@@ -40,7 +41,7 @@ from reachable.store import DailyLimit, Quota, Store
 logger = logging.getLogger("reachable.requests")
 router = APIRouter()
 
-PER_EMAIL, PER_ADDRESS, PER_DAY = 1, 2, 50
+PER_ADDRESS, PER_DAY = 2, 50
 TOKEN_HEADER = "X-Request-Token"
 WAITING = "Waiting for the owner to approve the call."
 NO_NUMBER = "OpenStreetMap has no phone number for this shop, so we can't call it."
@@ -75,11 +76,22 @@ async def _invite(store: Store, token: str | None) -> Invite | None:
     return rows[0] if rows else None
 
 
+async def require_invite(store: Store, token: str | None) -> Invite:
+    invite = await _invite(store, token)
+    if not invite or invite.switched_off_at:
+        raise PhoneError(
+            403,
+            "invite_required",
+            "Real calls are by invite. Ask for access and we'll let you know on your status page.",
+        )
+    return invite
+
+
 class NewInvite(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     label: Annotated[str, Field(min_length=1, max_length=120)]
     kind: Literal["person", "reviewers"]
-    per_day: Annotated[int, Field(strict=True, ge=1, le=10)] = 5
+    per_day: Annotated[int, Field(strict=True, ge=1, le=30)] = 5
 
 
 @router.post("/api/owner/invites", status_code=201)
@@ -193,22 +205,18 @@ async def ask(
     body: Ask,
     invite_token: InviteHeader = None,
 ) -> dict[str, Any]:
+    invite = await require_invite(store, invite_token)
     if body.consent is not True:
         raise PhoneError(400, "no_consent", "Tick the box to agree before asking for a call.")
-    invite = await _invite(store, invite_token)
     email = body.email.casefold() if body.email else None
-    if (not email and not invite) or (email and not _EMAIL.fullmatch(email)):
+    if email and not _EMAIL.fullmatch(email):
         raise PhoneError(400, "invalid_email", "That doesn't look like an email address.")
     if not OSM_ID.fullmatch(body.shop_osm_id):
         raise PhoneError(400, "invalid_shop", "Choose a shop from the list.")
-    if not invite and email and await book.emails_since(email, _midnight()) >= PER_EMAIL:
-        raise PhoneError(429, "daily_cap", "One request a day for each email address.")
     request_id = f"req_{secrets.token_urlsafe(12)}"
     try:
         await store.reserve(
-            Quota("invited", PER_DAY, _midnight(), None, _midnight())
-            if invite and not invite.switched_off_at
-            else Quota("request", PER_ADDRESS, _midnight(), PER_DAY, _midnight()),
+            Quota("invited", PER_DAY, _midnight(), None, _midnight()),
             visitor,
             request_id,
         )
@@ -234,7 +242,7 @@ async def ask(
         name=body.name, email=email, item=body.item, budget_inr=body.budget_inr, place_label=body.place.label,
         place_lat=body.place.lat, place_lng=body.place.lng, shop_osm_id=shop.osm_id, shop_name=shop.name,
         shop_address=shop.address, shop_lat=shop.lat, shop_lng=shop.lng, shop_phone=shop.phone, language=lang,
-        token_hash=digest(token), invite_id=invite.id if invite else None,
+        token_hash=digest(token), invite_id=invite.id,
     )  # fmt: skip
     await book.add(found)
     return {
@@ -356,7 +364,11 @@ async def settle(store: Store, book: Book, found: CallRequest) -> CallRequest | 
 def after_call(book: Book):  # noqa: ANN201
     async def told(store: Store, run: PhoneRun) -> None:
         if found := await book.by_run(run.run_id):
-            await settle(store, book, found)
+            settled = await settle(store, book, found)
+            if settled and settled.search_id:
+                from reachable.requests.real import advance
+
+                await advance(store, book, settled.search_id, settled.id)
 
     return told
 
@@ -414,15 +426,17 @@ async def waiting_list(_: Owner, book: Requests, store: Runs) -> dict[str, Any]:
     """No email, and the number masked: the owner decides by the shop, not by who asked."""
     registry = Registry(store)
     labels = {i.id: i.label for i in await registry.invites()}
-    rows = await book.all()
+    rows = [r for r in await book.all() if not r.search_id or r.run_id]
     phones = {r.id: digest(r.shop_phone) for r in rows if r.shop_phone and r.status == "waiting"}
     blocked = await registry.blocked(set(phones.values()))
     reasons = {key: REFUSALS[blocked[h]] for key, h in phones.items() if h in blocked}
-    return {"requests": [{
+
+    searches = [s.public() | {"invite_label": labels.get(s.invite_id)} for s in await Searches(store).all()]
+    return {"searches": searches, "requests": [{
         "id": r.id, "created_at": r.created_at, "status": r.status, "name": r.name, "item": r.item,
         "budget_inr": r.budget_inr, "place": r.place_label, "language": r.language, "run_id": r.run_id,
         "source": r.source, "referred_from": r.referred_from, "message": reasons.get(r.id, _message(r)),
-        "invite_label": labels.get(r.invite_id), "result": r.result,
+        "search_id": r.search_id, "invite_label": labels.get(r.invite_id), "result": r.result,
         "shop": {"osm_id": r.shop_osm_id, "name": r.shop_name, "address": r.shop_address,
                  "phone_masked": mask_phone(r.shop_phone) if r.shop_phone else None},
         "callable": r.id in phones and r.id not in reasons,
@@ -433,7 +447,7 @@ async def _owned(book: Book, request_id: str) -> CallRequest:
     found = await book.get(request_id) if REQUEST_ID.fullmatch(request_id) else None
     if found is None:
         raise PhoneError(404, "not_found", "No such request.")
-    if found.status != "waiting":
+    if found.search_id or found.status != "waiting":
         raise PhoneError(409, "not_waiting", f"This request is {found.status}.")
     return found
 
@@ -463,7 +477,7 @@ async def _dial(
 ) -> dict[str, Any]:
     if not found.shop_phone:
         raise PhoneError(409, "no_number", "OpenStreetMap has no number for this shop.")
-    if await book.move(found.id, ("waiting",), status="approved") is None:
+    if not found.search_id and await book.move(found.id, ("waiting",), status="approved") is None:
         raise PhoneError(409, "not_waiting", "Somebody else has just answered this request.")
     callee = Callee(
         from_osm=True, invite_id=found.invite_id if automatic else None,
@@ -478,7 +492,7 @@ async def _dial(
         )
     except PhoneError as refused:
         # Keep the reason for subsequent status checks without exposing server configuration.
-        back = "failed" if refused.code == "call_failed" else "waiting"
+        back = "failed" if found.search_id or refused.code == "call_failed" else "waiting"
         reason = "Real calls are not set up yet." if refused.code == "not_configured" else str(refused)
         await book.move(found.id, ("approved",), status=back, waiting_reason=reason)
         logger.info("request %s not called: %s", found.id, refused.code)
