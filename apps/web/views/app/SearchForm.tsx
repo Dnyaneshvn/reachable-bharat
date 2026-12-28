@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button.tsx";
 import { rupees, type Translate } from "@/lib/i18n/index.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
@@ -14,7 +13,6 @@ export type ShowPreview = (preview: Preview | null) => void;
 export function SearchForm({ asking, onClose, onPreview, onLooking, t }: {
   asking: Asking; onClose(): void; onPreview?: ShowPreview | undefined; onLooking?: ((looking: boolean) => void) | undefined; t: Translate;
 }) {
-  const router = useRouter();
   const [item, setItem] = useState(asking.item);
   const [budget, setBudget] = useState(String(asking.budget ?? ""));
   const [off, setOff] = useState<Set<string>>(new Set());
@@ -58,7 +56,8 @@ export function SearchForm({ asking, onClose, onPreview, onLooking, t }: {
       const body = searchBody(item, budget, tick, asking);
       if (!body) return setBusy(false);
       const { status_url } = await startRealSearch({ ...body, shop_ids: ids });
-      router.push(status_url);
+      // A full load: the private key is in the fragment, and the page reads it as it opens.
+      location.assign(status_url);
     } catch (e) {
       setBusy(false);
       if (e instanceof ApiProblem && e.code === "no_numbers") {
