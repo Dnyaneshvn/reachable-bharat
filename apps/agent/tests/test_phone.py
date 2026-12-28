@@ -6,7 +6,7 @@ The numbers are invented: 90000 00001 is the one on the allowlist.
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -14,8 +14,11 @@ from fastapi.testclient import TestClient
 
 from reachable import settings
 from reachable.api import app as module
+from reachable.call import prompt
 from reachable.phone import guard, routes
 from reachable.phone.run import turns_of
+from reachable.phone.voice_agents import LANGUAGE
+from reachable.spoken import Spoken
 
 ALLOWED, OTHER = "9000000001", "9000000009"
 SECRET = "s3cret-for-tests-only-0123456789"
@@ -218,7 +221,9 @@ def test_a_call_is_a_run_and_the_number_is_masked_everywhere(
         "connection_id": "conn-1",
         "agent_phone_number": "+918000000000",
     }
-    assert sent["app_config"]["app_overrides"] == {"initial_language_name": "Tamil"}
+    assert sent["app_config"]["app_overrides"] == {
+        "initial_language_name": "Tamil", "initial_bot_message": prompt.disclosure("ta-IN"),
+    }  # fmt: skip
     variables = sent["app_config"]["agent_variables"]
     assert variables["run_id"] == body["run_id"] and variables["item"] == "750 வாட் டிரில் மெஷின்"
     assert variables["budget"] == "5000" and "AI" in variables["intro"]
@@ -238,6 +243,17 @@ def test_a_call_is_a_run_and_the_number_is_masked_everywhere(
     for kept in [*(p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()), caplog.text.encode()]:
         assert ALLOWED.encode() not in kept and b"90000 00001" not in kept
     assert client.get(f"/api/runs/{body['run_id']}/events").status_code == 200
+
+
+@pytest.mark.parametrize("lang", get_args(Spoken))
+def test_every_call_opens_with_our_ai_disclosure_in_its_language(
+    client: TestClient, sarvam: Sarvam, lang: str
+) -> None:
+    assert ring(client, lang=lang, item="750 watt drill machine").status_code == 201
+    overrides = json.loads(sarvam.placed[-1].content)["app_config"]["app_overrides"]
+    # The first thing said is ours, whatever the dashboard's welcome message is.
+    assert overrides["initial_bot_message"] == prompt.disclosure(lang)
+    assert "AI" in overrides["initial_bot_message"] and overrides["initial_language_name"] == LANGUAGE[lang]
 
 
 # --- what Voice Agents calls --------------------------------------------------------------------------------

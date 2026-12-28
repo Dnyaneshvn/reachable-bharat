@@ -2266,3 +2266,28 @@ Departures: Android Chrome is treated as unsupported (it throws on `new Notifica
 
 Checks: typecheck clean, 161 tests pass, `next build` passes.
 Not done: screenshots, the OS notification screenshot and the one live search. The owner asked to push first.
+
+## "Call my phone": the first real call · Claude (backend) · 28 Dec 2026
+Placed after the owner's go-ahead: run `run_jfpapNAW2Jd_jfj2`, one attempt and no retry. Marathi, "750 watt drill
+machine", ₹3,000. It rang the allowlisted phone (`+91 93••• ••095`). It connected and lasted 35 s; the webhook
+arrived and Prism's verdict is **no** (`p_yes` 0.022). `save_referral` was called (name "कतरला"). `save_verdict`
+wasn't called, so there was no `verdict.hint`. Events 1–18 are in the run; nothing failed.
+**To fix:**
+1. The agent's first line is Voice Agents' default greeting, not our AI disclosure, which breaks product rule 4.
+   Set the welcome message to `{{intro}}`, or send `app_overrides.initial_bot_message` with each call (backend).
+2. The referral was a place, not a shop. The owner said it would be available in **Katraj**, which was heard as
+   "कतरला" (Katraj + "-ला", "in/at", misheard). The agent sent it as the shop's `name`, with no `place_hint`.
+   The owner answered "no" to end the call quickly, so the "no" verdict matches what was said.
+3. The item went in English: `name_item` keeps Latin as it is.
+Cost ≈ ₹2.0–3.5 for the call plus ₹0.004 for Prism. Nothing committed.
+**Second call** (`run_gMsA-tha1OOyOh3E`, 31 s, ≈ ₹1.8–3.5): yes at ₹2,800. `save_verdict` → `verdict.hint` (yes, 2800)
+→ webhook → Prism **yes, 0.972, ₹2,800**, and the run ended `found`. The whole flow is verified. **Still open:** the first
+line is still Voice Agents' default greeting with app version 1. 2 of today's 3 calls are used. Nothing committed.
+
+## "Call my phone": our AI disclosure is the first line · Claude (backend) · 28 Dec 2026
+Every call now sends `app_overrides.initial_bot_message` = `prompt.disclosure(lang)`, in the call's language, so
+the opening line is ours whatever the dashboard's welcome message says. Test:
+`test_every_call_opens_with_our_ai_disclosure_in_its_language` (all 11 languages). `.env`:
+`REACHABLE_VOICE_AGENTS_APP_VERSION=2`. `docs/DEPLOY.md`: the agent's instructions must no longer say "say
+{{intro}} first" (it would be said twice). Python **718 passed, 6 skipped**; ruff clean. Not pushed, nothing
+committed, no call placed.

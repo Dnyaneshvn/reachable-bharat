@@ -114,12 +114,15 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 
 **The agent, in the Voice Agents dashboard:**
 1. Max call length **2 minutes**. Starting language from the call (`initial_language_name` is sent with each).
-2. Instructions, using the variables each call sends (`{{intro}}`, `{{item}}`, `{{budget}}`, `{{run_id}}`):
-   > Say first, exactly: {{intro}} Then ask if they have {{item}}. You are an AI calling for a customer; never
+2. The first line: our API sends the AI disclosure as `app_overrides.initial_bot_message` with every call, in
+   the call's language, so it replaces the welcome message whatever that says. Before that, two calls on 28 Dec
+   2026 opened with the default greeting.
+3. Instructions, using the variables each call sends (`{{intro}}`, `{{item}}`, `{{budget}}`, `{{run_id}}`):
+   > The call has already opened with {{intro}}: never say it again. Ask if they have {{item}}. You are an AI calling for a customer; never
    > say you are the customer. Short sentences, their language. If they have it, ask the price, say it back once
    > and ask if it is right, then call tool:save_verdict. If not, ask once for another shop that might have it;
    > if they name one, call tool:save_referral. Never ask for its phone number. Thank them, say goodbye, end.
-3. Two HTTPS tools, both `POST`, header `X-Reachable-Secret` = the secret, timeout 10 s:
+4. Two HTTPS tools, both `POST`, header `X-Reachable-Secret` = the secret, timeout 10 s:
    - `save_verdict` → `{REACHABLE_PUBLIC_URL}/api/phone/verdict`, body `{"run_id": "{{run_id}}", "has_item":
      …, "price_inr": …}`. Response template: `{{say}}`. Only a hint: the verdict is judged from the
      transcript the webhook brings.

@@ -502,3 +502,20 @@ From docs.sarvam.ai today, not yet tried against the API:
 - No API to create an agent; it is made in the dashboard. Max call length is an agent setting (up to 60 min).
 - Every connected call is recorded; no switch to turn that off is documented.
 - Still needed before any call: a phone connection (a rented number needs KYC), and a public URL for our API.
+
+## Voice Agents: first real call, 28 Dec 2026 01:17 IST (verified)
+One call through production `POST /api/phone/call` to the owner's allowlisted phone, Marathi, "750 watt drill
+machine", budget ₹3,000. The owner played a shopkeeper who doesn't have it.
+- **Verified:** the outbound API with `X-API-Key` (200, `attempt_id`), and the `save_referral` HTTPS tool with
+  the secret. The webhook arrived 4 s after the referral, with `metadata` echoed back and the transcript **in
+  Marathi** (7 turns, so `indic_text` or the equivalent comes). Duration 35 s.
+- **Not called:** `save_verdict`, because the shopkeeper said no. `/api/phone/brief` wasn't called either.
+- **The agent's first line was Voice Agents' default greeting** ("…मी सर्वममधून शुभ बोलतोय, आज मी तुम्हाला कशी मदत
+  करू शकतो?"). It is not our AI disclosure, which came only in its second turn. The welcome message in the
+  dashboard, or `app_overrides.initial_bot_message`, has to be `{{intro}}` and the question.
+- Cost: 35 s of Voice Agents at ₹3.50/min, so ₹2.04 if billed by the second and ₹3.50 if by the started minute (not
+  yet seen in billing). Plus one Prism request (~₹0.004). No 105B call: the English item name "fits" Marathi.
+- **Second call, 28 Dec 2026 06:54 IST** (run `run_gMsA-tha1OOyOh3E`, 31 s): the owner said yes, ₹2,800. `save_verdict`
+  was called (verified) and gave `verdict.hint` yes/2800. The webhook verdict from Prism was yes, `p_yes` 0.972, ₹2,800,
+  a price the shopkeeper said. The greeting was still the default one, although the dashboard's welcome message had
+  been changed to `{{intro}}`: the call used agent version 1, so the edit hasn't reached the version calls use.

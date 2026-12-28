@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from reachable.call.prompt import disclosure
 from reachable.phone.guard import VoiceAgents, masked
 
 logger = logging.getLogger("reachable.phone")
@@ -38,7 +39,12 @@ def request_body(
                 "connection_id": config.connection_id, "agent_phone_number": config.from_number,
             },
             "agent_variables": variables,
-            "app_overrides": {"initial_language_name": LANGUAGE[lang]},
+            # Our first sentence, whatever the agent's welcome message says. On 28 Dec 2026 two calls opened
+            # with Voice Agents' default greeting ("…from Sarvam, how can I help?"), not the AI disclosure:
+            # the dashboard's `{{intro}}` sat in an uncommitted version.
+            "app_overrides": {
+                "initial_language_name": LANGUAGE[lang], "initial_bot_message": disclosure(lang),
+            },
         },
         "user_config": {"user_phone_number": f"+91{national}"},  # E.164, as in the docs' examples
         "webhook_config": {"url": f"{config.public_url}/api/phone/ended", "metadata": metadata},
