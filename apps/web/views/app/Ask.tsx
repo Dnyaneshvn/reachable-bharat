@@ -19,6 +19,7 @@ import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
 import { callsLine, langName } from "./Place.tsx";
+import { checkInvite, keptInvite, type Invite } from "@/lib/live/invites.ts";
 import { ShopRequest, type Asking } from "./ShopRequest.tsx";
 
 /** What the buyer wants, as they left it. */
@@ -44,7 +45,7 @@ interface Props {
   /** There is more than one to choose from. */
   choice: boolean;
   onWatch(id: string): void;
-  /** Real shops: shown, never called. The search can't start then. */
+  /** Real shops are requested individually. */
   real?: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode } | undefined;
   /** A place chosen anywhere whose area isn't in: its shops don't exist yet, so the search can't start. `note`: the id
    * of the line that says why. */
@@ -161,12 +162,32 @@ export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.
 /** Real shops mode: what is next first, then the search that can't start yet, the way back to the demo, and the shops.
  * Nothing to type: there is no search to run here. `status`: the area still coming, or its roads missing. */
 export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
+  const [invite, setInvite] = useState<Invite | null>(null);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      const token = keptInvite();
+      if (!token) return setInvite(null);
+      checkInvite(token).then(info => {
+        if (active && (!keptInvite() || keptInvite() === token)) setInvite(info);
+      }).catch(() => { if (active) setInvite(null); });
+    };
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
   return (
     <div className={css.realAsk}>
-      <p className={css.next}><b>{t("real.next")}</b> {t("real.until")}</p>
+      {invite && <p className={css.allowance}>{t("invite.left", { left: invite.left_today, limit: invite.per_day })}</p>}
+      <p className={css.next}><b>{t(invite ? invite.left_today ? "invite.now" : "invite.empty" : "real.next")}</b> {t("real.until")}</p>
       <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
       {status}
-      <RealShops shops={shops} place={place} asking={asking} t={t} />
+      <RealShops shops={shops} place={place} asking={asking && { ...asking, invite }} t={t} />
     </div>
   );
 }

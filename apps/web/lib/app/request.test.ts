@@ -218,3 +218,71 @@ test("after the owner's call, the way on is Back to the list, not Search again",
   expect(text(html(createElement(RunPage, { ...props, again: en("owner.list") })))).not.toContain("Search again");
   expect(text(html(createElement(RunPage, props)))).toContain("Search again");
 });
+
+test("join takes only the fragment, clears it, and sends the saved invite until forgotten", async () => {
+  const { join, joinToken, keptInvite, forgetInvite } = await import("@/lib/live/invites.ts");
+  const saved = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  });
+  const address = { pathname: "/join", search: "?i=ignored", hash: "" };
+  vi.stubGlobal("location", address);
+  const replaceState = vi.fn();
+  vi.stubGlobal("history", { state: {}, replaceState });
+  expect(joinToken()).toBeNull();
+  address.search = "?lang=mr";
+  address.hash = "#i=sample_invite";
+  vi.stubGlobal("fetch", answer({ on: true, per_day: 5, left_today: 3 }));
+  await join(joinToken());
+  expect(replaceState).toHaveBeenCalledWith({}, "", "/join?lang=mr");
+  expect(keptInvite()).toBe("sample_invite");
+  expect(sent[0]!.url).toBe("https://api.example.test/api/invites/me");
+  const buyer = { ...form, email: "", tick: true };
+  expect(requestBody(buyer, ctx)).toBeNull();
+  expect(requestBody({ ...buyer, tick: false }, ctx, true)).toBeNull();
+  const body = requestBody(buyer, ctx, true)!;
+  expect(body).not.toHaveProperty("email");
+  await askForCall(body);
+  await answerRequest("req_x", TOKEN, { proposal_id: "lead", accepted: true });
+  for (const request of sent) {
+    expect(new Headers(request.init.headers).get("x-reachable-invite")).toBe("sample_invite");
+    expect(request.url).not.toContain("sample_invite");
+  }
+  expect(new Headers(sent[2]!.init.headers).get("x-request-token")).toBe(TOKEN);
+  forgetInvite();
+  expect(keptInvite()).toBeNull();
+  await askForCall({ ...body, email: form.email });
+  expect(new Headers(sent[3]!.init.headers).has("x-reachable-invite")).toBe(false);
+  vi.stubGlobal("fetch", answer({ on: false }));
+  expect(await join("disabled")).toBeNull();
+  expect(keptInvite()).toBeNull();
+});
+
+test("only creation returns a link, and owner actions use the owner header", async () => {
+  const { createInvite, listInvites, switchOff, stopShop } = await import("@/lib/live/requests.ts");
+  const spec = { label: "Review team", kind: "reviewers" as const, per_day: 5 };
+  vi.stubGlobal("fetch", answer({ id: "inv_x", link: "/join#i=once" }, 201));
+  expect((await createInvite("owner", spec)).link).toBe("/join#i=once");
+  expect(JSON.parse(String(sent[0]!.init.body))).toEqual(spec);
+  vi.stubGlobal("fetch", answer({ invites: [{ id: "inv_x", ...spec, on: true, calls_today: 0, last_used_at: null }] }));
+  expect(JSON.stringify(await listInvites("owner"))).not.toContain("once");
+  await switchOff("owner", "inv_x");
+  await stopShop("owner", "req_x");
+  expect(sent[2]!.url).toMatch(/invites\/inv_x\/off$/);
+  expect(sent[3]!.url).toMatch(/owner\/stops$/);
+  expect(JSON.parse(String(sent[3]!.init.body))).toEqual({ request_id: "req_x" });
+  for (const request of sent) expect(new Headers(request.init.headers).get("authorization")).toBe("Bearer owner");
+});
+
+test("invited form keeps consent, skips email, and preserves a waiting reason", () => {
+  const invite = { label: "Test", kind: "person" as const, per_day: 5, left_today: 3, on: true };
+  const out = html(createElement(ShopRequest, { shop: "Shinde", osmId: "osm-n101", asking: { ...asking, invite }, onClose() {}, t: en }));
+  expect(out).not.toContain('type="email"');
+  expect(out).toContain('type="checkbox"');
+  expect(text(out)).toContain("Call now");
+  const message = "This shop was called this week.";
+  const sent = { message, status_url: "/request/req_x#t=example" };
+  expect(text(html(createElement(SentNote, { sent, t: mr })))).toContain(message);
+});

@@ -5,13 +5,13 @@ export interface Form { name: string; email: string; item: string; budget: strin
 export interface Context { shop_osm_id: string; place: CallAsk["place"]; lang: string }
 
 /** Nothing is sent without the tick: null, and the form says why. */
-export function requestBody(form: Form, ctx: Context): CallAsk | null {
+export function requestBody(form: Form, ctx: Context, invited = false): CallAsk | null {
   if (form.tick !== true) return null;
   const name = form.name.trim(), email = form.email.trim(), item = form.item.trim();
-  if (!name || !email || !item) return null;
+  if (!name || (!invited && !email) || !item) return null;
   const budget = Number(form.budget.replace(/[^\d]/g, ""));
   return {
-    name, email, item: item.slice(0, 100), place: ctx.place, shop_osm_id: ctx.shop_osm_id, consent: true, lang: ctx.lang,
+    name, ...(email && { email }), item: item.slice(0, 100), place: ctx.place, shop_osm_id: ctx.shop_osm_id, consent: true, lang: ctx.lang,
     ...(budget > 0 && { budget_inr: budget }),
   };
 }

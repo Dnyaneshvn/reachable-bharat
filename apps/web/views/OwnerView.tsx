@@ -11,9 +11,10 @@ import { useShown } from "@/lib/app/shown.ts";
 import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
 import { ApiProblem, runEvents } from "@/lib/live/api.ts";
-import { answerReferral, approve, decline, waitingList, type Waiting } from "@/lib/live/requests.ts";
+import { answerReferral, approve, decline, stopShop, waitingList, type Waiting } from "@/lib/live/requests.ts";
 import { LiveClock } from "@/lib/run/clock.ts";
 import { RunPage, type Run } from "./app/RunPage.tsx";
+import { OwnerInvites } from "./OwnerInvites.tsx";
 import css from "./OwnerView.module.css";
 
 /** In this tab only, until it closes: sessionStorage, never a URL. */
@@ -37,6 +38,8 @@ export function OwnerView() {
   const [list, setList] = useState<Waiting[] | null>(null);
   const [problem, setProblem] = useState<Refusal | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [invites, setInvites] = useState(false);
+  const [stopped, setStopped] = useState<string[]>([]);
   const [watching, setWatching] = useState<string | null>(null);
 
   const load = useCallback(async (with_: string) => {
@@ -48,6 +51,7 @@ export function OwnerView() {
       const why = refusal(error);
       setProblem(why);
       if (why === "unauthorized") {
+        setInvites(false);
         keepKey(null);
         setKey("");
         setList(null);
@@ -69,7 +73,18 @@ export function OwnerView() {
     setTyped("");
     void load(k);
   };
-  const forget = () => { keepKey(null); setKey(""); setList(null); setWatching(null); };
+  const forget = () => { setInvites(false); setStopped([]); keepKey(null); setKey(""); setList(null); setWatching(null); };
+  const stop = async (r: Waiting) => {
+    if (!confirm(t("inv.stopConfirm", { shop: r.shop.name }))) return;
+    setBusy(r.id);
+    setProblem(null);
+    try {
+      await stopShop(key, r.id);
+      setStopped(ids => [...ids, r.id]);
+    } catch (error) {
+      setProblem(refusal(error));
+    } finally { setBusy(null); }
+  };
   const act = async (r: Waiting, yes: boolean) => {
     setBusy(r.id);
     setProblem(null);
@@ -92,7 +107,7 @@ export function OwnerView() {
         <LangSwitch setLang={setLang} t={t} />
       </header>
       <section className={css.sheet}>
-        <h1 className={css.title}>{t("owner.title")}</h1>
+        <h1 className={css.title}>{t(invites ? "inv.title" : "owner.title")}</h1>
         {!key ? (
           <form className={css.key} onSubmit={open}>
             <label htmlFor="owner-key">{t("owner.key")}</label>
@@ -102,20 +117,25 @@ export function OwnerView() {
           </form>
         ) : (
           <p className={css.bar}>
-            <button type="button" onClick={() => void load(key)}>{t("owner.refresh")}</button>
+            {!watching && <button type="button" onClick={() => {
+              if (invites) void load(key);
+              setInvites(!invites);
+            }}>{t(invites ? "owner.title" : "inv.title")}</button>}
+            {!invites && <button type="button" onClick={() => void load(key)}>{t("owner.refresh")}</button>}
             <button type="button" onClick={forget}>{t("owner.forget")}</button>
           </p>
         )}
         {problem && <p role="alert" className={css.problem}>{t(`owner.err.${problem}`)}</p>}
         {watching && <OwnerRun runId={watching} ownerKey={key} onBack={() => { setWatching(null); void load(key); }} t={t} />}
-        {key && list && !watching && <Requests list={list} busy={busy} onAct={(r, yes) => void act(r, yes)} t={t} />}
+        {key && invites && <OwnerInvites ownerKey={key} t={t} />}
+        {key && !invites && list && !watching && <Requests stopped={stopped} onStop={stop} list={list} busy={busy} onAct={(r, yes) => void act(r, yes)} t={t} />}
       </section>
     </main>
   );
 }
 
 /** Newest first. Who asked is a name only: the owner decides by the shop. No email, no number. */
-export function Requests({ list, busy, onAct, t }: { list: Waiting[]; busy: string | null; onAct(r: Waiting, yes: boolean): void; t: Translate }) {
+export function Requests({ list, busy, onAct, onStop, stopped, t }: { onStop?(r: Waiting): void; stopped?: string[]; list: Waiting[]; busy: string | null; onAct(r: Waiting, yes: boolean): void; t: Translate }) {
   if (list.length === 0) return <p className={css.small}>{t("owner.none")}</p>;
   const when = (iso: string) => new Date(iso).toLocaleString(t.lang === "en" ? "en-IN" : `${t.lang}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", numberingSystem: "latn" });
   return (
@@ -127,11 +147,14 @@ export function Requests({ list, busy, onAct, t }: { list: Waiting[]; busy: stri
             <p className={css.item}>{r.item}{r.budget_inr !== null && <span> · {t("brief.budget", { price: rupees(r.budget_inr) })}</span>}</p>
             <p className={css.shop}>{[r.shop.name, r.shop.address].filter(Boolean).join(", ")}</p>
             <p className={css.small}>{[r.place, when(r.created_at), r.name, r.source === "referral" && t("owner.referral")].filter(Boolean).join(" · ")}</p>
+            {r.invite_label && <p className={css.small}>{t("inv.by", { label: r.invite_label })}</p>}
             <p className={css.state}>
               <b>{t(`rs.step.${r.status === "failed" ? "failed" : r.status}`)}</b>
               {r.status === "waiting" && <span>{why ? t(why) : r.message}</span>}
             </p>
-            {r.status === "waiting" && (
+            {onStop && r.canStop && (stopped?.includes(r.id) ? <p role="status">{t("inv.stopped")}</p> :
+              <button className={css.stop} disabled={busy !== null} onClick={() => onStop(r)}>{t("inv.stop")}</button>)}
+            {!stopped?.includes(r.id) && r.status === "waiting" && (
               <div className={css.act}>
                 <Button disabled={busy !== null} onClick={() => onAct(r, true)}>{t(busy === r.id ? "owner.calling" : "owner.approve")}</Button>
                 <Button look="plain" disabled={busy !== null} onClick={() => onAct(r, false)}>{t("owner.decline")}</Button>

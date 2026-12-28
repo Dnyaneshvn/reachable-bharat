@@ -9,7 +9,7 @@ import { StatusLink } from "./ShopRequest.tsx";
 import css from "./Referral.module.css";
 
 /**
- * A shopkeeper sent us to another shop: ring it? Nobody is rung from here: a yes is a new request, for the owner. The
+ * A shopkeeper sent us to another shop: ring it? A yes can start a call immediately. The
  * place can be put right first, from the places offered or typed. The backend's words are shown as they are.
  */
 export function ReferralCard({ asked, id, token, lang, onDone, send = answerRequest, t }: {

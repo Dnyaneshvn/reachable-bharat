@@ -2,11 +2,12 @@
  * Asking for a real shop to be rung, its status, and the owner's yes or no (docs/API.md, "Real calls on request").
  * The status token and the owner key travel in headers only, never in a URL: a query string ends up in logs.
  */
-import { call, post } from "./api.ts";
+import { call } from "./api.ts";
+import { inviteHeaders, type Invite } from "./invites.ts";
 
 export interface CallAsk {
   name: string;
-  email: string;
+  email?: string;
   item: string;
   budget_inr?: number;
   place: { label: string; lat: number; lng: number; state?: string };
@@ -17,7 +18,7 @@ export interface CallAsk {
   lang?: string;
 }
 
-export interface Sent { id: string; status: "waiting"; message: string; status_url: string; token: string }
+export interface Sent { id: string; status: Status; message: string; status_url: string; token: string }
 
 export type Status = "waiting" | "approved" | "calling" | "declined" | "done" | "failed";
 
@@ -54,7 +55,7 @@ export type Said = { proposal_id: string; accepted: false } | { proposal_id: str
 export interface Answered {
   accepted: boolean;
   place?: Spot;
-  /** A yes is a new request for the owner, with its own link; `id: null` when the shop couldn't be found. */
+  /** A yes is a new request, with its own link; `id: null` when the shop couldn't be found. */
   request?: { id: string | null; status: string | null; message: string; status_url?: string; token?: string } | null;
 }
 
@@ -72,20 +73,24 @@ export interface Waiting {
   message: string;
   shop: { osm_id: string; name: string; address: string | null };
   callable: boolean;
+  canStop?: boolean;
+  invite_label?: string | null;
 }
 
 const at = (id: string) => `/api/requests/${encodeURIComponent(id)}`;
 const owner = (key: string) => ({ authorization: `Bearer ${key}` });
 
-export const askForCall = (body: CallAsk) => post<Sent>("/api/requests", body);
+export const askForCall = (body: CallAsk) => call<Sent>("/api/requests", {
+  method: "POST", headers: { ...inviteHeaders(), "content-type": "application/json" }, body: JSON.stringify(body),
+});
 export const requestStatus = (id: string, token: string) => call<RequestStatus>(at(id), { headers: { "x-request-token": token } });
 export const answerRequest = (id: string, token: string, said: Said) =>
-  call<Answered>(`${at(id)}/answer`, { method: "POST", headers: { "x-request-token": token, "content-type": "application/json" }, body: JSON.stringify(said) });
+  call<Answered>(`${at(id)}/answer`, { method: "POST", headers: { ...inviteHeaders(), "x-request-token": token, "content-type": "application/json" }, body: JSON.stringify(said) });
 
 /** Only what the page shows: the number, even masked, is left behind. */
 export async function waitingList(key: string): Promise<Waiting[]> {
   const { requests } = await call<{ requests: (Waiting & { shop: Waiting["shop"] & { phone_masked?: unknown } })[] }>("/api/owner/requests", { headers: owner(key) });
-  return requests.map(({ shop: { osm_id, name, address }, ...r }) => ({ ...r, shop: { osm_id, name, address } }));
+  return requests.map(({ shop: { osm_id, name, address, phone_masked }, ...r }) => ({ ...r, canStop: !!phone_masked, shop: { osm_id, name, address } }));
 }
 
 export const approve = (key: string, id: string) =>
@@ -103,4 +108,24 @@ export function tokenOf(hash: string): string | null {
 export const answerReferral = (key: string, runId: string, proposal_id: string, accepted: boolean) =>
   call<unknown>(`/api/phone/runs/${encodeURIComponent(runId)}/answer`, {
     method: "POST", headers: { ...owner(key), "content-type": "application/json" }, body: JSON.stringify({ proposal_id, accepted }),
+  });
+
+export type InviteSpec = Pick<Invite, "label" | "kind" | "per_day">;
+export interface ListedInvite extends InviteSpec { id: string; calls_today: number; last_used_at: string | null; on: boolean }
+
+const invites = "/api/owner/invites";
+export const listInvites = async (key: string) =>
+  (await call<{ invites: ListedInvite[] }>(invites, { headers: owner(key), cache: "no-store" })).invites;
+
+export const createInvite = (key: string, spec: InviteSpec) =>
+  call<{ id: string; link: string }>(invites, {
+    method: "POST", headers: { ...owner(key), "content-type": "application/json" }, body: JSON.stringify(spec),
+  });
+
+export const switchOff = (key: string, id: string) =>
+  call<{ on: false }>(`${invites}/${encodeURIComponent(id)}/off`, { method: "POST", headers: owner(key) });
+
+export const stopShop = (key: string, request_id: string) =>
+  call<{ ok: true }>("/api/owner/stops", {
+    method: "POST", headers: { ...owner(key), "content-type": "application/json" }, body: JSON.stringify({ request_id }),
   });

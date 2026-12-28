@@ -2591,3 +2591,13 @@ Offline checks passed with 845 tests, 6 skipped and Ruff clean. PGlite verified 
 Part 2 of codex-01 (`scripts/smoke.py --requests`) isn't done; it wasn't asked for this time.
 
 Tests: **842 passed, 6 skipped**; `ruff check .` clean.
+
+## frontend-13 §1–3 (invites in the app) · Codex · 28 Dec 2026
+- `/join#i=<token>`: checks the invite with `GET /api/invites/me`, clears the fragment, keeps the invite in
+  localStorage with "Forget this invite"; noindex. en / hi / mr.
+- Invited requests send `X-Reachable-Invite`: email optional, consent tick kept, calls at once within the
+  invite's day; the backend's waiting reasons are shown as they are.
+- `/owner` → Invites: make an invite (who, kind, calls a day), the link shown once, calls today, last used,
+  switch off; "Don't call this shop again" on calls.
+- Checks: typecheck, 174 tests, build; browser checks on mocked API responses only, no real calls.
+  Screenshots in `design/review/invites/` (moved there from `apps/web/design/` by the supervisor).

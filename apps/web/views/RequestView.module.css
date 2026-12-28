@@ -39,3 +39,4 @@
   .item { font-size: 1.5rem; }
   .turns li { grid-template-columns: 1fr; gap: 2px; }
 }
+.actions { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-5); }

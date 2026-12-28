@@ -92,7 +92,7 @@ export function Request({ found, answer, t }: { found: RequestStatus; answer?: {
         })}
       </ol>
       <p className={css.say}>
-        {found.status === "waiting" ? t(why ?? "req.why.owner") : t(`rs.say.${found.status}`)}
+        {found.status === "waiting" ? (why ? t(why) : found.message) : t(`rs.say.${found.status}`)}
       </p>
       {found.result && <Done found={found} t={t} />}
       {/* Not looked up again once answered: the new request's link is shown once, on the card that asked. */}

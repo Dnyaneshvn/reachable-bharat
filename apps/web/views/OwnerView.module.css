@@ -31,3 +31,19 @@
   .sheet { padding: var(--space-5) var(--space-4) var(--space-7); }
   .act > * { flex: 1 1 9rem; }
 }
+
+.make, .once { display: grid; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4); background: var(--ink-800); border-top: 2px solid var(--sodium); }
+.make { grid-template-columns: 2fr 1.4fr 1fr; }
+.make label, .once label { font-size: var(--text-small); color: var(--ink-2); }
+.make input, .make select, .once input { display: block; width: 100%; min-width: 0; min-height: 46px; margin-top: var(--space-2); padding: var(--space-2); border: 1px solid var(--ink-400); background: var(--ink-900); color: var(--ink-1); font-size: 1rem; }
+.make button { grid-column: 1 / -1; justify-self: start; }
+.invites li { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 7rem; gap: var(--space-2); align-items: center; padding-block: var(--space-4); border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
+.invites span { color: var(--ink-3); }
+.invites [data-on=true] { color: var(--sodium); }
+.invites button, .stop { min-height: 44px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 560px) {
+  .make { grid-template-columns: 1.5fr 1fr; }
+  .make label:first-child, .make button { grid-column: 1 / -1; justify-self: stretch; }
+  .invites li { grid-template-columns: 1fr auto; }
+  .invites button { justify-self: start; }
+}

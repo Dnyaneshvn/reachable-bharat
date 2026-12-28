@@ -4,12 +4,13 @@ import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button.tsx";
 import { problemOf, requestBody, whyWaiting, type Context, type Form, type Problem } from "@/lib/app/request.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
+import type { Invite } from "@/lib/live/invites.ts";
 import { askForCall, type Sent } from "@/lib/live/requests.ts";
 import type { Translate } from "@/lib/i18n/index.ts";
 import css from "./ShopRequest.module.css";
 
 /** What the search box already says, carried into the request. */
-export interface Asking { item: string; budget: number | null; place: Context["place"]; lang: string }
+export interface Asking { item: string; budget: number | null; place: Context["place"]; lang: string; invite?: Invite | null }
 
 /**
  * "Ask this shop": a short form under the shop's line. Nothing is sent without the tick, and the shop's number is never
@@ -22,14 +23,16 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
   const set = (part: Partial<Form>) => { setForm((f) => ({ ...f, ...part })); setProblem(null); };
-  const body = requestBody(form, { shop_osm_id: osmId, place: asking.place, lang: asking.lang });
+  const body = requestBody(form, { shop_osm_id: osmId, place: asking.place, lang: asking.lang }, !!asking.invite);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!body) return setProblem(form.tick ? null : "no_consent");
     setSending(true);
     try {
-      setSent(await askForCall(body));
+      const result = await askForCall(body);
+      setSent(result);
+      if (result.status === "calling" || result.status === "failed") location.assign(result.status_url);
     } catch (error) {
       setProblem(error instanceof ApiProblem ? problemOf(error.code || (error.kind === "cap" ? "daily_cap" : "")) : "offline");
     } finally {
@@ -43,9 +46,11 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
       <p className={css.title}>{t("req.title", { shop })}</p>
       <label htmlFor={`${id}-name`}>{t("req.name")}</label>
       <input id={`${id}-name`} autoComplete="name" maxLength={80} value={form.name} onChange={(e) => set({ name: e.target.value })} />
-      <label htmlFor={`${id}-email`}>{t("req.email")}</label>
-      <input id={`${id}-email`} type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(e) => set({ email: e.target.value })} aria-describedby={`${id}-why`} />
-      <p id={`${id}-why`} className={css.small}>{t("req.email.why")}</p>
+      {!asking.invite && <>
+        <label htmlFor={`${id}-email`}>{t("req.email")}</label>
+        <input id={`${id}-email`} type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(e) => set({ email: e.target.value })} aria-describedby={`${id}-why`} />
+        <p id={`${id}-why`} className={css.small}>{t("req.email.why")}</p>
+      </>}
       <label htmlFor={`${id}-item`}>{t("req.item")}</label>
       <input id={`${id}-item`} maxLength={100} value={form.item} onChange={(e) => set({ item: e.target.value })} />
       <label htmlFor={`${id}-budget`}>{t("req.budget")}</label>
@@ -56,7 +61,7 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
       </label>
       {problem && <p role="alert" className={css.problem}>{t(`req.err.${problem}`)}</p>}
       <div className={css.act}>
-        <Button type="submit" disabled={!body || sending}>{t(sending ? "req.sending" : "req.send")}</Button>
+        <Button type="submit" disabled={!body || sending}>{t(sending ? "req.sending" : asking.invite?.left_today ? "invite.call" : "req.send")}</Button>
         <Button look="plain" onClick={onClose}>{t("req.cancel")}</Button>
       </div>
     </form>
@@ -68,7 +73,7 @@ export function SentNote({ sent, t }: { sent: Pick<Sent, "message" | "status_url
   const why = whyWaiting(sent.message);
   return (
     <div className={css.sent} role="status">
-      <p className={css.title}>{t("req.sent")}</p>
+      <p className={css.title}>{why ? t("req.sent") : sent.message}</p>
       {why && why !== "req.why.owner" && <p className={css.plain}>{t(why)}</p>}
       <StatusLink url={sent.status_url} t={t} />
     </div>
