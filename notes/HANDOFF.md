@@ -2630,3 +2630,55 @@ Run `20261228220000_access_requests.sql` after migration 8. `GET /api/owner/acce
 Single-shop submissions and real searches require active invites. Older status links, referral answers and approvals still work. The API and deployment docs include both migrations and the configurable limits.
 
 Final offline backend suite 866 passed, 6 skipped. Ruff clean. Isolated PGlite checks passed for same-day email uniqueness, repeat decisions, approval, decline and anonymous denial. No live calls, production migrations, frontend edits or commit.
+
+## 28 Dec 2026 — Codex 05 §1 and 06 §5, waitlist backend
+
+POST /api/access accepts optional place (80 characters) and reports the waiting position at signup. Only the winning owner approval returns the normalized email and invite link for personal delivery. Repeats give 409 without a link. The owner list includes place, approval time and invite label without email or tokens. Private status links recover the same invite, including earlier approvals. No automated email. Updated docs/API.md.
+
+Apply migration 10 (`20261228230000_waitlist.sql`) before deploying. Set a stable REACHABLE_WAITLIST_SECRET of at least 24 characters before approving, or the owner key is used. Changing the effective key breaks device recovery for approvals made under that key. Issued links remain usable.
+
+Offline backend suite 868 passed, 6 skipped. Ruff clean. PGlite checks passed for position, duplicate signup, approval, repeat decision and anonymous denial. No production migration, deployment or commit.
+
+## 28 Dec 2026 — Codex 01 part 2, production smoke
+
+Added standalone scripts/smoke.py --requests --ended-run mode. Verified offline success, failure exit and secret redaction. Backend suite 868 passed, 6 skipped. Ruff clean. Ran once against https://reachable-bharat.vercel.app with finished run `run_pD1_4TpsuTYEZOrl`. All 25 checks passed, exit 0. No calls placed or Sarvam credits spent. The live checks cover existing protections and HTML responses. The new waitlist changes were tested locally.
+
+```text
+PASS POST /api/phone/referral finished run (200 time up)
+PASS POST /api/phone/referral without secret (401 unauthorized)
+PASS POST /api/phone/verdict finished run (200 time up)
+PASS POST /api/phone/verdict without secret (401 unauthorized)
+PASS GET /api/requests/req_nonexistent (404 not_found)
+PASS POST /api/requests missing consent (403 invite_required)
+PASS POST /api/requests false consent (403 invite_required)
+PASS POST /api/requests uninvited (403 invite_required)
+PASS POST /api/real-search uninvited (403 invite_required)
+PASS POST /api/access (400 no_consent)
+PASS GET /api/owner/requests (401 unauthorized)
+PASS GET /api/owner/access (401 unauthorized)
+PASS GET /api/owner/invites (401 unauthorized)
+PASS POST /api/owner/requests/req_nonexistent/approve (401 unauthorized)
+PASS POST /api/owner/requests/req_nonexistent/decline (401 unauthorized)
+PASS POST /api/owner/access/acc_nonexistent/approve (401 unauthorized)
+PASS POST /api/owner/access/acc_nonexistent/decline (401 unauthorized)
+PASS POST /api/owner/invites (401 unauthorized)
+PASS POST /api/owner/invites/inv_nonexistent/off (401 unauthorized)
+PASS POST /api/owner/stops (401 unauthorized)
+PASS POST /api/phone/call (401 unauthorized)
+PASS POST /api/phone/runs/run_nonexistent/answer (401 unauthorized)
+PASS GET /join (200 html)
+PASS GET /access/x (200 html)
+PASS GET /real-search/x (200 html)
+```
+
+## Codex 06 §1–4 · Waitlist page · Frontend · 28 Dec 2026
+
+- /waitlist uses the app’s Globe, orbitPose and glow, with an orbit-only camera, static posters and reduced-motion rendering. The form works independently of WebGL. After signup the page shows a position only if supplied, lights the first matching place from /api/places when available, and shares the public URL only.
+- The Real shops link, menu and invalid invite lead to the page. The page includes the ten README products, demo link and a 1200×630 social preview. The requested 29-second Dongarmatha recording is pune-budget-v1 call-3. Its run declares synthetic_shopkeeper, so the page labels it a demo call and includes the recorded English gloss.
+- English, Hindi and Marathi checked down to 320×568. Chrome verified still frames under reduced motion, moving frames otherwise, and the correct audio response. Phone and desktop before/after screenshots in English and Marathi plus proof in design/review/waitlist-page/. All positions and contacts in screenshots use mocked responses.
+
+## Codex 05 §3 and device backup · Frontend · 28 Dec 2026
+
+- /owner → Invites → Waitlist lists names, places, notes and dates, without emails. The successful approval alone shows contact and full invite link, with Copy email and Copy invite message. The owner sends the email personally. No automated mail.
+- A returning visitor without an invite gets a status check using the saved ID and token. Approval verifies and keeps the invite through /join’s helper. A decline appears once. Transient errors retain the backup. The private link remains available at signup for another device.
+- npx tsc --noEmit, npx vitest run (187 tests), npx next build and mocked production Chrome checks passed. Owner and recovery screenshots also in design/review/waitlist-page/. No live API requests, real calls, email, deployment or commit by this frontend session.

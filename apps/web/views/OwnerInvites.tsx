@@ -3,13 +3,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button.tsx";
 import type { Translate } from "@/lib/i18n/index.ts";
-import { decideAccess, waitingAccess, type Category } from "@/lib/live/access.ts";
+import { decideAccess, ownerAccess, fullInvite, inviteMessage, type Approval, type Category } from "@/lib/live/access.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
 import { createInvite, listInvites, switchOff, type ListedInvite } from "@/lib/live/requests.ts";
 import css from "./OwnerView.module.css";
 
 export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }) {
-  const [access, setAccess] = useState<Awaited<ReturnType<typeof waitingAccess>> | null>(null);
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof ownerAccess>> | null>(null);
+  const [approval, setApproval] = useState<Approval | null>(null);
+  const waiting = access?.filter(row => row.status === "waiting");
+  const approved = access?.filter(row => row.status === "approved");
   const [rows, setRows] = useState<ListedInvite[] | null>(null);
   const [created, setCreated] = useState<{ id: string; link: string } | null>(null);
   const link = created?.link;
@@ -20,7 +23,7 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
   useEffect(() => {
     let active = true;
     setError("");
-    waitingAccess(ownerKey).then(list => {
+    ownerAccess(ownerKey).then(list => {
       if (active) setAccess(list);
     }, e => {
       if (active) setError(e instanceof ApiProblem && e.said || t("owner.err.offline"));
@@ -46,7 +49,8 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
     }
   };
   const decide = (id: string, category: Category | null) => void change(async () => {
-    await decideAccess(ownerKey, id, category);
+    const result = await decideAccess(ownerKey, id, category);
+    if (result.status === "approved" && result.invite_link) setApproval(result);
     setAccess(list => list?.filter(row => row.id !== id) ?? null);
   });
   const create = (event: FormEvent<HTMLFormElement>) => {
@@ -71,16 +75,24 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
     <>
       <section className={css.access}>
         <h2 className={css.item}>{t("access.title")}</h2>
-        {access?.length === 0 && <p className={css.small}>{t("access.none")}</p>}
-        {access?.map(row => <article key={row.id}>
+        {approval && <ApprovalCard approval={approval} onClose={() => setApproval(null)} t={t} />}
+        {waiting?.length === 0 && <p className={css.small}>{t("access.none")}</p>}
+        {waiting?.map(row => <article key={row.id}>
           <h3 className={css.shop}>{row.name}</h3>
           <time className={css.small} dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(`${t.lang}-IN`, { dateStyle: "medium", timeStyle: "short" })}</time>
+          {row.place && <p className={css.small}>{row.place}</p>}
           {row.note && <p className={css.state}>{row.note}</p>}
           <div className={css.act}>
-            {(["tester", "real_search"] as const).map(category => <Button key={category} disabled={busy} onClick={() => decide(row.id, category)}>{t(`access.${category}`)}</Button>)}
+            {(["tester", "real_search"] as const).map(category => <Button key={category} disabled={busy || !!approval} onClick={() => decide(row.id, category)}>{t(`access.${category}`)}</Button>)}
             <Button look="plain" disabled={busy} onClick={() => decide(row.id, null)}>{t("owner.decline")}</Button>
           </div>
         </article>)}
+        {!!approved?.length && <details className={css.approved}>
+          <summary>{t("wait.approved")} ({approved.length})</summary>
+          {approved.map(row => <p key={row.id}>{row.invite_label || row.name}
+            {row.approved_at && <time dateTime={row.approved_at}> · {new Date(row.approved_at).toLocaleString(`${t.lang}-IN`, { dateStyle: "medium", timeStyle: "short" })}</time>}
+          </p>)}
+        </details>}
       </section>
       <h2 className={css.item}>{t("inv.title")}</h2>
       {link ? <div className={css.once} role="status">
@@ -120,4 +132,29 @@ export function OwnerInvites({ ownerKey, t }: { ownerKey: string; t: Translate }
       </ul>
     </>
   );
+}
+
+export function ApprovalCard({ approval, onClose, t }: { approval: Approval; onClose(): void; t: Translate }) {
+  const [copied, setCopied] = useState<"email" | "message" | null>(null);
+  const [manual, setManual] = useState("");
+  const copy = async (field: "email" | "message") => {
+    const value = field === "email" ? approval.email : inviteMessage(approval);
+    try {
+      await navigator.clipboard.writeText(value);
+      setManual("");
+      setCopied(field);
+    } catch { setManual(value); }
+  };
+  return <div className={css.once} role="status">
+    <p className={css.small}>{t("wait.once")}</p>
+    <h3 className={css.item}>{approval.name}</h3>
+    <p>{approval.email}</p>
+    <p className={css.inviteLink} aria-label={t("wait.link")}>{fullInvite(approval.invite_link)}</p>
+    <div className={css.act}>
+      <Button onClick={() => void copy("email")}>{t(copied === "email" ? "req.copied" : "wait.copyEmail")}</Button>
+      <Button onClick={() => void copy("message")}>{t(copied === "message" ? "req.copied" : "wait.copyMessage")}</Button>
+      <Button look="plain" onClick={onClose}>{t("inv.dismiss")}</Button>
+    </div>
+    {manual && <textarea readOnly value={manual} aria-label={t("req.copy")} onFocus={e => e.target.select()} />}
+  </div>;
 }

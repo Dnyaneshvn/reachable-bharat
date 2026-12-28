@@ -1,10 +1,14 @@
 """Is a deployment working? Tries what a visitor would, from the outside.
 
+Before the freeze, use a finished phone run. This mode skips /try and makes no calls.
+uv run --project apps/agent scripts/smoke.py https://reachable-bharat.vercel.app --requests --ended-run RUN_ID
+
+Regular checks
     uv run --project apps/agent scripts/smoke.py https://reachable-bharat.vercel.app
     uv run --project apps/agent scripts/smoke.py https://reachable-bharat.vercel.app --call
 
 Without `--call` it spends no Sarvam credits. With it, a made-up shopkeeper answers one real call (about ₹3).
-Each run uses up one of the day's `/try` calls (`REACHABLE_DAILY_TRIES`).
+Each regular run uses up one of the day's `/try` calls (`REACHABLE_DAILY_TRIES`).
 For a local API without the web app: `--api-only`.
 """
 
@@ -12,11 +16,17 @@ import argparse
 import asyncio
 import base64
 import json
+import os
+import re
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import httpx
 
 REPLAY = "phaltan-net-found"
 
@@ -81,6 +91,72 @@ def call(base: str) -> str:
     return f"{len(events)} events, found for ₹{verdict.get('price_inr')}"
 
 
+def request_checks(client: "httpx.Client", run_id: str, secret: str) -> int:
+    import httpx
+
+    failed = 0
+
+    def check(path: str, expected: int, code: str, body: dict | None = None, label: str = "") -> None:
+        nonlocal failed
+        method = "GET" if body is None else "POST"
+        headers = {"X-Reachable-Secret": secret} if code == "time up" else {}
+        # Never echo response bodies, headers or exception messages, even on failure.
+        ok = False
+        detail = "invalid response"
+        try:
+            response = client.request(method, path, json=body, headers=headers, follow_redirects=False)
+            detail = f"HTTP {response.status_code}"
+            if response.status_code == expected:
+                if code == "html":
+                    ok = "text/html" in response.headers.get("content-type", "") and "<html" in response.text
+                elif code == "time up":
+                    ok = "time for this call is up" in response.json()["say"].lower()
+                else:
+                    ok = response.json()["error"]["code"] == code
+        except httpx.HTTPError as exc:
+            detail = type(exc).__name__
+        except (ValueError, TypeError, KeyError, AttributeError):
+            pass
+        failed += int(not ok)
+        result = f"{expected} {code}" if ok else f"expected {expected} {code}, got {detail}"
+        print(f"{'PASS' if ok else 'FAIL'} {method} {path}{label} ({result})", flush=True)
+
+    for tool, fields in (("referral", {"name": "Example Hardware"}), ("verdict", {"has_item": False})):
+        path = "/api/phone/" + tool
+        body = {"run_id": run_id, **fields}
+        check(path, 200, "time up", body, " finished run")
+        check(path, 401, "unauthorized", body, " without secret")
+
+    check("/api/requests/req_nonexistent", 404, "not_found")
+    search = {"name": "Smoke", "item": "drill", "place": {"label": "Pune", "lat": 18.448, "lng": 73.858}}
+    ask = search | {"shop_osm_id": "osm-n0"}
+    # The invite gate runs before consent validation.
+    check("/api/requests", 403, "invite_required", ask, " missing consent")
+    check("/api/requests", 403, "invite_required", ask | {"consent": False}, " false consent")
+    check("/api/requests", 403, "invite_required", ask | {"consent": True}, " uninvited")
+    check("/api/real-search", 403, "invite_required", search | {"consent": True}, " uninvited")
+    check("/api/access", 400, "no_consent", {"name": "Smoke", "email": "smoke@example.com"})
+
+    for resource in ("requests", "access", "invites"):
+        check("/api/owner/" + resource, 401, "unauthorized")
+    # Use nonexistent targets and an invalid invite so even a missing gate cannot grant access.
+    for path, payload in {
+        "/api/owner/requests/req_nonexistent/approve": {},
+        "/api/owner/requests/req_nonexistent/decline": {},
+        "/api/owner/access/acc_nonexistent/approve": {"category": "tester"},
+        "/api/owner/access/acc_nonexistent/decline": {},
+        "/api/owner/invites": {},
+        "/api/owner/invites/inv_nonexistent/off": {},
+        "/api/owner/stops": {"request_id": "req_nonexistent"},
+        "/api/phone/call": {"phone": "not-a-number", "item": "drill"},
+        "/api/phone/runs/run_nonexistent/answer": {"proposal_id": "missing", "accepted": False},
+    }.items():
+        check(path, 401, "unauthorized", payload)
+    for page in ("/join", "/access/x", "/real-search/x"):
+        check(page, 200, "html")
+    return int(bool(failed))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -88,8 +164,31 @@ def main() -> None:
     parser.add_argument("base", help="where the site is, without a path")
     parser.add_argument("--call", action="store_true", help="also make one real call (about ₹3)")
     parser.add_argument("--api-only", action="store_true", help="skip the web app's pages")
+    parser.add_argument("--requests", action="store_true", help="only check phone tools, gates and pages")
+    parser.add_argument("--ended-run", help="finished phone run ID for --requests")
     options = parser.parse_args()
     base = options.base.rstrip("/")
+    if options.requests:
+        import httpx
+        from dotenv import dotenv_values
+
+        if (
+            options.call
+            or options.api_only
+            or not re.fullmatch(r"run_[A-Za-z0-9_-]+", options.ended_run or "")
+        ):
+            parser.error("--requests requires --ended-run RUN_ID and runs alone")
+        url = httpx.URL(base)
+        if url.scheme != "https" and url.host not in {"localhost", "127.0.0.1", "::1"}:
+            parser.error("--requests requires HTTPS outside localhost")
+        env = dotenv_values(Path(__file__).resolve().parents[1] / ".env", interpolate=False)
+        secret = (env.get("REACHABLE_PHONE_SECRET") or os.getenv("REACHABLE_PHONE_SECRET", "")).strip()
+        if not secret:
+            parser.error("missing REACHABLE_PHONE_SECRET")
+        with httpx.Client(base_url=base, timeout=30) as client:
+            raise SystemExit(request_checks(client, options.ended_run, secret))
+    if options.ended_run:
+        parser.error("--ended-run requires --requests")
     checks: list[tuple[str, Callable[[str], str]]] = [("health", health)]
     if not options.api_only:
         checks.append(("replay", replay))

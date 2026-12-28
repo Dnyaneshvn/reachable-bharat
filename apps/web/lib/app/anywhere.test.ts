@@ -95,7 +95,7 @@ test("Real shops: the wording above the list, exactly, and the OpenStreetMap cre
   const area = readArea(fixture("area-sarasvatipuram"))!;
   const out = text(html(createElement(RealAsk, { shops: area.real, onDemo() {}, place: "Sarasvatipuram", t: en })));
   // What a shop can be asked comes first, before the list.
-  expect(out.startsWith("Real calls are by invite")).toBe(true);
+  expect(out.startsWith("Real calls are invite-only")).toBe(true);
   expect(out.indexOf("Try the demo in Sarasvatipuram")).toBeLessThan(out.indexOf("Murugan Medicals"));
   expect(out).toContain("Murugan Medicals Chemist about 0.5 km");
   expect(out).toContain("© OpenStreetMap contributors");
@@ -108,7 +108,8 @@ test("uninvited visitors can request access or try the demo", () => {
   const props = { wanted: { text: "drill", limits: NO_LIMITS, speaks: "kn" }, onChange() {}, onFind() {}, problem: null, recordings: [], town, choice: true, onWatch() {}, t: en };
   const real = html(createElement(Ask, { ...props, real: { shops: area.real, onDemo() {} } }));
   expect(real).not.toContain("Ask this shop");
-  expect(real).toContain("Request real calls");
+  expect(real).toContain("Join the waitlist");
+  expect(real).toContain('href="/waitlist"');
   expect(text(real)).toContain("Try the demo in Sarasvatipuram");
   // No search form: no field, no price, day or distance, no call language, no Find it.
   for (const gone of ["<form", "<input", "<textarea", "What do you need?", "Any price", "within 5 km", "Call the shops in", "Calls in Kannada", "Find it"]) expect(real).not.toContain(gone);

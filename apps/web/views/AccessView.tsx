@@ -6,7 +6,7 @@ import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
-import { accessToken, readAccess } from "@/lib/live/access.ts";
+import { accessToken, clearAccess, readAccess } from "@/lib/live/access.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
 import css from "./RequestView.module.css";
 
@@ -32,6 +32,7 @@ export function AccessView({ id }: { id: string }) {
         try {
           const next = await readAccess(id, key, current);
           if (!current()) return;
+          if (next.status !== "waiting") clearAccess(id, key);
           setState(next);
           if (next.status !== "waiting") return;
         } catch (error) {
@@ -51,7 +52,7 @@ export function AccessView({ id }: { id: string }) {
   return <main className={css.page}>
     <header className={css.top}><Logo name={t("brand")} /><LangSwitch setLang={setLang} t={t} /></header>
     <section className={`${css.sheet} ${css.join}`} aria-live="polite">
-      <p className={css.kicker}>{t("access.ask")}</p>
+      <p className={css.kicker}>{t("access.title")}</p>
       <h1 className={css.item}>{state.status === "approved" ? t("access.approved", { limit: state.limit })
         : state.status === "invalid" ? t("join.invalid") : state.status === "offline" ? t("rs.offline")
         : state.status === "loading" ? t("rs.loading") : state.status === "missing" ? t("rs.nokey")

@@ -85,4 +85,4 @@
 .ask .where [data-picker] { top: auto; bottom: 100%; left: 0; border-top: 1px solid var(--hair); border-bottom: 1.5px solid var(--sodium); }
 .allowance { color: var(--sodium); font-size: var(--text-small); margin-bottom: var(--space-2); }
 
-.realAsk > button { margin-top: var(--space-2); }
+.realAsk > a { margin-top: var(--space-2); }

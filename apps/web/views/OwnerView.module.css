@@ -50,3 +50,10 @@
 .access { margin-block: var(--space-4) var(--space-5); padding-block: var(--space-4); border-block: 1px solid var(--hair); overflow-wrap: anywhere; }
 .access article { margin-top: var(--space-4); }
 .access .act > * { flex: 1 1 12rem; padding-inline: var(--space-3); font-size: var(--text-body); }
+.approved { margin-top: var(--space-4); color: var(--ink-2); }
+.approved summary { cursor: pointer; color: var(--ink-1); }
+.approved p { margin-top: var(--space-2); }
+.access .once { grid-template-columns: minmax(0, 1fr); }
+.access .once textarea { min-height: 8rem; font: inherit; }
+.inviteLink { font: 400 .875rem / 1.55 var(--font-mono); user-select: all; overflow-wrap: anywhere; color: var(--ink-1); }
+.access .once .small { color: var(--ink-2); }

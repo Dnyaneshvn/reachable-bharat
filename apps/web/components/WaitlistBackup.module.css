@@ -1,0 +1,2 @@
+.notice { position: fixed; z-index: 100; inset: auto 16px 20px; max-width: 36rem; margin: auto; display: flex; align-items: center; gap: 20px; padding: 16px; color: var(--ink-1); background: var(--ink-800); border-top: 2px solid var(--sodium); box-shadow: 0 8px 22px #14110fc0; }
+.notice button { min-height: 44px; color: var(--sodium); text-decoration: underline; }

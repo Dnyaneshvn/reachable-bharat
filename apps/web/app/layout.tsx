@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { color, tokensCss } from "@/lib/tokens.ts";
+import { WaitlistBackup } from "@/components/WaitlistBackup.tsx";
 import "./globals.css";
 
 const description = "Reachable phones the shops near you, in their language, and asks for what you need.";
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
-      <body>{children}</body>
+      <body>{children}<WaitlistBackup /></body>
     </html>
   );
 }

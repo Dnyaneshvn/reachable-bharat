@@ -103,8 +103,7 @@ export function Panel({ folded, onFold, phone, onNew, onOpen, onRecord, onWatch,
             {t("settings")}
           </button>
           {setting && <SettingsPanel {...settings} t={t} />}
-          {/* Signing in for real calls comes later. The room for it is kept, and nothing is in it yet. */}
-          <div className={css.account} />
+          <Link className={css.settingsOpen} href="/waitlist">{t("access.title")}</Link>
         </div>
       </nav>
     </>

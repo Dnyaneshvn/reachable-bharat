@@ -683,23 +683,32 @@ routes below. Missing, wrong and expired credentials give the same 404. Keep the
 - `GET /api/owner/requests` adds `search_id` (nullable) to each request and a top-level `searches` array
   with the same search shape plus `invite_label`. Invite creation now accepts 1–30 calls per day.
 
-## Requesting real-call access (migration 9)
+## Real-call waitlist (migrations 9 and 10)
 
 The demo remains public. Both new single-shop requests and real searches require a valid active
 `X-Reachable-Invite`. Otherwise the response is 403 `invite_required` with “Real calls are by invite.
 Ask for access and we'll let you know on your status page.” Existing request status and referral links
 still use their original request token. Owners can still approve earlier waiting requests.
 
-- `POST /api/access` takes `{name, email, note?, consent: true}`. Name is 1–80 characters, note at most
+- `POST /api/access` takes `{name, email, note?, place?, consent: true}`. Name is 1–80 characters,
+  optional place is trimmed to remove surrounding whitespace and limited to 80 characters, note at most
   300. Consent must be the boolean true. One request per lower-cased email, two per address and 50
   total per IST day. Errors include 400 `no_consent`, 400 `invalid_email` and 429 `daily_cap`.
-  The 201 reply is `{id, status_url: "/access/<id>#t=<token>", token}` once. Keep the original link.
+  The 201 reply is `{id, status_url: "/access/<id>#t=<token>", token, position}` once. Keep the original link.
+  Position is the number already waiting plus one at submission. It does not track subsequent decisions.
 - `GET /api/access/{id}` with `X-Request-Token` returns `{status, message}`. Status is `waiting`,
   `approved` or `declined`. Approval also returns `{invite_token, kind, per_day}` on each authenticated
   read. Keep this status link private. Verify the invite through `GET /api/invites/me` before saving it. A wrong or missing token gives 404.
-- `GET /api/owner/access` returns `{requests: [{id, name, note, created_at, status}]}`, waiting first,
-  newest first within each group. No email, tokens or hashes appear.
+- `GET /api/owner/access` returns `{requests: [{id, name, note, place, created_at, status}]}`, waiting first,
+  newest first within each group. Missing place is null. Approved rows also include `approved_at` and
+  `invite_label`. No email, tokens or hashes appear.
 - `POST /api/owner/access/{id}/approve` takes `{"category":"tester"}` (person, 5/day) or
   `{"category":"real_search"}` (reviewers, 21/day). The invite label is the supplied name.
-  `POST /api/owner/access/{id}/decline` needs no body. Both require the usual owner bearer key,
-  return `{id, status}` and give 409 `not_waiting` on a repeat decision.
+  Only the successful approval returns `{id, status: "approved", invite_link: "/join#i=<token>", email,
+  name, kind, per_day}`. The owner sends this link personally. No automated email is sent.
+  `POST /api/owner/access/{id}/decline` needs no body and returns `{id, status: "declined"}`.
+  Both require the owner bearer key. Repeat decisions give 409 `not_waiting` without contact or link.
+
+Apply migration 10 before deploying. Set a stable `REACHABLE_WAITLIST_SECRET` (at least 24 characters)
+before approving entries, or the owner key is used. Changing the effective key prevents device recovery
+of invites issued under it. Issued links and older migration 9 approvals remain valid.

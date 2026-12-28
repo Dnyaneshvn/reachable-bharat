@@ -31,18 +31,36 @@ def test_grant(
     assert client.post(url + "/approve", headers=OWNED, json={"category": "free"}).status_code == 400
     listing = client.get("/api/owner/access", headers=OWNED)
     [entry] = listing.json()["requests"]
-    assert set(entry) == {"name", "note", "id", "created_at", "status"}
+    assert set(entry) == {"name", "note", "place", "id", "created_at", "status"}
     assert "example.com" not in listing.text.lower() and row["token"] not in listing.text
     assert entry["name"] == "Asha" and entry["note"] == "A drill"
     result = client.post(url + "/approve", headers=OWNED, json={"category": category})
-    assert result.json() == {"id": row["id"], "status": "approved"}
-    assert client.post(url + "/approve", headers=OWNED, json={"category": category}).status_code == 409
+    assert result.status_code == 200 and "no-store" in result.headers["Cache-Control"]
+    repeat = client.post(url + "/approve", headers=OWNED, json={"category": category})
+    assert repeat.status_code == 409 and repeat.json()["error"]["code"] == "not_waiting"
+    assert "already been approved" in repeat.json()["error"]["message"]
+    assert "invite_link" not in repeat.text and "example.com" not in repeat.text.lower()
     assert client.post(url + "/decline", headers=OWNED).status_code == 409
     status = client.get(path, headers=headers).json()
     assert status == client.get(path, headers=headers).json()
     assert (status["status"], status["kind"], status["per_day"]) == ("approved", kind, limit)
     token = status["invite_token"]
-    assert row["token"] != token and token not in result.text
+    assert row["token"] != token
+    assert result.json() == {
+        "id": row["id"],
+        "status": "approved",
+        "invite_link": f"/join#i={token}",
+        "email": "asha@example.com",
+        "name": "Asha",
+        "kind": kind,
+        "per_day": limit,
+    }
+    listing = client.get("/api/owner/access", headers=OWNED)
+    [approved] = listing.json()["requests"]
+    assert approved["approved_at"] and approved["invite_label"] == "Asha"
+    for response in (listing, repeat):
+        assert "example.com" not in response.text.lower() and token not in response.text
+        assert row["token"] not in response.text and "email" not in response.text
     data = (tmp_path / "limits.sqlite").read_bytes()
     assert token.encode() not in data and row["token"].encode() not in data
     [grant] = client.get("/api/owner/invites", headers=OWNED).json()["invites"]
@@ -63,7 +81,10 @@ def test_decline_and_daily_limits(client: TestClient) -> None:
     assert answer["status"] == "declined" and "invite_token" not in answer
     assert not client.get("/api/owner/invites", headers=OWNED).json()["invites"]
     for email, expected in [(" ASHA@example.com ", 429), ("b@example.com", 201), ("c@example.com", 429)]:
-        assert client.post("/api/access", json=BODY | {"email": email}).status_code == expected
+        reply = client.post("/api/access", json=BODY | {"email": email})
+        assert reply.status_code == expected
+        if expected == 201:
+            assert reply.json()["position"] == 1
     rows = client.get("/api/owner/access", headers=OWNED).json()["requests"]
     assert [r["status"] for r in rows] == ["waiting", "declined"]
 
@@ -72,6 +93,7 @@ def test_decline_and_daily_limits(client: TestClient) -> None:
     "data",
     [
         {},
+        {"consent": True, "place": "x" * 81},
         {"consent": "true"},
         {"consent": 1},
         {"consent": False},
@@ -98,3 +120,14 @@ def test_invite_required(client: TestClient, world: World) -> None:
             "message": "Real calls are by invite. Ask for access and we'll let you know on your status page.",
         }
     assert not world.placed and not client.get("/api/owner/requests", headers=OWNED).json()["requests"]
+
+
+def test_waitlist_position_and_place(client: TestClient) -> None:
+    first = client.post("/api/access", json=BODY | {"place": " Pune "}).json()
+    second = client.post("/api/access", json=BODY | {"email": "b@example.com"}).json()
+    assert (first["position"], second["position"]) == (1, 2)
+    rows = client.get("/api/owner/access", headers=OWNED).json()["requests"]
+    by_id = {row["id"]: row for row in rows}
+    assert by_id[first["id"]]["place"] == "Pune"
+    assert by_id[first["id"]]["note"] == BODY["note"]
+    assert by_id[second["id"]]["place"] is None

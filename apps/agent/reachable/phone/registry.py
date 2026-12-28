@@ -56,6 +56,8 @@ class Registry:
                 id text primary key, created_at text, name text, email text, note text,
                 status text default 'waiting', token_hash text, invite_hash text, invite_id text,
                 decided_at text, day text, unique(email,day))""")
+            if "place" not in {r["name"] for r in db.execute("pragma table_info(access_requests)")}:
+                db.execute("alter table access_requests add column place text")
             yield db
 
     async def add(self, invite: Invite) -> None:

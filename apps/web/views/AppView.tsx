@@ -69,6 +69,9 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const { towns, town, choose } = useTowns();
   /** Its invented shops, or the real ones there, which are only shown. */
   const [mode, setMode] = useState<Mode>("demo");
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("mode") === "real") setMode("real");
+  }, []);
   // A place chosen anywhere always has its area. A demo town has its own map and shops, and asks for the area round its
   // centre only for the real shops there.
   const around = useArea(town.place ?? (mode === "real" ? town : undefined));
@@ -277,7 +280,6 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   }), [up, home, fly, whole, start]);
   const move = (next: Town) => {
     choose(next);
-    setMode("demo");
     const speaks = next.lang.slice(0, 2);
     if (next.place || isUiLang(speaks)) setWanted((w) => ({ ...w, speaks }));
   };
