@@ -103,7 +103,7 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
   const wishFor = wish.plays && PLAYS[wish.plays];
   const watch = listed(recordings).toSorted((a, b) => Number(b.id === wishFor) - Number(a.id === wishFor));
   if (real) return (
-    <div className={css.ask}>
+    <div className={css.ask} data-real="">
       <div className={css.where}>{where}{switcher}</div>
       <RealAsk {...real} place={town.from} asking={{
         item: wanted.text.trim(), budget: wanted.limits.price, lang: `${wanted.speaks}-IN`,

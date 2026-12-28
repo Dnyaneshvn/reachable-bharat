@@ -60,7 +60,10 @@
 .instead button { min-height: 44px; color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--sodium); text-underline-offset: 6px; }
 /* Real shops: a list, not answers. No mark and no colour that could read as "has it". */
 /* Under the place line, not in the middle: there is nothing to fill in. */
+/* Over the map's own labels: a sheet of the night under the words, so they read. */
+.ask[data-real] { padding: var(--space-3) var(--space-5) var(--space-4); border: 1px solid var(--hair); background: color-mix(in srgb, var(--ink-900) 94%, transparent); }
 .realAsk { padding-top: var(--space-3); }
+@media (max-width: 759px) { .ask[data-real] { padding: var(--space-2) var(--space-4) var(--space-3); } }
 .realAsk .real { max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink-400) transparent; }
 .next { max-width: 34rem; font-size: var(--text-body); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .next b { display: block; margin-bottom: var(--space-1); font-weight: 560; color: var(--ink-1); }

@@ -10,12 +10,21 @@ if TYPE_CHECKING:
     from livekit.agents.metrics import AgentSessionUsage
 
 Side = Literal["agent", "town"]
-What = Literal["stt_s", "tts_chars", "llm_in", "llm_out", "prism_in", "mayura_chars", "dictate_s", "pages"]
+What = Literal[
+    "stt_s", "tts_chars", "llm_in", "llm_out", "prism_in", "mayura_chars", "dictate_s", "pages", "lid_chars",
+    "open_llm_rupees",
+]  # fmt: skip
 
 # List prices on pay as you go (docs.sarvam.ai pricing page, 2026-12-25 and 26). Cached input counts in full.
 RUPEES: dict[What, float] = {
     "stt_s": 0.49 / 60, "tts_chars": 2 / 1e3, "llm_in": 10 / 1e6, "llm_out": 25 / 1e6, "prism_in": 4 / 1e6,
     "mayura_chars": 2 / 1e3, "dictate_s": 0.5 / 60, "pages": 0.5,
+    # Language identification, `/text-lid`: ₹0.35 per 1,000 characters (pricing page, 2026-12-26).
+    "lid_chars": 0.35 / 1e3,
+    # Token Factory's open models are priced per model (`tokenfactory.PRICES`), so the ledger adds them
+    # in rupees. 105B's own tokens stay `llm_in` and `llm_out`; LiveKit counts only the session's own LLM, so
+    # a backup reply is never in those too.
+    "open_llm_rupees": 1.0,
 }  # fmt: skip
 
 

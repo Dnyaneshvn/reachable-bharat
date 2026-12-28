@@ -24,6 +24,7 @@ from reachable.call import prompt
 from reachable.demo_town.town import HOME
 from reachable.events import LeadAdded, Place
 from reachable.phone import guard, voice_agents
+from reachable.phone.registry import Registry
 from reachable.phone.run import CALL, LEAD, SHOP, NeedsPlace, PhoneRun, judge_call, lock, turns_of
 from reachable.search.plan import name_item
 from reachable.spoken import NAME, Spoken
@@ -109,12 +110,22 @@ Owner = Annotated[None, Depends(the_owner)]
 class Callee:
     """Who is rung. The owner's own phone, or a real shop a buyer asked for (`reachable.requests`)."""
 
-    number: str  # as typed or stored; checked against the allowlist here, whoever calls
+    number: str
+    from_osm: bool = False
+    invite_id: str | None = None
     name: str = "Your phone"
     shop_id: str = SHOP
     place: dict[str, Any] | None = None  # the shop's, if known
     origin: dict[str, Any] | None = None  # where the buyer is; Phaltan for the owner's test calls
     intro: str | None = None  # the first sentence, if not `prompt.disclosure`
+
+
+REFUSALS = {
+    "recent": "This shop was called this week.",
+    "stopped": "This shop asked not to be called.",
+    "invite_off": "This invite has been switched off.",
+    "invite_cap": "No more calls on this invite today.",
+}
 
 
 async def start_call(
@@ -128,54 +139,74 @@ async def start_call(
 ) -> dict[str, Any]:
     """Every guard, then the run and the call. The only way a phone is rung."""
     try:
-        national = guard.allowed_number(callee.number)
+        national = guard.allowed_number(callee.number, from_osm=callee.from_osm)
         config = guard.voice_agents()
     except guard.Refused as refused:
         status = {"real_calls_off": 503, "not_configured": 503, "invalid_number": 400}.get(refused.code, 403)
         raise PhoneError(status, refused.code, str(refused)) from refused
     run_id = f"run_{secrets.token_urlsafe(12)}"
-    most = guard.calls_per_day()
-    quota = Quota("phone", most, _midnight(), most, _midnight())
-    try:
-        await store.reserve(quota, visitor, run_id)
-    except DailyLimit as limit:
-        raise PhoneError(429, "daily_cap", "No more calls to phones today.") from limit
     intro = callee.intro or prompt.disclosure(lang)
     async with client() as http:
         brief = Brief(lang=lang, item=await name_item(item, lang, http, Meter()), budget_inr=budget_inr)
-        await store.open_run(run_id, "phone")
-        run = PhoneRun(store, run_id, [])
-        origin = callee.origin or {"name": HOME.name, "lat": HOME.lat, "lng": HOME.lng}
-        masked = guard.masked(national)
-        run.log.emit("run.started", buyer_lang=lang, origin=origin)
-        run.log.emit("brief.set", item=brief.item, must_have=[], budget_inr=brief.budget_inr,
-                     area={**origin, "radius_km": 1}, source="text")  # fmt: skip
-        shop = {
-            "id": callee.shop_id,
-            "name": callee.name,
-            "place": callee.place or origin,
-            "phone_masked": masked,
-        }
-        run.log.emit("lead.added", lead_id=LEAD, shop=shop, source="buyer")
-        run.log.emit("call.started", call_id=CALL, lead_id=LEAD, attempt=1)
-        run.log.emit("call.status", call_id=CALL, status="dialing")
-        await run.save()
-        variables = {
-            "run_id": run_id, "item": brief.item, "budget": str(brief.budget_inr or ""),
-            "language": NAME[lang], "intro": intro,
-        }  # fmt: skip
+        registry = Registry(store)
+        day, most = _midnight(), guard.calls_per_day()
+        if not guard.real_calls_on():
+            raise PhoneError(503, "real_calls_off", "Real calls are switched off.")
+        reason = await registry.claim(run_id, national, callee.from_osm, callee.invite_id, day)
+        if reason != "ok":
+            raise PhoneError(409, reason, REFUSALS[reason])
+        try:
+            await store.reserve(Quota("phone", most, day, most, day), visitor, run_id)
+        except DailyLimit as limit:
+            await registry.release(run_id)
+            raise PhoneError(429, "daily_cap", "No more real calls today.") from limit
+        except Exception:
+            await registry.release(run_id)
+            raise
+        try:
+            await store.open_run(run_id, "phone")
+            run = PhoneRun(store, run_id, [])
+            origin = callee.origin or {"name": HOME.name, "lat": HOME.lat, "lng": HOME.lng}
+            masked = guard.masked(national)
+            run.log.emit("run.started", buyer_lang=lang, origin=origin)
+            run.log.emit("brief.set", item=brief.item, must_have=[], budget_inr=brief.budget_inr,
+                         area={**origin, "radius_km": 1}, source="text")  # fmt: skip
+            shop = {
+                "id": callee.shop_id,
+                "name": callee.name,
+                "place": callee.place or origin,
+                "phone_masked": masked,
+            }
+            run.log.emit("lead.added", lead_id=LEAD, shop=shop, source="buyer")
+            run.log.emit("call.started", call_id=CALL, lead_id=LEAD, attempt=1)
+            run.log.emit("call.status", call_id=CALL, status="dialing")
+            await run.save()
+            variables = {
+                "run_id": run_id, "item": brief.item, "budget": str(brief.budget_inr or ""),
+                "language": NAME[lang], "intro": intro,
+            }  # fmt: skip
+        except Exception:
+            await registry.release(run_id)
+            await store.give_back(run_id)
+            raise
         try:
             attempt = await voice_agents.place_call(
                 http, config, national, lang, variables,
                 {"run_id": run_id, "token": guard.run_token(run_id)}, intro,
             )  # fmt: skip
         except voice_agents.NotPlaced as error:
+            await registry.release(run_id)
+            await store.give_back(run_id)
             async with lock(run_id):
                 run.finish("failed", [], None)
                 run.close()
                 await run.save()
-            await store.give_back(run_id)  # it didn't ring, so it doesn't count
             raise PhoneError(502, "call_failed", str(error)) from error
+    if callee.invite_id:
+        try:
+            await registry.mark(callee.invite_id, off=False)
+        except Exception:
+            logger.warning("Could not update last use for %s", run_id)
     return {"run_id": run_id, "attempt_id": attempt, "phone_masked": masked,
             "max_duration_s": guard.call_seconds()}  # fmt: skip
 
@@ -213,6 +244,20 @@ def _stop_now(run: PhoneRun) -> str | None:
     if run.call_over or run.seconds_since_placed() > guard.call_seconds() + 30:  # 30 s of ringing
         return "The time for this call is up. Thank them, say goodbye and end the call now."
     return None
+
+
+@router.post("/stop")
+async def stop_calls(_: Trusted, store: Runs, body: FromCall) -> dict[str, str]:
+    async with lock(body.run_id):
+        run = await _open(store, body.run_id)
+        if stop := _stop_now(run):
+            return {"say": stop}
+        registry = Registry(store)
+        hashed = await registry.number_for(body.run_id)
+        if not hashed:
+            raise PhoneError(404, "not_found", "No number for this call.")
+        await registry.stop(hashed, "on_call")
+    return {"say": "Sorry for the trouble. We won't call you again. Say goodbye and end the call."}
 
 
 @router.post("/brief")

@@ -72,6 +72,8 @@ interface Props {
   onRecord?(): void;
   /** How long it takes, and the offer to say when it's done: a live search only. */
   tell?: ReactNode;
+  /** The result's way on, when it isn't another search. */
+  again?: string | undefined;
   t: Translate;
 }
 
@@ -79,7 +81,7 @@ interface Props {
  * A search on one page of the notebook. Every shop is a line on the same thread: the plan is the lines, a call opens one
  * of them, and the question stands where the thread stops. Only the result is a new page.
  */
-export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, tell, t }: Props) {
+export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, tell, again, t }: Props) {
   const { state, hitch } = run;
   if (stage === "reading") return <div className={css.reading} data-focus="" tabIndex={-1}><Pausing>{t("app.reading")}</Pausing></div>;
   if (stage === "asking" && run.asking) return (
@@ -88,7 +90,7 @@ export function RunPage({ run, stage, honest, onChange, onAgain, onRecord, tell,
       {hitch && <p role="alert" className={css.hitch}>{hitch}</p>}
     </>
   );
-  if (stage === "result") return <Result {...{ state, onAgain, onRecord, t }} shown={run.shown} voices={run.voices} honest={honest.result} />;
+  if (stage === "result") return <Result {...{ state, onAgain, onRecord, again, t }} shown={run.shown} voices={run.voices} honest={honest.result} />;
   return (
     <section className={css.run} data-stage={stage}>
       <Brief state={state} small={stage !== "plan"} honest={honest.live} tell={tell} t={t} />
@@ -281,7 +283,7 @@ function Outcome({ state, voices, shown, onRecord, t }: { state: RunState; voice
   );
 }
 
-function Result({ state, voices, shown, honest, onAgain, onRecord, t }: { state: RunState; voices?: Voices | null | undefined; shown: ShownChoice; honest: string; onAgain(): void; onRecord?: (() => void) | undefined; t: Translate }) {
+function Result({ state, voices, shown, honest, onAgain, onRecord, again, t }: { state: RunState; voices?: Voices | null | undefined; shown: ShownChoice; honest: string; onAgain(): void; onRecord?: (() => void) | undefined; again?: string | undefined; t: Translate }) {
   const all = leads(state);
   const called = all.filter((l) => state.calls.some((c) => c.lead_id === l.lead_id));
   // Found is within the limit. A shop that has it for more is told as that, in amber, never as found.
@@ -305,7 +307,7 @@ function Result({ state, voices, shown, honest, onAgain, onRecord, t }: { state:
     <div className={css.end}>
       <p className={css.honest}>{honest}</p>
       {translated && shown.as !== "original" && <p className={css.honest}>{t("shown.credit")}</p>}
-      <div className={css.act}><Button onClick={onAgain}>{t("app.again")}</Button></div>
+      <div className={css.act}><Button onClick={onAgain}>{again ?? t("app.again")}</Button></div>
     </div>
   );
   return (

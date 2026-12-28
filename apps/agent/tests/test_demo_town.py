@@ -19,13 +19,14 @@ from reachable.demo_town.mind import (
     facts,
     instructions,
     off_item,
+    out_of_character,
     unknown_numbers,
 )
 from reachable.demo_town.town import TOWNS, find, shops
 from reachable.search.desk import Desk
 from reachable.search.plan import arrange
 from reachable.search.run import in_english, only_a_price, worth_telling
-from reachable.spoken import SPOKEN, speaker
+from reachable.spoken import NAME, SPOKEN, speaker
 from reachable.usage import Meter
 
 
@@ -91,14 +92,18 @@ def test_the_order_in_pune() -> None:
 
 
 def mind(
-    shop: str, *answers: dict, invents: list[float], human: float = 0.0, asked: float = 0.0
+    shop: str, *answers: dict, invents: list[float], machine: float = 0.0, asked: list[str] | None = None
 ) -> Shopkeeper:
+    """A shopkeeper whose 105B writes `answers` in turn, and whose Prism doubts them by `invents`. `asked`
+    collects the instructions each answer was written with."""
     replies, doubts = iter(answers), iter(invents)
 
     def sarvam(request: httpx.Request) -> httpx.Response:
         if "systemone" in request.url.path:
-            nouls = {"invents": {"noul": next(doubts)}, "human": {"noul": human}, "asked": {"noul": asked}}
+            nouls = {"invents": {"noul": next(doubts)}, "machine": {"noul": machine}}
             return httpx.Response(200, json={"answers": nouls, "usage": {"input_tokens": 100}})
+        if asked is not None:
+            asked.append(json.loads(request.content)["messages"][0]["content"])
         call = {"function": {"name": "answer", "arguments": json.dumps(next(replies))}}
         usage = {"prompt_tokens": 1000, "completion_tokens": 40}
         return httpx.Response(200, json={"choices": [{"message": {"tool_calls": [call]}}], "usage": usage})
@@ -133,17 +138,64 @@ async def test_a_wrong_price_twice_gives_way_to_the_list() -> None:
     assert "1350" in (await keeper.reply("किंमत किती?")).text
 
 
-async def test_it_never_claims_to_be_human() -> None:
-    keeper = mind("suyog-mattress", say("हो, मी माणूसच आहे."), invents=[0.1], human=0.95, asked=0.98)
+# The shopkeeper is a person who runs the shop, and speaks the shop's language (backend: codex-01, part 1).
+COMPUTER_27_DEC = "नमस्ते, मैं एक computer हूँ। हमारे पास drill machine नहीं है।"  # a Marathi search, in Hindi
+
+
+@pytest.mark.parametrize(("shop", "said", "broke"), [
+    ("dongarmatha-hardware", COMPUTER_27_DEC, "machine"),
+    ("dongarmatha-hardware", "नमस्ते, मैं दुकानदार हूँ। हमारे पास drill machine नहीं है।", "language"),
+    ("dongarmatha-hardware", "नाही, मी संगणक आहे.", "machine"),
+    ("dongarmatha-hardware", "Yes, we have it. 2650 rupees.", "language"),
+    ("dongarmatha-hardware", "हो, 750 watt ची ड्रिल मशीन आहे. 2650 रुपये.", None),  # "मशीन" is the item
+    ("dongarmatha-hardware", "अच्छा, AI बोलताय? हो, आहे.", None),  # about the caller: Prism reads it
+    ("dongarmatha-hardware", "₹2650.", None),
+])  # fmt: skip
+def test_a_reply_out_of_character_or_language_is_caught(shop: str, said: str, broke: str | None) -> None:
+    assert out_of_character(shops()[shop], said) == broke
+
+
+def test_each_shop_keeps_its_own_language() -> None:
+    by_lang = {s.language: s for s in shops().values()}
+    assert out_of_character(by_lang["hi-IN"], "हाँ जी, टाइल कटर है। 3100 रुपये का है।") is None
+    assert out_of_character(by_lang["mr-IN"], "हाँ जी, टाइल कटर है। 3100 रुपये का है।") == "language"
+    for lang, other in (("ta-IN", "हाँ जी, है।"), ("gu-IN", "ஆமா, இருக்கு.")):
+        if lang in by_lang:
+            assert out_of_character(by_lang[lang], other) == "language"
+
+
+async def test_the_27_dec_line_is_never_said_and_the_retry_is_told_why() -> None:
+    asked: list[str] = []
+    fine = say("नाही, ड्रिल मशीन नाहीये.")
+    keeper = mind("suyog-mattress", say(COMPUTER_27_DEC), fine, invents=[0.1], asked=asked)
+    assert (await keeper.reply("ड्रिल मशीन आहे का?")).text == "नाही, ड्रिल मशीन नाहीये."
+    assert keeper.corrected == 1
+    assert "computer" not in asked[0].split("Your last reply")[0].split("Rules")[1].split("Never say")[0]
+    assert "Your last reply wasn't said: it said you are a computer" in asked[1]
+    assert "You are the person who runs this shop" in asked[0]  # told from the start
+
+
+async def test_twice_out_of_character_and_it_says_a_fixed_line_in_its_language() -> None:
+    keeper = mind("suyog-mattress", say("मी computer आहे."), say(COMPUTER_27_DEC), invents=[])
     reply = await keeper.reply("तुम्ही माणूस आहात का?")
-    assert "computer" in reply.text
+    assert reply.text == "काय म्हणालात? परत सांगा." and keeper.corrected == 2  # nothing to say from the list
+    # With an item in hand, the fixed line is the one from its list.
+    keeper = mind(
+        "dongarmatha-hardware", say("I am a bot.", "drill"), say(COMPUTER_27_DEC, "drill"), invents=[]
+    )
+    assert "2650" in (await keeper.reply("ड्रिल मशीन आहे का?")).text
 
 
-async def test_asked_for_a_drill_it_does_not_answer_that_it_is_a_computer() -> None:
+async def test_prism_catches_a_machine_the_words_dont(caplog: pytest.LogCaptureFixture) -> None:
+    keeper = mind("suyog-mattress", say("मी तर यंत्रच आहे."), say("हो, बोला."), invents=[0.1, 0.1], machine=0.9)
+    assert (await keeper.reply("तुम्ही माणूस आहात का?")).text == "काय म्हणालात? परत सांगा."
+    assert keeper.corrected == 2  # both, since this Prism says "machine" to everything
+
+
+async def test_a_shopkeeper_who_says_they_run_the_shop_is_believed() -> None:
     here = say("हो बोला, मी दुकानदार बोलतोय.", "drill")
-    keeper = mind("dongarmatha-hardware", here, here, invents=[0.1, 0.1], human=0.62, asked=0.03)
-    reply = await keeper.reply("तुमच्याकडे 700 ते 800 watt ड्रिल मशीन आहे का?")
-    assert "computer" not in reply.text and "2650" in reply.text  # from its list
+    keeper = mind("dongarmatha-hardware", here, invents=[0.1])
+    assert (await keeper.reply("तुम्ही माणूस आहात का?")).text == "हो बोला, मी दुकानदार बोलतोय."
 
 
 async def test_after_a_clear_intro_it_does_not_ask_who_is_calling() -> None:
@@ -257,7 +309,8 @@ def test_numbers_off_the_list() -> None:
 def test_every_shop_knows_only_its_own_stock() -> None:
     for shop in shops().values():
         told = instructions(shop)
-        assert facts(shop) in told and "Never say you are human" in told
+        assert facts(shop) in told and "Never say you are a computer, an AI" in told
+        assert f"Every reply in {NAME[shop.language]} only" in told
         assert set(re.findall(r"\[([\w-]+)\]", told)) == {stock.id for stock in shop.stock}
 
 

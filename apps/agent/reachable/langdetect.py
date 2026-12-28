@@ -32,7 +32,7 @@ from reachable import settings
 from reachable.call.language import DEVANAGARI, SCRIPT_LANGUAGE, SUPPORTED, is_english, scripts
 from reachable.events import Lang
 from reachable.spoken import NAME
-from reachable.usage import RUPEES, Meter
+from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.langdetect")
 
@@ -130,9 +130,8 @@ async def identify(client: httpx.AsyncClient, text: str, *, meter: Meter | None 
         timeout=4,
     )
     response.raise_for_status()
-    # Counted only once `usage.py` prices it, so that a report never holds a cost it can't add up.
-    if meter is not None and "lid_chars" in RUPEES:
-        meter.add("agent", "lid_chars", len(text))  # type: ignore[arg-type]
+    if meter is not None:
+        meter.add("agent", "lid_chars", len(text))
     body = response.json()
     lang = "od-IN" if body.get("language_code") == "or-IN" else body.get("language_code")
     return Identified(

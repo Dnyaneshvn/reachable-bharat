@@ -159,16 +159,18 @@ def test_the_backup_llm_points_at_token_factory() -> None:
     assert str(made._client.base_url).rstrip("/") == "https://api.sarvam.ai/v2"
 
 
-def test_the_ledger_adds_open_models_to_the_meter_once_it_is_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_ledger_adds_open_models_to_the_meter_at_their_price() -> None:
     from reachable import usage
 
     meter = usage.Meter()
-    Ledger(meter, "town").add(Answer("gemma4", 0.3, 1000, 40))
-    assert meter.rupees("town") == 0  # not priced yet: nothing added
-    monkeypatch.setitem(usage.RUPEES, "open_llm_rupees", 1.0)  # type: ignore[arg-type]
     ledger = Ledger(meter, "town")
-    ledger.add(Answer("gemma4", 0.3, 1000, 40))
+    ledger.add(Answer("gemma4", 0.3, 1000, 40))  # ₹35 and ₹90 per million
+    assert meter.used["town"]["open_llm_rupees"] == pytest.approx(0.0386)
     assert meter.rupees("town") == pytest.approx(0.0386)
     ledger.add(Answer("sarvam-105b", 0.3, 1000, 40))  # as `sarvam.ask_json` counts it
     assert meter.used["town"]["llm_in"] == 1000
     assert meter.rupees("town") == pytest.approx(0.0386 + 0.011)
+    # A backup reply in a call: its tokens only as gemma4's, since the session counts 105B's alone.
+    call = usage.Meter()
+    Ledger(call).add(Answer("gemma4", 2.4, 1450, 20, backup=True, reason="slow", wait=0.2))
+    assert dict(call.used["agent"]) == {"open_llm_rupees": pytest.approx(0.05255)}

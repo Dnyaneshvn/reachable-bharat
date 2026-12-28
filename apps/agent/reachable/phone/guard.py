@@ -60,14 +60,14 @@ def allowlist() -> set[str]:
     return {n for n in found if n}
 
 
-def allowed_number(typed: str) -> str:
+def allowed_number(typed: str, *, from_osm: bool = False) -> str:
     """The ten digits, if this number may be called. Refuses all others, and says nothing about the list."""
     if not real_calls_on():
         raise Refused("real_calls_off", "Real calls are switched off.")
     national = normalise_phone(typed)
     if national is None:
         raise Refused("invalid_number", "That isn't a whole Indian phone number.")
-    if national not in allowlist():
+    if not from_osm and national not in allowlist():
         raise Refused("number_not_allowed", "That number can't be called.")
     return national
 

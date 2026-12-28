@@ -542,5 +542,18 @@
   "owner.err.call_failed": "Voice Agents didn't take the call.",
   "owner.err.needs_place": "Choose where that shop is first.",
   "owner.err.already_answered": "That was already answered.",
-  "owner.err.offline": "Couldn't reach Reachable right now. Try again."
+  "owner.err.offline": "Couldn't reach Reachable right now. Try again.",
+  "ref.kicker": "A shopkeeper sent us to another shop",
+  "ref.heard": "(heard as “{heard}”)",
+  "ref.unknown": "We don't know where it is yet. Say where with “Not this place”.",
+  "ref.yes": "Yes, call them",
+  "ref.fix": "Not this place",
+  "ref.decline": "No",
+  "ref.which": "Where is it?",
+  "ref.typed": "Somewhere else: type the place",
+  "ref.there": "Yes, call them there",
+  "ref.nobody": "Nobody is called until you answer, and then only once the owner approves.",
+  "ref.no": "You said no. Nobody else will be called.",
+  "ref.trouble": "Couldn't send your answer right now. Try again.",
+  "owner.list": "Back to the list"
 }

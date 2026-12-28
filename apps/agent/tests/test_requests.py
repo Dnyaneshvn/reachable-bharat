@@ -191,7 +191,7 @@ def test_a_shop_we_cant_find_is_refused_and_doesnt_count(client: TestClient, wor
 
 @pytest.mark.parametrize(("shop", "message"), [
     (AGREED, "Waiting for the owner to approve the call."),
-    (NOT_AGREED, "We'll call when this shop has agreed to be called."),  # its number isn't on the allowlist
+    (NOT_AGREED, "Waiting for the owner to approve the call."),  # its number isn't on the allowlist
     ("osm-n103", "OpenStreetMap has no phone number for this shop, so we can't call it."),  # no number at all
 ])  # fmt: skip
 def test_every_request_is_kept_and_says_honestly_what_happens(
@@ -242,7 +242,7 @@ def test_the_owner_sees_the_shop_masked_and_never_the_email(client: TestClient) 
     listed = client.get("/api/owner/requests", headers=OWNED)
     rows = listed.json()["requests"]
     assert [(r["shop"]["name"], r["shop"]["phone_masked"], r["callable"]) for r in rows] == [
-        ("Patil Tools", "+91 90••• ••007", False), ("Shinde Hardware", "+91 90••• ••001", True)]  # fmt: skip
+        ("Patil Tools", "+91 90••• ••007", True), ("Shinde Hardware", "+91 90••• ••001", True)]  # fmt: skip
     assert "@example.com" not in listed.text and "9000000001" not in listed.text
 
 
@@ -289,7 +289,6 @@ def test_approved_it_rings_with_the_recording_line_then_shows_the_result(
 
 
 @pytest.mark.parametrize(("setting", "value", "code"), [
-    ("REACHABLE_PHONE_ALLOWLIST", "9000000002", "number_not_allowed"),
     ("REACHABLE_REAL_CALLS", "off", "real_calls_off"),
 ])  # fmt: skip
 def test_approval_keeps_every_guard_and_the_request_waits(
@@ -437,7 +436,7 @@ def shop_at(osm: int, lat: float, lng: float, **tags: str) -> dict[str, Any]:
 
 NEAR_KATRAJ = [
     shop_at(201, 18.4520, 73.8600, name="Sandeep Stores", phone="9000000002"),  # sounds alike, isn't it
-    shop_at(202, 18.4600, 73.8620, name="Shinde Hardware & Paints", phone="+91 90000 00001"),
+    shop_at(202, 18.4600, 73.8620, name="Shinde Hardware & Paints", phone="+91 90000 00008"),
     shop_at(203, 18.4700, 73.8700, **{"name": "Shinde Hardware", "name:mr": "शिंदे हार्डवेअर"}),  # no number
 ]
 
@@ -491,12 +490,12 @@ def test_a_yes_to_a_referral_is_a_request_waiting_for_the_owner(client: TestClie
     assert row["shop"]["phone_masked"] != "9000000001"
     rung = client.post(f"/api/owner/requests/{made['id']}/approve", headers=OWNED)
     assert rung.status_code == 200
-    assert world.placed[-1]["user_config"]["user_phone_number"] == "+919000000001"
+    assert world.placed[-1]["user_config"]["user_phone_number"] == "+919000000008"
     status = seen(client, made["id"], made["token"]).json()
     assert status["status"] == "calling" and "email" not in status
 
 
-def test_a_referred_shop_without_a_number_or_consent_stays_waiting_and_says_why(
+def test_a_referred_shop_without_a_number_stays_waiting_and_says_why(
     client: TestClient, world: World
 ) -> None:
     world.near = [NEAR_KATRAJ[2]]  # found under its Marathi name, with no number
@@ -506,15 +505,6 @@ def test_a_referred_shop_without_a_number_or_consent_stays_waiting_and_says_why(
     assert listed(client, made["id"])["message"] == made["message"]
     refused = client.post(f"/api/owner/requests/{made['id']}/approve", headers=OWNED)
     assert refused.json()["error"]["code"] == "no_number"
-
-    world.near = [shop_at(204, 18.45, 73.86, name="Shinde Hardware", phone="9000000007")]  # not allowlisted
-    request_id, token = called_and_referred(client, email="ravi@example.com")
-    made = say(client, request_id, token, accepted=True).json()["request"]
-    assert made["message"] == "We'll call when this shop has agreed to be called."
-    placed = len(world.placed)
-    refused = client.post(f"/api/owner/requests/{made['id']}/approve", headers=OWNED)
-    assert refused.status_code == 403 and len(world.placed) == placed  # the allowlist, as for any request
-    assert seen(client, made["id"], made["token"]).json()["status"] == "waiting"
 
 
 def test_a_referred_shop_openstreetmap_doesnt_have_makes_no_request(client: TestClient, world: World) -> None:
@@ -569,3 +559,152 @@ def test_a_shop_is_known_by_its_sound_across_scripts(said: str, names: list[str]
     from reachable.requests.shops import same_shop
 
     assert same_shop(said, names) is same
+
+
+def invite_link(client: TestClient, per_day: int = 5) -> tuple[str, dict[str, str]]:
+    response = client.post(
+        "/api/owner/invites", headers=OWNED, json={"label": "Panel", "kind": "reviewers", "per_day": per_day}
+    )
+    assert response.status_code == 201
+    row = response.json()
+    return row["id"], {"X-Reachable-Invite": row["link"].split("/join#i=")[1]}
+
+
+def invited(client: TestClient, headers: dict[str, str], shop: str = NOT_AGREED) -> dict[str, Any]:
+    body = {**ask_body(), "consent": True, "shop_osm_id": shop, "lang": "en-IN"}
+    del body["email"]
+    response = client.post("/api/requests", json=body, headers=headers)
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_invited_dials_once_and_list_keeps_token_private(client: TestClient, world: World) -> None:
+    _, headers = invite_link(client)
+    assert invited(client, headers, "osm-n103")["status"] == "waiting"
+    first = invited(client, headers)
+    assert first["status"] == "calling"
+    assert listed(client, first["id"])["invite_label"] == "Panel"
+    again = invited(client, headers)
+    assert again["status"] == "waiting" and "this week" in again["message"]
+    assert len(world.placed) == 1
+    assert client.get("/api/invites/me", headers=headers).json()["left_today"] == 4
+    response = client.get("/api/owner/invites", headers=OWNED)
+    assert headers["X-Reachable-Invite"] not in response.text and "token" not in response.text
+    [row] = response.json()["invites"]
+    assert row["calls_today"] == 1 and row["last_used_at"] and row["on"]
+
+
+@pytest.mark.parametrize(
+    "rule,why",
+    [
+        ("off", "switched off"),
+        ("limit", "this invite"),
+        ("global", "real calls today"),
+        ("kill", "switched off"),
+    ],
+)
+def test_invite_waits(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch, rule: str, why: str
+) -> None:
+    invite_id, headers = invite_link(client, 1 if rule == "limit" else 5)
+    if rule == "off":
+        client.post(f"/api/owner/invites/{invite_id}/off", headers=OWNED)
+        assert not client.get("/api/invites/me", headers=headers).json()["on"]
+    elif rule == "kill":
+        monkeypatch.setenv("REACHABLE_REAL_CALLS", "off")
+    else:
+        monkeypatch.setenv("REACHABLE_PHONE_CALLS_PER_DAY", "1" if rule == "global" else "3")
+        assert invited(client, headers, AGREED)["status"] == "calling"
+    waiting = invited(client, headers)
+    assert waiting["status"] == "waiting" and why in waiting["message"]
+    assert seen(client, waiting["id"], waiting["token"]).json()["message"] == waiting["message"]
+    assert len(world.placed) == int(rule in ("global", "limit"))
+
+
+def test_owner_stop_blocks_invited_and_approval(client: TestClient, world: World) -> None:
+    request_id = ask(client).json()["id"]
+    assert client.post("/api/owner/stops", headers=OWNED, json={"request_id": request_id}).json()["ok"]
+    _, headers = invite_link(client)
+    assert not listed(client, request_id)["callable"]
+    assert "asked not" in invited(client, headers, AGREED)["message"]
+    refused = client.post(f"/api/owner/requests/{request_id}/approve", headers=OWNED)
+    assert refused.json()["error"]["code"] == "stopped" and not world.placed
+
+
+@pytest.mark.parametrize("ended", [True, False])
+def test_phone_stop_only_while_live(client: TestClient, ended: bool) -> None:
+    _, headers = invite_link(client)
+    first = invited(client, headers)
+    run_id = listed(client, first["id"])["run_id"]
+    if ended:
+        hook = {
+            "status": "no_answer",
+            "webhook_config": {"metadata": {"run_id": run_id, "token": guard.run_token(run_id)}},
+        }
+        client.post("/api/phone/ended", json=hook)
+    assert client.post("/api/phone/stop", json={"run_id": run_id}).status_code == 401
+    reply = client.post("/api/phone/stop", json={"run_id": run_id}, headers={guard.SECRET_HEADER: SECRET})
+    assert ("is up" if ended else "won't call") in reply.json()["say"]
+    assert ("this week" if ended else "asked not") in invited(client, headers)["message"]
+
+
+def test_invited_referral_inherits_invite_and_names_sender(client: TestClient, world: World) -> None:
+    world.near = NEAR_KATRAJ
+    _, headers = invite_link(client)
+    first = invited(client, headers)
+    run_id = listed(client, first["id"])["run_id"]
+    named = {"run_id": run_id, "name": "शिंदे हार्डवेअर", "place_hint": "कॅटरज"}
+    client.post("/api/phone/referral", json=named, headers={guard.SECRET_HEADER: SECRET})
+    hook = {
+        "status": "connected",
+        "duration": 30,
+        "interaction_transcript": TRANSCRIPT,
+        "webhook_config": {"metadata": {"run_id": run_id, "token": guard.run_token(run_id)}},
+    }
+    client.post("/api/phone/ended", json=hook)
+    assert listed(client, first["id"])["result"]["reached"]
+    made = say(client, first["id"], first["token"], accepted=True).json()["request"]
+    assert made["status"] == "calling"
+    opening = world.placed[-1]["app_config"]["app_overrides"]["initial_bot_message"]
+    assert "Patil Tools said you might have it." in opening
+    assert client.get("/api/invites/me", headers=headers).json()["left_today"] == 3
+
+
+def test_invite_access_and_bounds(client: TestClient) -> None:
+    body = {"kind": "person", "label": "Test"}
+    assert client.post("/api/owner/invites", json=body).status_code == 401
+    assert client.get("/api/owner/invites").status_code == 401
+    assert client.get("/api/invites/me").status_code == 404
+    for limit in (0, 11, True):
+        response = client.post("/api/owner/invites", json={**body, "per_day": limit}, headers=OWNED)
+        assert response.status_code == 400
+    assert client.post("/api/owner/invites", json=body, headers=OWNED).status_code == 201
+    assert client.get("/api/owner/invites", headers=OWNED).json()["invites"][0]["per_day"] == 5
+
+
+def test_provider_refusal_returns_both_slots(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from reachable.phone import voice_agents
+
+    async def refuse(*args: object) -> str:
+        raise voice_agents.NotPlaced("Unavailable")
+
+    _, headers = invite_link(client, 1)
+    monkeypatch.setenv("REACHABLE_PHONE_CALLS_PER_DAY", "1")
+    with monkeypatch.context() as patch:
+        patch.setattr(voice_agents, "place_call", refuse)
+        assert invited(client, headers)["status"] == "failed"
+    assert client.get("/api/invites/me", headers=headers).json()["left_today"] == 1
+    assert invited(client, headers)["status"] == "calling"
+
+
+def test_existing_file_calls_still_block_a_repeat(client: TestClient, tmp_path: Path) -> None:
+    from reachable.requests.book import FileBook
+    from reachable.store import FileStore
+
+    request_id = ask(client).json()["id"]
+    path = tmp_path / "requests" / f"{request_id}.json"
+    row = json.loads(path.read_text())
+    path.write_text(json.dumps({**row, "status": "failed", "run_id": "run_old"}))
+    FileBook(FileStore(tmp_path))
+    _, headers = invite_link(client)
+    assert "this week" in invited(client, headers, AGREED)["message"]

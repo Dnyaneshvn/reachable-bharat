@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from reachable import settings
-from reachable.usage import RUPEES, Meter, Side
+from reachable.usage import Meter, Side
 
 if TYPE_CHECKING:
     from livekit.agents import ModelSettings, llm
@@ -93,9 +93,8 @@ class Ledger:
     """Which model answered, how often, and what it cost. `report()` goes beside `Meter.report()` in the
     saved cost, so a run shows how many of its replies came from the backup.
 
-    Given a meter, an open model's cost is added to it too, at that model's price. That waits for `usage.py`
-    to price "open_llm_rupees" (at 1.0, as it is in rupees already), so a report never holds a cost it can't
-    add up. 105B's tokens go to the meter as before."""
+    Given a meter, an open model's cost is added to it too, at that model's price, as "open_llm_rupees".
+    105B's tokens go to the meter as before."""
 
     def __init__(self, meter: Meter | None = None, side: Side = "agent") -> None:
         self.answers: list[Answer] = []
@@ -108,8 +107,8 @@ class Ledger:
         elif answer.model in _SARVAM:  # zero from `Backup`, whose 105B tokens the session counts
             self._meter.add(self._side, "llm_in", answer.tokens_in)
             self._meter.add(self._side, "llm_out", answer.tokens_out)
-        elif "open_llm_rupees" in RUPEES:
-            self._meter.add(self._side, "open_llm_rupees", answer.rupees)  # type: ignore[arg-type]
+        else:
+            self._meter.add(self._side, "open_llm_rupees", answer.rupees)
         if answer.backup:
             logger.warning(
                 "%s answered instead of 105B (%s), %.2f s after giving up", answer.model, answer.reason,

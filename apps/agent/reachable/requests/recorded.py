@@ -25,5 +25,14 @@ RECORDED: dict[Spoken, str] = {
 }
 
 
-def intro_for_a_shop(lang: Spoken) -> str:
-    return f"{disclosure(lang)} {RECORDED[lang]}"
+def intro_for_a_shop(lang: Spoken, referring_shop: str | None = None) -> str:
+    intro = f"{disclosure(lang)} {RECORDED[lang]}"
+    if referring_shop:
+        clause = {
+            "en-IN": f"{referring_shop} said you might have it.",
+            "mr-IN": f"{referring_shop} मधल्या लोकांनी सांगितलं की ते तुमच्याकडे मिळू शकेल.",
+            "hi-IN": f"{referring_shop} वालों ने बताया कि शायद आपके यहाँ मिल जाए।",
+        }.get(lang)
+        if clause:
+            return f"{intro} {clause}"
+    return intro

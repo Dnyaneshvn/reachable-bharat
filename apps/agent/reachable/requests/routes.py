@@ -1,16 +1,10 @@
-"""Asking for a real shop to be rung, seeing how it went, and the owner's approval.
+"""Buyers ask for OSM shops. Invites and owner approvals share one dial path."""
 
-Anybody may ask; nobody but the owner can make the phone ring, and then only through `phone.start_call` with
-every guard it has. The buyer's email is kept for the daily limit and never shown or logged. The shop's number
-comes from OpenStreetMap through our own lookup, never from the browser, and leaves only to be rung.
-"""
-
-import hashlib
 import hmac
 import logging
 import re
 import secrets
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Header, Request
@@ -20,8 +14,9 @@ from reachable.anywhere.language import of_state
 from reachable.anywhere.osm import DETOUR
 from reachable.call.numbers import mask_phone
 from reachable.events import LeadAdded, Place
-from reachable.phone import guard
+from reachable.phone.registry import Invite, Registry, digest
 from reachable.phone.routes import (
+    REFUSALS,
     Answer,
     Callee,
     Client,
@@ -45,10 +40,9 @@ from reachable.store import DailyLimit, Quota, Store
 logger = logging.getLogger("reachable.requests")
 router = APIRouter()
 
-PER_EMAIL, PER_ADDRESS, PER_DAY = 1, 2, 50  # a day; every request still waits for the owner
+PER_EMAIL, PER_ADDRESS, PER_DAY = 1, 2, 50
 TOKEN_HEADER = "X-Request-Token"
 WAITING = "Waiting for the owner to approve the call."
-NOT_AGREED = "We'll call when this shop has agreed to be called."
 NO_NUMBER = "OpenStreetMap has no phone number for this shop, so we can't call it."
 MESSAGES = {
     "waiting": WAITING, "approved": "Calling the shop now.", "calling": "Calling the shop now.",
@@ -65,20 +59,104 @@ def the_book(request: Request) -> Book:
 Requests = Annotated[Book, Depends(the_book)]
 
 
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+def _message(found: CallRequest) -> str:
+    if found.status != "waiting":
+        return MESSAGES[found.status]
+    return found.waiting_reason or (WAITING if found.shop_phone else NO_NUMBER)
 
 
-def _callable(found: CallRequest) -> bool:
-    """Only shops that agreed: today, the numbers on the allowlist."""
-    return bool(found.shop_phone) and found.shop_phone in guard.allowlist()
+InviteHeader = Annotated[str | None, Header(alias="X-Reachable-Invite")]
 
 
-def _waiting(found: CallRequest) -> str:
-    """Honest about why it waits: no number to ring, a shop that hasn't agreed, or only the owner."""
+async def _invite(store: Store, token: str | None) -> Invite | None:
+    if not token or len(token) != 32:
+        return None
+    rows = await Registry(store).invites(token)
+    return rows[0] if rows else None
+
+
+class NewInvite(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    label: Annotated[str, Field(min_length=1, max_length=120)]
+    kind: Literal["person", "reviewers"]
+    per_day: Annotated[int, Field(strict=True, ge=1, le=10)] = 5
+
+
+@router.post("/api/owner/invites", status_code=201)
+async def create_invite(_: Owner, store: Runs, body: NewInvite) -> dict[str, str]:
+    token = secrets.token_urlsafe(24)
+    invite = Invite(
+        id=f"inv_{secrets.token_urlsafe(12)}",
+        token_hash=digest(token),
+        created_at=now().isoformat(),
+        **body.model_dump(),
+    )
+    await Registry(store).add(invite)
+    return {"id": invite.id, "link": f"/join#i={token}"}
+
+
+@router.get("/api/owner/invites")
+async def list_invites(_: Owner, store: Runs) -> dict[str, Any]:
+    registry = Registry(store)
+    counts = await registry.counts(_midnight())
+    return {
+        "invites": [
+            {
+                "id": i.id,
+                "label": i.label,
+                "kind": i.kind,
+                "per_day": i.per_day,
+                "calls_today": counts[i.id],
+                "last_used_at": i.last_used_at,
+                "on": not i.switched_off_at,
+            }
+            for i in await registry.invites()
+        ]
+    }
+
+
+@router.post("/api/owner/invites/{invite_id}/off")
+async def switch_off(_: Owner, store: Runs, invite_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"inv_[A-Za-z0-9_-]{16}", invite_id) or not await Registry(store).mark(
+        invite_id, off=True
+    ):
+        raise PhoneError(404, "not_found", "No such invite.")
+    return {"id": invite_id, "on": False}
+
+
+@router.get("/api/invites/me")
+async def me(store: Runs, visitor: Visitor, token: InviteHeader = None) -> dict[str, Any]:
+    day = _midnight()
+    try:
+        await store.reserve(Quota("invite", 100, day, None, day), visitor, None)
+    except DailyLimit as limit:
+        raise PhoneError(429, "rate_limited", "Too many invite checks today.") from limit
+    invite = await _invite(store, token)
+    if not invite:
+        raise PhoneError(404, "not_found", "No such invite.")
+    used = (await Registry(store).counts(day))[invite.id]
+    return {
+        "label": invite.label,
+        "kind": invite.kind,
+        "per_day": invite.per_day,
+        "left_today": max(0, invite.per_day - used),
+        "on": not invite.switched_off_at,
+    }
+
+
+class Stop(BaseModel):
+    request_id: str
+
+
+@router.post("/api/owner/stops")
+async def stop(_: Owner, store: Runs, book: Requests, body: Stop) -> dict[str, bool]:
+    found = await book.get(body.request_id) if REQUEST_ID.fullmatch(body.request_id) else None
+    if not found:
+        raise PhoneError(404, "not_found", "No such request.")
     if not found.shop_phone:
-        return NO_NUMBER
-    return WAITING if _callable(found) else NOT_AGREED
+        raise PhoneError(409, "no_number", NO_NUMBER)
+    await Registry(store).stop(digest(found.shop_phone), "owner")
+    return {"ok": True}
 
 
 # --- the buyer ----------------------------------------------------------------------------------------------
@@ -97,7 +175,7 @@ class Ask(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: Annotated[str, Field(min_length=1, max_length=80)]
-    email: Annotated[str, Field(min_length=3, max_length=254)]
+    email: Annotated[str, Field(min_length=3, max_length=254)] | None = None
     item: Annotated[str, Field(min_length=1, max_length=100)]
     budget_inr: Annotated[int, Field(ge=1, le=10_000_000)] | None = None
     place: Where
@@ -107,20 +185,32 @@ class Ask(BaseModel):
 
 
 @router.post("/api/requests", status_code=201)
-async def ask(store: Runs, book: Requests, visitor: Visitor, client: Client, body: Ask) -> dict[str, Any]:
+async def ask(
+    store: Runs,
+    book: Requests,
+    visitor: Visitor,
+    client: Client,
+    body: Ask,
+    invite_token: InviteHeader = None,
+) -> dict[str, Any]:
     if body.consent is not True:
         raise PhoneError(400, "no_consent", "Tick the box to agree before asking for a call.")
-    email = body.email.casefold()
-    if not _EMAIL.fullmatch(email):
+    invite = await _invite(store, invite_token)
+    email = body.email.casefold() if body.email else None
+    if (not email and not invite) or (email and not _EMAIL.fullmatch(email)):
         raise PhoneError(400, "invalid_email", "That doesn't look like an email address.")
     if not OSM_ID.fullmatch(body.shop_osm_id):
         raise PhoneError(400, "invalid_shop", "Choose a shop from the list.")
-    if await book.emails_since(email, _midnight()) >= PER_EMAIL:
+    if not invite and email and await book.emails_since(email, _midnight()) >= PER_EMAIL:
         raise PhoneError(429, "daily_cap", "One request a day for each email address.")
     request_id = f"req_{secrets.token_urlsafe(12)}"
     try:
         await store.reserve(
-            Quota("request", PER_ADDRESS, _midnight(), PER_DAY, _midnight()), visitor, request_id
+            Quota("invited", PER_DAY, _midnight(), None, _midnight())
+            if invite and not invite.switched_off_at
+            else Quota("request", PER_ADDRESS, _midnight(), PER_DAY, _midnight()),
+            visitor,
+            request_id,
         )
     except DailyLimit as limit:
         raise PhoneError(429, "daily_cap", "No more requests from here today.") from limit
@@ -144,14 +234,11 @@ async def ask(store: Runs, book: Requests, visitor: Visitor, client: Client, bod
         name=body.name, email=email, item=body.item, budget_inr=body.budget_inr, place_label=body.place.label,
         place_lat=body.place.lat, place_lng=body.place.lng, shop_osm_id=shop.osm_id, shop_name=shop.name,
         shop_address=shop.address, shop_lat=shop.lat, shop_lng=shop.lng, shop_phone=shop.phone, language=lang,
-        token_hash=_hash(token),
+        token_hash=digest(token), invite_id=invite.id if invite else None,
     )  # fmt: skip
     await book.add(found)
-    logger.info(
-        "request %s for %s: %s", request_id, shop.osm_id, "callable" if _callable(found) else "not agreed"
-    )
     return {
-        "id": request_id, "status": "waiting", "message": _waiting(found),
+        "id": request_id, **await _automatic(store, book, visitor, client, found),
         # Shown once: there is no email. In the fragment, so it never reaches a server's logs.
         "status_url": f"/request/{request_id}#t={token}", "token": token,
     }  # fmt: skip
@@ -169,12 +256,12 @@ async def status(
     if (
         found is None
         or not x_request_token
-        or not hmac.compare_digest(found.token_hash, _hash(x_request_token))
+        or not hmac.compare_digest(found.token_hash, digest(x_request_token))
     ):
         raise PhoneError(404, "not_found", "No such request.")
     if found.status == "calling" and found.run_id:
         found = await settle(store, book, found) or found  # in case the webhook's turn was missed
-    message = MESSAGES[found.status] if found.status != "waiting" else _waiting(found)
+    message = _message(found)
     answer: dict[str, Any] = {
         "id": found.id, "status": found.status, "message": message, "created_at": found.created_at,
         "expires_at": found.expires_at, "item": found.item, "budget_inr": found.budget_inr,
@@ -201,19 +288,26 @@ async def answer(
     book: Requests,
     client: Client,
     body: Answer,
+    visitor: Visitor,
     x_request_token: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    """The buyer's yes or no to the shop a shopkeeper sent us to. A yes is a new request, for the owner."""
+    """A yes creates a new request with the original invite."""
     found = await book.get(request_id) if REQUEST_ID.fullmatch(request_id) else None
     if (
         found is None
         or not x_request_token
-        or not hmac.compare_digest(found.token_hash, _hash(x_request_token))
+        or not hmac.compare_digest(found.token_hash, digest(x_request_token))
     ):
         raise PhoneError(404, "not_found", "No such request.")
     if not found.run_id:
         raise PhoneError(409, "already_answered", "No such proposal still open.")
-    return await answer_referral(store, client, found.run_id, body)
+    reply = await answer_referral(store, client, found.run_id, body)
+    made = reply.get("request")
+    if found.invite_id and made and made.get("id"):
+        child = await book.get(made["id"])
+        if child:
+            made.update(await _automatic(store, book, visitor, client, child))
+    return reply
 
 
 # --- after the call -----------------------------------------------------------------------------------------
@@ -272,7 +366,7 @@ def after_call(book: Book):  # noqa: ANN201
 
 def referred(book: Book):  # noqa: ANN201
     """For `phone.routes.REFERRED`: a yes to a referral. Finds the shop in OpenStreetMap near the place the
-    buyer confirmed and makes it a request, waiting for the owner, like any other: nobody is rung here."""
+    buyer confirmed and makes it a request, inheriting the original invite."""
 
     async def ask_for(
         store: Store, run: PhoneRun, lead: LeadAdded, place: Place, http: httpx.AsyncClient
@@ -299,13 +393,13 @@ def referred(book: Book):  # noqa: ANN201
             place_lat=source.place_lat if source else place.lat,
             place_lng=source.place_lng if source else place.lng,
             shop_osm_id=shop.osm_id, shop_name=shop.name, shop_address=shop.address, shop_lat=shop.lat,
-            shop_lng=shop.lng, shop_phone=shop.phone, language=run.lang, token_hash=_hash(token),
+            shop_lng=shop.lng, shop_phone=shop.phone, language=run.lang, token_hash=digest(token),
+            invite_id=source.invite_id if source else None,
+            referring_shop=source.shop_name if source else None,
             source="referral", referred_from=source.id if source else run.run_id,
         )  # fmt: skip
         await book.add(found)
-        why = "callable" if _callable(found) else "no number" if not shop.phone else "not agreed"
-        logger.info("referral %s from %s: %s, %s", found.id, run.run_id, shop.osm_id, why)
-        return {"id": found.id, "status": "waiting", "message": _waiting(found),
+        return {"id": found.id, "status": "waiting", "message": _message(found),
                 "shop": {"name": shop.name, "address": shop.address},
                 "status_url": f"/request/{found.id}#t={token}", "token": token}  # fmt: skip
 
@@ -316,16 +410,23 @@ def referred(book: Book):  # noqa: ANN201
 
 
 @router.get("/api/owner/requests")
-async def waiting_list(_: Owner, book: Requests) -> dict[str, Any]:
+async def waiting_list(_: Owner, book: Requests, store: Runs) -> dict[str, Any]:
     """No email, and the number masked: the owner decides by the shop, not by who asked."""
+    registry = Registry(store)
+    labels = {i.id: i.label for i in await registry.invites()}
+    rows = await book.all()
+    phones = {r.id: digest(r.shop_phone) for r in rows if r.shop_phone and r.status == "waiting"}
+    blocked = await registry.blocked(set(phones.values()))
+    reasons = {key: REFUSALS[blocked[h]] for key, h in phones.items() if h in blocked}
     return {"requests": [{
         "id": r.id, "created_at": r.created_at, "status": r.status, "name": r.name, "item": r.item,
         "budget_inr": r.budget_inr, "place": r.place_label, "language": r.language, "run_id": r.run_id,
-        "source": r.source, "referred_from": r.referred_from, "message": _waiting(r),
+        "source": r.source, "referred_from": r.referred_from, "message": reasons.get(r.id, _message(r)),
+        "invite_label": labels.get(r.invite_id), "result": r.result,
         "shop": {"osm_id": r.shop_osm_id, "name": r.shop_name, "address": r.shop_address,
                  "phone_masked": mask_phone(r.shop_phone) if r.shop_phone else None},
-        "callable": _callable(r),
-    } for r in await book.all()]}  # fmt: skip
+        "callable": r.id in phones and r.id not in reasons,
+    } for r in rows]}  # fmt: skip
 
 
 async def _owned(book: Book, request_id: str) -> CallRequest:
@@ -341,25 +442,45 @@ async def _owned(book: Book, request_id: str) -> CallRequest:
 async def approve(
     request_id: str, _: Owner, store: Runs, book: Requests, visitor: Visitor, client: Client
 ) -> dict[str, Any]:
-    found = await _owned(book, request_id)
+    return await _dial(store, book, visitor, client, await _owned(book, request_id), automatic=False)
+
+
+async def _automatic(
+    store: Store, book: Book, visitor: str, client: Client, found: CallRequest
+) -> dict[str, str]:
+    if not found.invite_id or not found.shop_phone:
+        return {"status": found.status, "message": _message(found)}
+    try:
+        await _dial(store, book, visitor, client, found, automatic=True)
+    except PhoneError:
+        found = await book.get(found.id) or found
+        return {"status": found.status, "message": _message(found)}
+    return {"status": "calling", "message": MESSAGES["calling"]}
+
+
+async def _dial(
+    store: Store, book: Book, visitor: str, client: Client, found: CallRequest, *, automatic: bool
+) -> dict[str, Any]:
     if not found.shop_phone:
         raise PhoneError(409, "no_number", "OpenStreetMap has no number for this shop.")
     if await book.move(found.id, ("waiting",), status="approved") is None:
         raise PhoneError(409, "not_waiting", "Somebody else has just answered this request.")
     callee = Callee(
+        from_osm=True, invite_id=found.invite_id if automatic else None,
         number=found.shop_phone, name=found.shop_name, shop_id=f"phone-{found.shop_osm_id}",
         place={"name": found.shop_address or found.shop_name, "lat": found.shop_lat, "lng": found.shop_lng},
         origin={"name": found.place_label, "lat": found.place_lat, "lng": found.place_lng},
-        intro=intro_for_a_shop(found.language),
+        intro=intro_for_a_shop(found.language, found.referring_shop),
     )  # fmt: skip
     try:
         placed = await start_call(
             store, visitor, client, callee, found.item, found.language, found.budget_inr
         )
     except PhoneError as refused:
-        # Not rung: a guard said no (allowlist, off, caps), so it waits; or Voice Agents refused it.
+        # Keep the reason for subsequent status checks without exposing server configuration.
         back = "failed" if refused.code == "call_failed" else "waiting"
-        await book.move(found.id, ("approved",), status=back)
+        reason = "Real calls are not set up yet." if refused.code == "not_configured" else str(refused)
+        await book.move(found.id, ("approved",), status=back, waiting_reason=reason)
         logger.info("request %s not called: %s", found.id, refused.code)
         raise
     await book.move(found.id, ("approved",), status="calling", run_id=placed["run_id"])

@@ -6,7 +6,7 @@ Do the steps in order, and test on a preview first (step 4). Live since 27 Dec 2
 | Runs on | What | Needs |
 |---|---|---|
 | Vercel | `apps/web`, and `apps/agent` as a Python function under `/api` (`vercel.json`) | All variables below |
-| Supabase | Five migrations in `apps/agent/supabase/migrations/` | — |
+| Supabase | Seven migrations in `apps/agent/supabase/migrations/` | — |
 | LiveKit Cloud | `reachable-agent start` (`apps/agent/Dockerfile`, `livekit.toml`) | `SARVAM_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 
 ## Variables
@@ -28,9 +28,10 @@ set them only to change them, and then in both places. `REACHABLE_WEB_ORIGINS` i
 
 ## 1. Supabase
 1. Create a project in **Mumbai (ap-south-1)**.
-2. SQL Editor: run `20261226120000_runs.sql`, `20261226120100_retention.sql`, `20261226150000_run_calls.sql`, `20261226190000_speak_and_photo.sql`, `20261227120000_areas.sql` and `20261228120000_call_requests.sql`, in that order,
+2. SQL Editor: run `20261226120000_runs.sql`, `20261226120100_retention.sql`, `20261226150000_run_calls.sql`, `20261226190000_speak_and_photo.sql`, `20261227120000_areas.sql`, `20261228120000_call_requests.sql` and `20261228180000_invites_and_stops.sql`, in that order,
    each once. If some are in already, run only the rest. Without the third, searches work but their sound isn't kept. Without the fourth, `/api/dictate` and `/api/photo` don't work.
    Without the fifth, `/api/places` and `/api/area` fail: their limits count `place` and `area`, which the fourth doesn't allow.
+   Run migration 7 before deploying the invite API. All real calls use its stop and dial tables.
    Without the sixth, `/api/requests` fails (no `call_requests` table, and the limit kind `request`).
 3. Check that runs get deleted: `select jobname, schedule, active from cron.job;` shows `forget-old-runs`.
 4. Settings → API Keys: copy the **secret** key (`sb_secret_…`). The project URL is under **Connect**.
@@ -96,15 +97,15 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 | Variable | Where it comes from |
 |---|---|
 | `REACHABLE_REAL_CALLS` | `on` to allow calls. Anything else, or nothing, stops them, and tells a call in progress to end. |
-| `REACHABLE_PHONE_ALLOWLIST` | The only numbers that may be rung, separated by commas |
+| `REACHABLE_PHONE_ALLOWLIST` | Comma-separated owner test phones for direct calls. Shop requests use server-side OpenStreetMap numbers. |
 | `REACHABLE_PHONE_SECRET` | 24 or more random characters: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Goes into the agent's tools. |
-| `REACHABLE_PHONE_OWNER_KEY` | Another 24 or more, made the same way and different from the secret. The only way to start a call (`Authorization: Bearer …` on `POST /api/phone/call`) until there is sign-in. Unset, nobody can. |
+| `REACHABLE_PHONE_OWNER_KEY` | Another 24 or more, made the same way and different from the secret. Use `Authorization: Bearer …` for owner endpoints and direct test calls. Existing invites work independently. |
 | `REACHABLE_VOICE_AGENTS_KEY` | Voice Agents → Settings → API Key (sent as `X-API-Key`) |
 | `REACHABLE_VOICE_AGENTS_ORG`, `_WORKSPACE` | The IDs in the outbound URL, from the dashboard |
 | `REACHABLE_VOICE_AGENTS_APP`, `_APP_VERSION` | The agent below, and its published version |
 | `REACHABLE_VOICE_AGENTS_CONNECTION`, `_FROM` | The phone connection and its number, `+91…`, as in Phone numbers: ours is rented from Sarvam (KYC done 27 Dec 2026). Kept in `.env`, not here. |
 | `REACHABLE_PUBLIC_URL` | Where Voice Agents reaches our API, `https://…`. Not `127.0.0.1`. `scripts/cowork_setup.py` takes its host from it too, and stops if it isn't `https://` plus a host and nothing after it. |
-| `REACHABLE_PHONE_CALLS_PER_DAY` | Optional, default `3`: calls a day for everybody together. A whole number from 1 to 50; anything else keeps 3. |
+| `REACHABLE_PHONE_CALLS_PER_DAY` | Set `REACHABLE_PHONE_CALLS_PER_DAY=25` for the shared IST daily cap. Default is 3. A whole number from 1 to 50; anything else keeps 3. |
 | `REACHABLE_PHONE_CALL_SECONDS` | Optional, default `120`: after this, every tool tells the agent to end the call. 1 to 600; anything else keeps 120. Set the agent's max call length in the dashboard to match: only Voice Agents can hang up. |
 
 **Two things only the dashboard can do:**
@@ -112,8 +113,7 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
   can only tell the agent: after 120 s and 30 s of ringing, every tool answers "end the call now", and a longer
   call is logged by the webhook.
 - **Recording.** The docs (read 27 Dec 2026) say every connected call is recorded, as one stereo WAV, and give
-  no switch to turn it off. Recordings are in Monitor → Call Logs; public links are off by default. Only
-  numbers on the allowlist are rung, so only the people on it are recorded. Tell them before a test call.
+  no switch to turn it off. Recordings are in Monitor → Call Logs; public links are off by default. Shop calls announce recording in the opening. Tell test callers before a test call.
 
 **The agent, in the Voice Agents dashboard:**
 1. Max call length **2 minutes**. Starting language from the call (`initial_language_name` is sent with each).
@@ -127,7 +127,11 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
    ```
    **A tool name can't be followed directly by a full stop:** the editor reads "save_verdict." as the tool's
    name. Hence "tool:save_verdict with what they said".
-4. Two HTTPS tools, both `POST`, header `X-Reachable-Secret` = the secret, timeout 10 s:
+4. Three HTTPS tools, all `POST`, header `X-Reachable-Secret` = the secret, timeout 10 s:
+   - Add `stop_calls` → `{REACHABLE_PUBLIC_URL}/api/phone/stop`, body `{"run_id": "{{run_id}}"}`,
+     response template `@say`. Append this instruction to v5 before publishing a new version.
+     “If they ask never to be called again, immediately call tool:stop_calls with run_id, follow its
+     reply in their language and end the call.” Set `REACHABLE_VOICE_AGENTS_APP_VERSION` to the published version.
    - `save_verdict` → `{REACHABLE_PUBLIC_URL}/api/phone/verdict`, body `{"run_id": "{{run_id}}", "has_item":
      …, "price_inr": …}`. Response template: `@say`. Only a hint: the verdict is judged from the
      transcript the webhook brings.
@@ -141,7 +145,5 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 
 The webhook needs no setting: each call names `/api/phone/ended` and carries its own token.
 
-**Safe to deploy before it is set up:** with `REACHABLE_REAL_CALLS` off, an empty allowlist or no owner key,
-`POST /api/phone/call` refuses everything; the tools and the webhook refuse anything without the secret or a
-run's token, and there are no phone runs for them to touch. Run the 5th migration first: the run kind `phone`
-and the limit kinds need it.
+Keep `REACHABLE_REAL_CALLS=off` until migration 7 and the new agent version are ready. This switch
+stops both shop and test calls. An empty allowlist only disables direct test calls.

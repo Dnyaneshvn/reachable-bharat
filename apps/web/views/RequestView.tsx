@@ -11,6 +11,7 @@ import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
 import { requestStatus, tokenOf, type RequestStatus } from "@/lib/live/requests.ts";
+import { ReferralCard } from "./app/Referral.tsx";
 import { RunPage, type Run } from "./app/RunPage.tsx";
 import css from "./RequestView.module.css";
 
@@ -64,13 +65,13 @@ export function RequestView({ id }: { id: string }) {
         {token === null ? <p className={css.say}>{t("rs.nokey")}</p>
           : trouble === "gone" ? <p className={css.say}>{t("rs.gone")}</p>
           : !found ? <p className={css.say}>{trouble ? t("rs.offline") : t("rs.loading")}</p>
-          : <Request found={found} t={t} />}
+          : <Request found={found} answer={{ id, token: token!, onDone() {} }} t={t} />}
       </section>
     </main>
   );
 }
 
-export function Request({ found, t }: { found: RequestStatus; t: Translate }) {
+export function Request({ found, answer, t }: { found: RequestStatus; answer?: { id: string; token: string; onDone(): void } | undefined; t: Translate }) {
   const { reached, end } = stepOf(found.status);
   const why = found.status === "waiting" ? whyWaiting(found.message) : null;
   return (
@@ -94,6 +95,8 @@ export function Request({ found, t }: { found: RequestStatus; t: Translate }) {
         {found.status === "waiting" ? t(why ?? "req.why.owner") : t(`rs.say.${found.status}`)}
       </p>
       {found.result && <Done found={found} t={t} />}
+      {/* Not looked up again once answered: the new request's link is shown once, on the card that asked. */}
+      {answer && found.referrals?.map((r) => <ReferralCard key={r.proposal_id} asked={r} id={answer.id} token={answer.token} lang={found.language} onDone={answer.onDone} t={t} />)}
       <p className={css.keep}>{t("rs.keep", { date: new Date(found.expires_at).toLocaleDateString(t.lang === "en" ? "en-IN" : `${t.lang}-IN`, { day: "numeric", month: "long", numberingSystem: "latn" }) })}</p>
     </>
   );

@@ -68,6 +68,9 @@ async def look_up(client: httpx.AsyncClient, osm_id: str) -> RealShop | None:
         raise ShopUnavailable
     if not elements or not elements[0].get("tags", {}).get("name"):
         return None
+    tags = elements[0]["tags"]
+    if not (tags.get("shop") or tags.get("craft") or tags.get("amenity") == "pharmacy"):
+        return None
     return _shop(osm_id, elements[0])
 
 

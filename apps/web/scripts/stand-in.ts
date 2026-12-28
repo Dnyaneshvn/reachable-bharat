@@ -148,9 +148,22 @@ const server = createServer(async (request, response) => {
   if (what === "requests") {
     const req = requests.get(id ?? "");
     if (!req || request.headers["x-request-token"] !== req.token) return send(404, { error: { code: "not_found" } });
-    const { token: _, callable, run_id: __, ...shown } = req;
+    const { token: _, callable, run_id: __, answered: ___, ...shown } = req;
     const message = ({ waiting: callable ? "Waiting for the owner to approve the call." : "We'll call when this shop has agreed to be called.", approved: "Calling the shop now.", calling: "Calling the shop now.", declined: "This call won't be made.", done: "The call is over.", failed: "We couldn't reach the shop." } as Record<string, string>)[req.status];
-    return send(200, { ...shown, message, ...(req.result ? { result: req.result } : {}) });
+    // The film's shopkeeper sent us on to Dongarmatha Hardware: once the call is over, the buyer is asked.
+    const referrals = req.status === "done" && !req.answered ? [{ proposal_id: "prop-lead-1-r1", message: "डोंगरमाथा हार्डवेअर, कात्रज इथे आहे असं दुकानदार म्हणाले. त्यांना फोन करू का?", message_en: "The shopkeeper said Dongarmatha Hardware is in Katraj. Shall we call them?",
+      place: { name: "Katraj", lat: 18.448, lng: 73.858, approx: true }, heard: "कॅटरज", candidates: [{ name: "Katraj", lat: 18.448, lng: 73.858 }, { name: "Katraj Dairy", lat: 18.452, lng: 73.861 }, { name: "Satara Road", lat: 18.47, lng: 73.86 }] }] : [];
+    if (act === "answer") {
+      if (!referrals.length) return send(409, { error: { code: "already_answered", message: "No such proposal still open." } });
+      if (body.accepted && body.place === "nowhere") return send(409, { error: { code: "needs_place", message: "We don't know where nowhere is. Choose a place from the list, or type it." } });
+      req.answered = true;
+      if (!body.accepted) return send(200, { accepted: false });
+      const token = `tok_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+      const next = { ...req, id: `req_${Math.random().toString(36).slice(2, 10)}`, token, status: "waiting", answered: false, result: undefined, run_id: null, shop: { osm_id: "osm-n202", name: "Dongarmatha Hardware", address: "Satara Road, Katraj" } };
+      requests.set(next.id, next);
+      return send(200, { accepted: true, request: { id: next.id, status: "waiting", message: "We'll call when this shop has agreed to be called.", shop: next.shop, status_url: `/request/${next.id}#t=${token}`, token } });
+    }
+    return send(200, { ...shown, message, ...(req.result ? { result: req.result } : {}), ...(referrals.length ? { referrals } : {}) });
   }
   if (what === "owner") {
     if (!bearer) return send(401, { error: { code: "unauthorized" } });

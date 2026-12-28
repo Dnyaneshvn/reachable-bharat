@@ -4,7 +4,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { translator } from "@/lib/i18n/index.ts";
-import { approve, askForCall, decline, requestStatus, tokenOf, waitingList, type RequestStatus } from "@/lib/live/requests.ts";
+import { reduceAll, type RunEvent } from "@reachable/run";
+import { ApiProblem } from "@/lib/live/api.ts";
+import { answerRequest, approve, askForCall, decline, requestStatus, tokenOf, waitingList, type Referral, type RequestStatus } from "@/lib/live/requests.ts";
+import { ReferralCard } from "@/views/app/Referral.tsx";
+import { RunPage } from "@/views/app/RunPage.tsx";
 import { RealShops } from "@/views/app/Ask.tsx";
 import { SentNote, ShopRequest } from "@/views/app/ShopRequest.tsx";
 import { Requests } from "@/views/OwnerView.tsx";
@@ -165,3 +169,52 @@ test("the owner page is linked from nowhere and kept out of search engines", () 
   for (const f of files) expect(readFileSync(new URL(f, root), "utf8"), f).not.toMatch(/["'`]\/owner\b/);
 });
 
+
+const referral: Referral = {
+  proposal_id: "prop-lead-1-r1", message: "डोंगरमाथा हार्डवेअर, कात्रज इथे फोन करू का?", message_en: "Call Dongarmatha Hardware, Katraj?",
+  place: { name: "Katraj", lat: 18.448, lng: 73.858, approx: true }, heard: "कॅटरज", candidates: [{ name: "Katraj", lat: 18.448, lng: 73.858 }, { name: "Katraj Dairy", lat: 18.452, lng: 73.861 }],
+};
+
+test("the referral question: the backend's words, the place and how it was heard, and Yes / Not this place / No", () => {
+  const card = (t: typeof en) => html(createElement(ReferralCard, { asked: referral, id: "req_x", token: TOKEN, lang: "mr-IN", onDone() {}, t }));
+  const inMarathi = text(card(mr));
+  expect(inMarathi).toContain("डोंगरमाथा हार्डवेअर, कात्रज इथे फोन करू का?");
+  expect(inMarathi).toContain("Katraj");
+  expect(inMarathi).toContain("“कॅटरज”");
+  const inEnglish = text(card(en));
+  // Another reader gets the backend's English, with its own words under it.
+  expect(inEnglish).toContain("Call Dongarmatha Hardware, Katraj?");
+  expect(inEnglish).toContain("डोंगरमाथा हार्डवेअर, कात्रज इथे फोन करू का?");
+  expect(inEnglish).toMatch(/Yes, call them Not this place ✎ No/);
+  expect(card(en)).not.toMatch(NUMBER);
+  // Nowhere known to call: a yes has to say where first.
+  const lost = html(createElement(ReferralCard, { asked: { ...referral, place: { name: "Pune", lat: 18.5, lng: 73.8, unlocated: true } }, id: "req_x", token: TOKEN, lang: "mr-IN", onDone() {}, t: en }));
+  expect(lost).toMatch(/<button[^>]*disabled=""[^>]*>Yes, call them<\/button>/);
+  expect(text(lost)).toContain("We don't know where it is yet.");
+});
+
+test("the referral answer goes to the request with the token in a header, and the backend's refusal is kept word for word", async () => {
+  globalThis.fetch = answer({ accepted: true, request: { id: "req_y", status: "waiting", message: "We'll call when this shop has agreed to be called.", status_url: `/request/req_y#t=${TOKEN}`, token: TOKEN } }) as unknown as typeof fetch;
+  const got = await answerRequest("req_x", TOKEN, { proposal_id: referral.proposal_id, accepted: true, choice: 1 });
+  expect(got.request?.message).toBe("We'll call when this shop has agreed to be called.");
+  const { url, init } = sent[0]!;
+  expect(url).toBe("https://api.example.test/api/requests/req_x/answer");
+  expect(init.method).toBe("POST");
+  expect(new Headers(init.headers).get("x-request-token")).toBe(TOKEN);
+  expect(JSON.parse(String(init.body))).toEqual({ proposal_id: "prop-lead-1-r1", accepted: true, choice: 1 });
+  const said = "We don't know where Shinde Hardware is. Choose a place from the list, or type it.";
+  globalThis.fetch = answer({ error: { code: "needs_place", message: said } }, 409) as unknown as typeof fetch;
+  const refused = await answerRequest("req_x", TOKEN, { proposal_id: referral.proposal_id, accepted: true }).catch((e: unknown) => e);
+  expect(refused).toBeInstanceOf(ApiProblem);
+  expect(refused).toMatchObject({ code: "needs_place", said });
+});
+
+test("after the owner's call, the way on is Back to the list, not Search again", () => {
+  const events = readFileSync(new URL("../../../../fixtures/runs/pune-budget.jsonl", import.meta.url), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as RunEvent);
+  const state = reduceAll(events);
+  const run = { state, clock: { now: () => Date.parse(state.ended!.at), speed: 1 }, playing: false, shown: { as: "original" as const, choose() {} }, begin() {}, begun: true, answer() {}, answering: false, recorded: null };
+  const props = { run, stage: "result" as const, honest: { plan: "", live: "", result: "" }, onChange() {}, onAgain() {}, t: en };
+  expect(text(html(createElement(RunPage, { ...props, again: en("owner.list") })))).toContain("Back to the list");
+  expect(text(html(createElement(RunPage, { ...props, again: en("owner.list") })))).not.toContain("Search again");
+  expect(text(html(createElement(RunPage, props)))).toContain("Search again");
+});

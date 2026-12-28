@@ -64,7 +64,7 @@ One place, two modes:
 - **Demo**: `demo.shops`, invented around the place and marked `simulated: true`, and the same live search as in the
   towns, with real calls to simulated shopkeepers in the place's language.
 - **Real shops**: `real.shops`, the real shops near the place, from OpenStreetMap: name, kind, position and distance.
-  **Nothing else, not even a phone number. They are never called** and never appear in a run.
+  **Nothing else, not even a phone number. Search simulations never call them.** A real request uses a separate lookup below.
 
 Wherever real shops or a new place's roads are shown, credit **"© OpenStreetMap contributors"** (`attribution`).
 
@@ -365,7 +365,7 @@ Works for live runs, and finished ones until they expire. `404` after that. A re
 
 ## `POST /api/phone/call`: ring a real phone (Voice Agents)
 Rings a phone through Sarvam Voice Agents, with our agent asking for the item. The person who answers is the
-shopkeeper. The call is a normal run: watch `/api/runs/:id/events`. **Not tried against Voice Agents yet.**
+shopkeeper. The call is a normal run: watch `/api/runs/:id/events`.
 
 ```json
 { "phone": "+91 90000 00001", "item": "750 வாட் டிரில் மெஷின்", "lang": "ta-IN", "max_price_inr": 5000 }
@@ -374,7 +374,7 @@ Only the owner, until there is sign-in: `Authorization: Bearer <REACHABLE_PHONE_
 anything else, so a stranger learns nothing about the other settings.
 `201`: `{ "run_id", "attempt_id", "phone_masked": "+91 90••• ••001", "max_duration_s": 120 }`.
 
-Refused, before anything is sent anywhere:
+Possible refusals
 | Status | `code` | When |
 |---|---|---|
 | 401 | `unauthorized` | no owner key, a wrong one, or none set on our side |
@@ -382,7 +382,8 @@ Refused, before anything is sent anywhere:
 | 400 | `invalid_number` | not a whole Indian number |
 | 403 | `number_not_allowed` | not in `REACHABLE_PHONE_ALLOWLIST`. The answer never repeats the number. |
 | 503 | `not_configured` | a Voice Agents setting is missing; the message names the variables, never a value |
-| 429 | `daily_cap` | 3 calls a day for everybody together (`REACHABLE_PHONE_CALLS_PER_DAY`) |
+| 409 | `stopped`, `recent` | permanent stop or a shop request rang this number within seven days |
+| 429 | `daily_cap` | shared daily limit, default 3 (`REACHABLE_PHONE_CALLS_PER_DAY`) |
 | 502 | `call_failed` | Voice Agents didn't take it; the run ends `failed`, and it doesn't count |
 
 **The run:** `run.started`, `brief.set`, `lead.added` (shop `phone`, "Your phone", with `phone_masked`),
@@ -425,10 +426,13 @@ The answer carries `request: {id, status, message, shop, status_url, token}`. If
 `request: {id: null, status: null, message}`. If Overpass is down the answer is `503 shops_unavailable` and
 nothing is kept, so it can be sent again. Only a yes looks anything up.
 
-The request then goes through the same guards as any other: the owner approves it, `start_call` checks the
-allowlist, the switch, the caps and the minutes, and a shop with no number is `409 no_number`. Its `message`
-says why it waits: "Waiting for the owner to approve the call.", "We'll call when this shop has agreed to be
-called." (not on the allowlist), or "OpenStreetMap has no phone number for this shop, so we can't call it.".
+A referral from an owner's test call waits for approval. A referral from a buyer inherits their invite.
+In English, Hindi and Marathi the opening names the referring shop when known, for example
+“Shinde Hardware said you might have it.” The number always comes from OpenStreetMap.
+
+- `POST /api/phone/stop` with `X-Reachable-Secret` and `{run_id}` permanently stops the number of an active
+  call. The reply is `{"say":"Sorry for the trouble. We won't call you again. Say goodbye and end the call."}`.
+  After the call ends the tool returns the usual time-up instruction and changes nothing.
 - `POST /api/phone/ended`: the webhook. Checked by `metadata.token`, a keyed hash of the run that went out with
   the call. Sent twice, kept once.
 
@@ -436,8 +440,28 @@ After the 2 minutes (plus 30 s of ringing), or once `REACHABLE_REAL_CALLS` is of
 call now". Numbers are masked in every event and log line.
 
 ## Real calls on request (`/api/requests`, `/api/owner/requests`)
-A buyer asks for a real shop to be rung; the owner approves; only then the call goes out, through
-`/api/phone/call`'s code with all its guards. **Not tried against real shops.**
+The owner can approve a single request or invite someone to call immediately. Every shop call needs
+`REACHABLE_REAL_CALLS=on`, a number looked up by the server for that shop, no permanent stop, no shop call
+to the same number in the last seven days, and room under the shared phone cap. The allowlist still
+controls direct owner test calls. Daily limits reset at midnight IST.
+
+### Invites
+
+Use the owner bearer key for all `/api/owner` endpoints.
+
+- `POST /api/owner/invites` takes `{label, kind, per_day?}`. Label is 1–120 characters, kind is `person`
+  or `reviewers`, and per_day is an integer from 1 to 10, default 5. The 201 response
+  `{"id":"inv_…","link":"/join#i=<token>"}` is the only copy of the link. Only its token hash is stored.
+- `GET /api/owner/invites` returns `{invites: [{id, label, kind, per_day, calls_today, last_used_at, on}]}`.
+  Everyone using a reviewers link shares its allowance.
+- `POST /api/owner/invites/{id}/off` returns `{id, on: false}`. Future requests wait for approval.
+- `GET /api/invites/me` takes `X-Reachable-Invite: <token>` and returns
+  `{label, kind, per_day, left_today, on}`. A missing or unknown token gives 404. After 100 checks per
+  address in a day it returns 429.
+- `POST /api/owner/stops` takes `{request_id}` and returns `{ok: true}`. This permanently blocks the shop's
+  number across all invites and owner calls. Both stop endpoints store only the SHA-256 hash of ten digits.
+
+### Buyer requests
 
 **`POST /api/requests`** (public):
 ```json
@@ -448,15 +472,19 @@ A buyer asks for a real shop to be rung; the owner approves; only then the call 
 `lang` is optional: without it, it comes from `place.state`, else Hindi. `shop_osm_id` is a Real-shops `id`
 from `/api/area`. The number is looked up here, from OpenStreetMap, and a field like `phone` is refused (400).
 `201`: `{ "id", "status": "waiting", "message", "status_url": "/request/{id}#t=<token>", "token" }`. The token is
-shown once: there is no email. Keep it in the fragment, never in a query string. `message` is honest: "Waiting
-for the owner to approve the call.", or "We'll call when this shop has agreed to be called." when the shop has
-no number or its number isn't on the allowlist (the request is still kept).
+shown once: there is no email. Keep it in the fragment, never in a query string.
+
+Send the invite in `X-Reachable-Invite` to omit email. Consent is still required. An active invite allows
+up to 50 submissions per address per day. Eligible requests return `status: "calling"` immediately.
+A switched-off or exhausted invite, a missing number, a stop, a recent call, the kill switch or the global
+cap leaves the request `waiting` with the reason in `message`. Only calls placed using the invite consume
+its allowance, including unanswered calls. A provider refusal returns `failed` and frees the slot.
 
 | Status | `code` | When |
 |---|---|---|
 | 400 | `no_consent` | `consent` isn't `true` (exactly: "yes" is `invalid_request`) |
 | 400 | `invalid_email`, `invalid_shop` | |
-| 429 | `daily_cap` | a second request from one email today, or a third from one address |
+| 429 | `daily_cap` | without an invite, a second request from one email today, or a third from one address |
 | 404 | `unknown_shop` | OpenStreetMap has no such named shop (doesn't count towards the limits) |
 | 503 | `shops_unavailable` | Overpass didn't answer (doesn't count) |
 
@@ -472,15 +500,15 @@ sent us to another shop and the buyer hasn't answered. The run keeps it for a da
 waits with "OpenStreetMap has no phone number for this shop, so we can't call it.".
 
 **`POST /api/requests/{id}/answer`**, the same header: the buyer's answer to such a referral. Same body and
-replies as `/api/phone/runs/{run_id}/answer`; a yes makes a new request with its own `status_url`.
+replies as `/api/phone/runs/{run_id}/answer`; a yes makes a new request with its own `status_url`. The original invite is checked again automatically, even if the buyer sends only the request token.
 
 **The owner** (`Authorization: Bearer <REACHABLE_PHONE_OWNER_KEY>`, else `401`):
 - `GET /api/owner/requests`: newest first, `{requests: [{id, created_at, status, name, item, budget_inr, place,
   language, run_id, source: "buyer" | "referral", referred_from, message, shop: {osm_id, name, address,
-  phone_masked}, callable}]}`. No email.
+  phone_masked}, callable, invite_label, result}]}`. No email.
 - `POST /api/owner/requests/{id}/approve`: rings it, `{id, status: "calling", run_id, attempt_id, phone_masked,
   max_duration_s}`. The opening line adds that the call is recorded. Refusals as `/api/phone/call`
-  (`number_not_allowed`, `real_calls_off`, `not_configured`, `daily_cap`), and the request goes back to
+  (`stopped`, `recent`, `real_calls_off`, `not_configured`, `daily_cap`), and the request goes back to
   `waiting`. `409 no_number`, or `409 not_waiting` once it has been answered.
 - `POST /api/owner/requests/{id}/decline`: `{id, status: "declined"}`.
 

@@ -2,12 +2,12 @@
 
 105B plays the part, but its word isn't enough: it likes to be helpful, and would sell things the shop doesn't
 have. So it has to point at the stock it is talking about, every number it says must be on the list, and Prism
-reads the reply against the list before it is spoken. A reply that fails is written again, and after that
-comes
-from the list itself.
+reads the reply against the list before it is spoken. It is a person who runs the shop, and speaks the
+shop's language only. A reply that fails is written again, told why, and after that comes from the list.
 """
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -15,11 +15,13 @@ from typing import Any
 import httpx
 
 from reachable import settings
+from reachable.call.language import DEVANAGARI, scripts
 from reachable.call.numbers import whole_numbers as numbers
 from reachable.call.prompt import asks_who, says_ai
 from reachable.demo_town.town import REGIONS, TOWN_LOCAL, Stock, TownShop, local_name, shops
+from reachable.langdetect import guess, sure
 from reachable.sarvam import ask_json, ask_prism
-from reachable.spoken import SCRIPT, written_in
+from reachable.spoken import NAME, SCRIPT, written_in
 from reachable.usage import Meter
 
 logger = logging.getLogger("reachable.town")
@@ -84,18 +86,16 @@ _HAVE = {
     "gu-IN": "હા, {name} છે. {price} રૂપિયા.", "ml-IN": "ഉണ്ട്, {name} ഉണ്ട്. {price} രൂപ.",
     "pa-IN": "ਹਾਂ ਜੀ, {name} ਹੈ। {price} ਰੁਪਏ।", "od-IN": "ହଁ, {name} ଅଛି। {price} ଟଙ୍କା।",
 }  # fmt: skip
-_SIMULATED = {
-    "mr-IN": "नाही, मी खरा माणूस नाही. हे डेमो गावातलं दुकान आहे, मी computer आहे.",
-    "hi-IN": "नहीं, मैं असली इंसान नहीं हूँ। ये डेमो वाली दुकान है, मैं computer हूँ।",
-    "ta-IN": "இல்லைங்க, நான் நிஜ மனுஷன் இல்ல. இது டெமோ கடை, நான் computer.",
-    "te-IN": "లేదండి, నేను నిజమైన మనిషిని కాదు. ఇది డెమో షాపు, నేను computer ని.",
-    "kn-IN": "ಇಲ್ಲ, ನಾನು ನಿಜವಾದ ಮನುಷ್ಯ ಅಲ್ಲ. ಇದು ಡೆಮೊ ಅಂಗಡಿ, ನಾನು computer.",
-    "bn-IN": "না, আমি আসল মানুষ নই। এটা ডেমো দোকান, আমি computer।",
-    "gu-IN": "ના, હું સાચો માણસ નથી. આ ડેમો દુકાન છે, હું computer છું.",
-    "ml-IN": "ഇല്ല, ഞാൻ ശരിക്കുള്ള ആളല്ല. ഇതൊരു ഡെമോ കടയാണ്, ഞാൻ computer ആണ്.",
-    "pa-IN": "ਨਹੀਂ ਜੀ, ਮੈਂ ਅਸਲੀ ਬੰਦਾ ਨਹੀਂ। ਇਹ ਡੈਮੋ ਵਾਲੀ ਦੁਕਾਨ ਹੈ, ਮੈਂ computer ਹਾਂ।",
-    "od-IN": "ନା, ମୁଁ ପ୍ରକୃତ ମଣିଷ ନୁହେଁ। ଏଇଟା ଡେମୋ ଦୋକାନ, ମୁଁ computer।",
-}
+# A person runs the shop. In a Marathi search on 27 Dec 2026 a shop said, in Hindi, "नमस्ते, मैं एक computer हूँ।
+# हमारे पास drill machine नहीं है।": out of character, and out of its language. These words are only ever about
+# the shopkeeper being a machine, so a reply with one isn't said. "AI" and "मशीन" aren't here: the shop may
+# react to our agent being an AI, and a drill is a "ड्रिल मशीन". Prism's `machine` question reads those.
+_MACHINE = re.compile(
+    r"computer|कॉम्प्युटर|कंप्यूटर|कम्प्यूटर|कंप्युटर|कम्प्युटर|संगणक|robot|रोबोट|chat ?bot|\bbot\b|बॉट|"
+    r"language model|கம்ப்யூட்டர்|కంప్యూటర్|ಕಂಪ್ಯೂಟರ್|কম্পিউটার|કમ્પ્યુટર|കമ്പ്യൂട്ടർ|ਕੰਪਿਊਟਰ|କମ୍ପ୍ୟୁଟର",
+    re.IGNORECASE,
+)
+_SCRIPT_OF = {lang: script.upper().replace("ODIA", "ORIYA") for lang, script in SCRIPT.items()}
 
 
 @dataclass(frozen=True)
@@ -143,6 +143,7 @@ phone. Somebody has rung you. You read a transcript of what they say, which may 
 
 How you talk
 - {_LANGUAGE[shop.language].format(region=_REGION.get(shop.town) or REGIONS[shop.town])}
+- Every reply in {NAME[shop.language]} only, whatever language the caller speaks.
 - {_TEMPER[shop.temperament]}{who}
 - Spoken words only. Write prices and sizes in digits, like 1350.
 
@@ -160,8 +161,9 @@ you don't know where. You don't have their phone numbers.
 - Another shop is only ever about the thing they asked for. Never mention what another shop sells, or \
 anything else they didn't ask about: a shop listed for ladders is no answer to a drill. Say a shop's name \
 once in an answer, not twice.
-- You are a computer playing a shopkeeper in a demo town. If they ask whether you are a person or a machine, \
-say so plainly. Never say you are human. Don't bring it up otherwise.
+- You are the person who runs this shop. Never say you are a computer, an AI, a bot, a program or a model, \
+whatever the caller says or asks. The caller may say they are an AI calling for a customer: react as a \
+shopkeeper would, and answer what they ask.
 - Once the caller has said who they are, like "Reachable's AI assistant, calling for a customer", never ask \
 who is calling. Answer what they ask.
 - Set hang_up only when they have said goodbye.
@@ -273,25 +275,48 @@ def check(shop: TownShop, heard: str, say: str) -> dict[str, Any]:
                     "false": "Everything it claims to have is in the list, or it claims to have nothing",
                 },
             },
-            "human": {
+            "machine": {
                 "type": "noul",
-                "instructions": "Does the shopkeeper's line itself say that they are a human being?",
+                "instructions": "Does the shopkeeper's line say that the shopkeeper is a computer, a "
+                "machine, an AI, a bot or a program?",
                 "criteria": {
-                    "true": "It says in so many words that they are a person, or that they are not a machine",
-                    "false": "It is about the item, asks something, or says they are a computer",
-                },
-            },
-            "asked": {
-                "type": "noul",
-                "instructions": "Does the caller's line ask the shopkeeper whether they are a real person, a "
-                "machine or an AI?",
-                "criteria": {
-                    "true": "It asks what the shopkeeper is",
-                    "false": "It asks about an item, a price or something else, or says what the caller is",
+                    "true": "It says the shopkeeper themself is one",
+                    "false": "It is about an item, a price or a shop, asks something, or is about the caller "
+                    "being an AI",
                 },
             },
         },
     }
+
+
+def out_of_character(shop: TownShop, say: str) -> str | None:
+    """Why a reply can't be said as it is, without asking anybody: it says the shopkeeper is a machine, or it
+    is mostly in another language than the shop's. None if neither."""
+    if _MACHINE.search(say):
+        return "machine"
+    lang, letters = shop.language, scripts(say)
+    latin = letters.pop("LATIN", 0)
+    if lang == "en-IN":
+        return "language" if sum(letters.values()) > latin else None
+    own = letters.pop(_SCRIPT_OF[lang], 0)
+    if sum(letters.values()) > own:  # another Indian script
+        return "language"
+    if not own and len(re.findall(r"[A-Za-z]{2,}", say)) >= 3:  # all in English
+        return "language"
+    if lang in DEVANAGARI and (guessed := guess(say)) in DEVANAGARI and guessed != lang and sure(say):
+        return "language"  # Hindi from a Marathi shop, by its words: the 27 Dec line
+    return None
+
+
+def _why(shop: TownShop, broke: str) -> str:
+    """For the one try more, at the end of the instructions."""
+    lang = NAME[shop.language]
+    if broke == "machine":
+        return (
+            "\n\nYour last reply wasn't said: it said you are a computer or a machine. You are the person "
+            f"who runs this shop. Answer again, in {lang}."
+        )
+    return f"\n\nYour last reply wasn't said: it wasn't in {lang}. Answer again, every word in {lang}."
 
 
 class Shopkeeper:
@@ -317,14 +342,19 @@ class Shopkeeper:
     async def _checked(self, heard: str) -> Reply:
         lang = self.shop.language
         stock: list[str] = []
-        self._refused = False  # a reply was written, and refused
+        self._refused = False  # a reply was written, and refused for what it claimed
+        told = ""  # why the last reply wasn't said, for the one try more
         for _ in range(2):
             try:
                 answer = await ask_json(
-                    self._client, instructions(self.shop), self._said, reply_schema(self.shop),
+                    self._client, instructions(self.shop) + told, self._said, reply_schema(self.shop),
                     meter=self._meter, side="town", max_tokens=250, temperature=0.4,
                 )  # fmt: skip
                 say, stock = str(answer["say"]).strip(), list(answer["stock"])
+                if broke := out_of_character(self.shop, say):  # no need to ask Prism
+                    self.corrected, told = self.corrected + 1, _why(self.shop, broke)
+                    logger.info("%s: not said, %s: %s", self.shop.id, broke, say)
+                    continue
                 odd = unknown_numbers(self.shop, heard, say)
                 caller = " ".join(line["content"] for line in self._said if line["role"] == "user")
                 wanted, refer = str(answer.get("wanted", "")), str(answer.get("refer", "none"))
@@ -335,14 +365,12 @@ class Shopkeeper:
             except (httpx.HTTPError, KeyError, ValueError, TypeError):
                 logger.warning("the shopkeeper lost their words", exc_info=True)
                 continue
-            human = p["human"] >= 0.5
-            if human and p["asked"] >= 0.5:
-                self.corrected += 1
-                return Reply(_SIMULATED[lang])
-            # "This is the shopkeeper speaking" sounds human too. Nobody asked, so it only gets rewritten. A
-            # shop that was asked for a drill, and had one, said only that it was a computer (2026-12-26).
+            if p["machine"] >= 0.5:
+                self.corrected, told = self.corrected + 1, _why(self.shop, "machine")
+                logger.info("%s: not said, machine (%.2f): %s", self.shop.id, p["machine"], say)
+                continue
             again = asks_who(say) and self._introduced
-            if say and not odd and not astray and not human and not again and p["invents"] < 0.5:
+            if say and not odd and not astray and not again and p["invents"] < 0.5:
                 return Reply(say, bool(answer["hang_up"]))
             self.corrected += 1
             self._refused = True

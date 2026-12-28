@@ -193,7 +193,7 @@ function OwnerRun({ runId, ownerKey, onBack, t }: { runId: string; ownerKey: str
   return (
     <div className={css.run}>
       <p className={css.bar}><button type="button" onClick={onBack}>{t("owner.back")}</button></p>
-      <RunPage run={{ ...run, hitch: problem ? t(`owner.err.${problem}`) : null }} stage={stageOf(state)} honest={{ plan: honest, live: honest, result: honest }} onChange={onBack} onAgain={onBack} t={t} />
+      <RunPage run={{ ...run, hitch: problem ? t(`owner.err.${problem}`) : null }} stage={stageOf(state)} honest={{ plan: honest, live: honest, result: honest }} onChange={onBack} onAgain={onBack} again={t("owner.list")} t={t} />
     </div>
   );
 }

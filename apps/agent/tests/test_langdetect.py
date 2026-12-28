@@ -127,6 +127,17 @@ async def test_identify() -> None:
         assert (await identify(client, "y")).lang is None
 
 
+async def test_identification_is_counted_by_its_characters() -> None:
+    from reachable.usage import Meter
+
+    meter, said = Meter(), "दुकान ठीक"
+    async with lid({said: "hi-IN", (said * 200)[:1000]: "hi-IN"}, []) as client:
+        await identify(client, said, meter=meter)
+        await identify(client, said * 200, meter=meter)  # cut to the 1,000 the endpoint takes
+    assert meter.used["agent"]["lid_chars"] == len(said) + 1000
+    assert meter.rupees("agent") == pytest.approx((len(said) + 1000) * 0.35 / 1000)
+
+
 async def test_shop_language_asks_only_when_the_words_dont_decide() -> None:
     seen: list[str] = []
     async with lid(

@@ -42,7 +42,7 @@ export const HAS_API = Boolean(process.env.NEXT_PUBLIC_API_URL);
  * are used up. `detail`: it needs one more answer, in `question`.
  */
 export class ApiProblem extends Error {
-  constructor(readonly kind: "offline" | "busy" | "cap" | "detail", readonly retryAfterS = 0, readonly question = "", readonly code = "") {
+  constructor(readonly kind: "offline" | "busy" | "cap" | "detail", readonly retryAfterS = 0, readonly question = "", readonly code = "", readonly said = "") {
     super(kind);
   }
 }
@@ -58,9 +58,10 @@ export async function call<T>(path: string, init: RequestInit = {}, timeout = TI
   }
   const body: unknown = await response.json().catch(() => null);
   if (response.ok && body) return body as T;
-  const { error } = (body ?? {}) as { error?: { code?: string; retry_after_s?: number; question?: string } };
+  const { error } = (body ?? {}) as { error?: { code?: string; retry_after_s?: number; question?: string; message?: string } };
   const kind = error?.code === "rate_limited" ? "busy" : error?.code === "daily_cap" ? "cap" : error?.code === "needs_detail" && error.question ? "detail" : "offline";
-  throw new ApiProblem(kind, error?.retry_after_s, error?.question, error?.code);
+  // `said`: the backend's own sentence, for the pages that show it as it is.
+  throw new ApiProblem(kind, error?.retry_after_s, error?.question, error?.code, typeof error?.message === "string" ? error.message : "");
 }
 
 export const post = <T>(path: string, body: object = {}, timeout?: number) =>

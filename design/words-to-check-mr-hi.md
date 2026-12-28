@@ -307,3 +307,21 @@ Language names come from the browser (`Intl.DisplayNames`), not from us. Chrome 
 | `owner.err.needs_place` | Choose where that shop is first. | आधी ते दुकान कुठे आहे ते निवडा. | पहले चुनें कि वह दुकान कहाँ है। |
 | `owner.err.already_answered` | That was already answered. | याला आधीच उत्तर दिलं आहे. | इसका जवाब पहले ही दिया जा चुका है। |
 | `owner.err.offline` | Couldn't reach Reachable right now. Try again. | आत्ता रीचेबलपर्यंत पोहोचता आलं नाही. पुन्हा प्रयत्न करा. | अभी रीचेबल तक पहुँच नहीं हो पाई। फिर कोशिश करें। |
+
+## frontend-13 section 4: the referral question, owner's way back
+
+| key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `ref.kicker` | A shopkeeper sent us to another shop | एका दुकानदाराने दुसरं दुकान सुचवलं | एक दुकानदार ने दूसरी दुकान बताई |
+| `ref.heard` | (heard as “{heard}”) | (ऐकू आलं: “{heard}”) | (सुनाई दिया: “{heard}”) |
+| `ref.unknown` | We don't know where it is yet. Say where with “Not this place”. | ते कुठे आहे ते अजून माहीत नाही. “हे ठिकाण नाही” मधून सांगा. | अभी पता नहीं कि वह कहाँ है। “यह जगह नहीं” से बताइए। |
+| `ref.yes` | Yes, call them | हो, फोन करा | हाँ, फ़ोन करें |
+| `ref.fix` | Not this place | हे ठिकाण नाही | यह जगह नहीं |
+| `ref.decline` | No | नको | नहीं |
+| `ref.which` | Where is it? | ते कुठे आहे? | वह कहाँ है? |
+| `ref.typed` | Somewhere else: type the place | दुसरीकडे: ठिकाण लिहा | कहीं और: जगह लिखें |
+| `ref.there` | Yes, call them there | हो, तिथे फोन करा | हाँ, वहाँ फ़ोन करें |
+| `ref.nobody` | Nobody is called until you answer, and then only once the owner approves. | तुम्ही उत्तर देईपर्यंत कोणालाही फोन होणार नाही, आणि मग मालकाच्या मंजुरीनंतरच. | आपके जवाब तक किसी को फ़ोन नहीं होगा, और फिर मालिक की मंज़ूरी के बाद ही। |
+| `ref.no` | You said no. Nobody else will be called. | तुम्ही नको म्हणालात. आणखी कोणालाही फोन होणार नाही. | आपने ना कहा। और किसी को फ़ोन नहीं होगा। |
+| `ref.trouble` | Couldn't send your answer right now. Try again. | आत्ता तुमचं उत्तर पाठवता आलं नाही. पुन्हा प्रयत्न करा. | अभी आपका जवाब भेजा नहीं जा सका। फिर कोशिश करें। |
+| `owner.list` | Back to the list | यादीकडे परत | सूची पर वापस |

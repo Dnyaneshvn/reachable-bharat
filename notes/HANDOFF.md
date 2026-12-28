@@ -2525,3 +2525,69 @@ Built against `docs/API.md` "Real calls on request" (backend-14 is in, b8f4353).
 
 Tests: **823 passed, 6 skipped**; ruff clean; `packages/run` 232. Cost of the reruns: about ₹16.5 metered,
 plus about ₹2 to ₹3 for the player's Bulbul lines.
+
+## frontend-13, section 4 only: report
+
+Sections 1–3 (invites) are not done, as asked. Uncommitted.
+
+1. **The referral question on the status page.** When `GET /api/requests/{id}` has `referrals`, each is a question card under the call:
+   - The backend's `message` as it is. A reader in another UI language gets `message_en`, with the message under it.
+   - The place in bold, with "(heard as “…”)".
+   - **Yes, call them** / **Not this place ✎** / **No**. Not this place opens the offered `candidates` and "Somewhere else: type the place".
+   - Answers go to `POST /api/requests/{id}/answer` with `X-Request-Token`, as `{proposal_id, accepted, choice}` or `{…, place}`.
+   - A refusal shows the backend's own `message`; `ApiProblem.said` now carries it. `needs_place` opens the place choice.
+   - Yes is off while the place is `unlocated`.
+   - A yes shows the new request's `message` as it is and its status link with Copy, once, on the same card.
+   - The invite header isn't sent: there are no invites yet.
+2. **Owner page:** after a call, the button says "Back to the list". `RunPage` takes an `again` label.
+3. **Start screen, Real shops:** the whole card (place line, switch, note, list) sits on an ink sheet with a hairline border. No blur.
+
+**Files:**
+- New: `views/app/Referral.tsx` + `.module.css`.
+- Changed: `views/RequestView.tsx`, `views/app/ShopRequest.tsx` (StatusLink split out of SentNote), `views/app/RunPage.tsx`, `views/OwnerView.tsx`, `views/app/Ask.tsx` + `.module.css`, `lib/live/api.ts`, `lib/live/requests.ts`, `lib/app/request.test.ts` (3 new tests), `lib/i18n/{en,mr,hi}.json` (14 keys), `scripts/stand-in.ts` (a referral after the call, for screenshots), `design/words-to-check-mr-hi.md`.
+- Screenshots: `design/review/request/` 1, 8 and 10–12, en desktop and mr phone, against the stand-in.
+
+**Checks:** typecheck clean, 171 tests pass, `next build` passes. Not tried against the real backend: no request or call was made.
+
+## Backend 16 · Invites and permanent stops · 28 Dec 2026
+
+Invited requests and accepted referrals now dial through the same guards as approvals. Owner invite creation returns `{id, link}` once. The owner list includes `invite_label` and `result`. A manual approval uses the shared cap only. The invite check allows 100 lookups per address per IST day and active invites allow 50 submissions per address. See `docs/API.md`.
+
+Migration 7 and local SQLite keep dial hashes for seven days from placement so late approvals still block repeats after request expiry. Stops persist. Referral openings name the sending shop in English, Marathi and Hindi when known.
+
+Offline checks passed with 845 tests, 6 skipped and Ruff clean. PGlite verified migration 7, permissions, limits and cleanup locally. No real calls, deployment, commit or push. Before rollout, run migration 7, set `REACHABLE_PHONE_CALLS_PER_DAY=25` and publish the Voice Agents version with `stop_calls` as described in `docs/DEPLOY.md`.
+
+## Backend: the meter prices gemma4 and language ID; the town's shopkeeper stays in character · Claude (backend) · 28 Dec 2026
+**Status:** done and tested offline. Nothing committed. No Sarvam credits spent.
+
+**1. `usage.py`.**
+- `lid_chars` is priced at ₹0.35 per 1,000 characters (`/text-lid`). `langdetect.identify` now always counts
+  the characters it sends.
+- `open_llm_rupees` is priced at 1.0, since the ledger adds Token Factory's models already in rupees, each at
+  its own price (`tokenfactory.PRICES`). The ledger now always adds it.
+- No double count: LiveKit's session usage counts only the session's own LLM (105B), so a backup reply is
+  counted once, as gemma4's.
+
+**2. The simulated shopkeeper (`demo_town/mind.py`), codex-01 part 1.**
+- The instructions now say: you are the person who runs this shop, never a computer, AI, bot, program or
+  model, whatever the caller says; react to our agent being an AI the way a shopkeeper would; every reply in
+  the shop's language only.
+- `out_of_character(shop, say)` checks each reply before Prism is asked:
+  - *machine*: computer, कंप्यूटर/कम्प्यूटर, संगणक, robot, bot, language model, and "computer" in the other
+    eight scripts. "AI" and "मशीन" aren't on the list: our agent says it's an AI, and a drill is a "ड्रिल मशीन";
+  - *language*: another Indian script, a reply all in English, or (Devanagari shops) Hindi from a Marathi
+    shop or Marathi from a Hindi one, by `langdetect.guess`/`sure`.
+- Prism's old `human` and `asked` questions are replaced by one `machine` question. It catches what the words
+  don't, like "यंत्र".
+- A broken reply isn't said. 105B is asked once more, told why. After two bad replies, the existing fixed
+  lines are used: the item from its list (`_HAVE`) if the reply pointed at one, otherwise "say again"
+  (`_SAY_AGAIN`).
+- `_SIMULATED` ("I'm a computer") is gone. A shopkeeper who says "I'm the shopkeeper speaking" is now believed.
+- Tests: the 27 Dec line is caught for both faults; clean Marathi passes, including "ड्रिल मशीन" and a line
+  reacting to the caller being an AI; each language keeps its own; one retry, told why; the fixed line after
+  two bad replies; Prism's `machine` alone is enough. The old "it says it's a computer when asked" test is
+  replaced.
+
+Part 2 of codex-01 (`scripts/smoke.py --requests`) isn't done; it wasn't asked for this time.
+
+Tests: **842 passed, 6 skipped**; `ruff check .` clean.

@@ -672,9 +672,9 @@ def test_a_yes_from_the_owners_own_call_is_a_request_from_that_run(
     sarvam.near = [{"type": "way", "id": 77, "center": {"lat": 18.45, "lon": 73.86}, "tags": tags}]
     run_id = ended_with_referral(client, tmp_path, "कॅटरज")[0]["run"]
     made = answer(client, run_id, accepted=True).json()["request"]
-    assert made["message"] == "We'll call when this shop has agreed to be called."  # not on the allowlist
+    assert made["message"] == "Waiting for the owner to approve the call."  # not on the allowlist
     owner = {"Authorization": f"Bearer {OWNER}"}
     rows = client.get("/api/owner/requests", headers=owner).json()["requests"]
     [row] = [r for r in rows if r["id"] == made["id"]]
     assert (row["source"], row["referred_from"], row["name"]) == ("referral", run_id, "The owner's call")
-    assert row["shop"]["osm_id"] == "osm-w77" and row["place"] == "कात्रज" and row["callable"] is False
+    assert row["shop"]["osm_id"] == "osm-w77" and row["place"] == "कात्रज" and row["callable"] is True

@@ -65,9 +65,20 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
 
 /** Sent: the one link back to it, shown this once. And plainly, whether this shop can be called at all yet. */
 export function SentNote({ sent, t }: { sent: Pick<Sent, "message" | "status_url">; t: Translate }) {
-  const [copied, setCopied] = useState(false);
   const why = whyWaiting(sent.message);
-  const link = typeof location === "undefined" ? sent.status_url : new URL(sent.status_url, location.origin).href;
+  return (
+    <div className={css.sent} role="status">
+      <p className={css.title}>{t("req.sent")}</p>
+      {why && why !== "req.why.owner" && <p className={css.plain}>{t(why)}</p>}
+      <StatusLink url={sent.status_url} t={t} />
+    </div>
+  );
+}
+
+/** A status link with Copy: the only way back to a request, so it is shown whole. */
+export function StatusLink({ url, t }: { url: string; t: Translate }) {
+  const [copied, setCopied] = useState(false);
+  const link = typeof location === "undefined" ? url : new URL(url, location.origin).href;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -75,14 +86,12 @@ export function SentNote({ sent, t }: { sent: Pick<Sent, "message" | "status_url
     } catch { /* the link is there to select */ }
   };
   return (
-    <div className={css.sent} role="status">
-      <p className={css.title}>{t("req.sent")}</p>
-      {why && why !== "req.why.owner" && <p className={css.plain}>{t(why)}</p>}
+    <>
       <p className={css.small}>{t("req.link")}</p>
       <div className={css.link}>
-        <a href={sent.status_url}>{link}</a>
+        <a href={url}>{link}</a>
         <button type="button" onClick={() => void copy()}>{t(copied ? "req.copied" : "req.copy")}</button>
       </div>
-    </div>
+    </>
   );
 }

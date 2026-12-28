@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from reachable.phone.registry import Registry, digest
 from reachable.store import FileStore, Store, SupabaseStore
 
 Status = Literal["waiting", "approved", "declined", "calling", "done", "failed"]
@@ -42,6 +43,9 @@ class CallRequest:
     shop_phone: str | None
     language: str
     token_hash: str
+    invite_id: str | None = None
+    waiting_reason: str | None = None
+    referring_shop: str | None = None
     run_id: str | None = None
     result: dict[str, Any] | None = None
     updated_at: str | None = None
@@ -126,6 +130,23 @@ class FileBook:
         self.store = store
         self.directory = store.log_directory / "requests"
         self._lock = asyncio.Lock()
+        # Match migration 7 for calls placed before the local dial ledger existed.
+        if self.directory.exists():
+            with Registry(store).local() as db:
+                for path in self.directory.glob("req_*.json"):
+                    row = self._read(path)
+                    if not row or not row.shop_phone or not row.run_id:
+                        continue
+                    if row.status in ("calling", "done", "failed"):
+                        db.execute(
+                            "insert or ignore into phone_dials values (?,?,?,1,?)",
+                            (
+                                row.run_id,
+                                digest(row.shop_phone),
+                                row.updated_at or row.created_at,
+                                row.invite_id,
+                            ),
+                        )
 
     def _path(self, request_id: str) -> Path:
         if not REQUEST_ID.fullmatch(request_id):

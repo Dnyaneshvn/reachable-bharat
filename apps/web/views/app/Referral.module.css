@@ -1,0 +1,20 @@
+/* Where the thread stops for the buyer: the same bar as a search's question. */
+.card { position: relative; margin-top: var(--space-6); padding: var(--space-5) 0 var(--space-4) var(--space-5); border-top: 1px solid var(--hair); border-left: 1.5px dashed var(--sodium); }
+.card[data-answered] { border-left-style: solid; border-left-color: var(--ink-400); }
+.bar { position: absolute; left: -16px; top: -1px; width: 32px; height: 3px; background: var(--sodium); }
+.kicker { font-size: var(--text-small); color: var(--sodium); }
+.card h2 { margin-top: var(--space-2); font: 400 1.375rem / 1.38 var(--font-display); color: var(--ink-1); text-wrap: pretty; }
+.gloss { margin-top: var(--space-1); font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
+.where { margin-top: var(--space-3); font-size: var(--text-body); line-height: 1.5; color: var(--ink-2); }
+.where b { font-weight: 560; color: var(--ink-1); }
+.act { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.act > * { flex: 1 1 9rem; }
+.fix { margin: var(--space-4) 0 0; padding: 0; border: 0; min-width: 0; }
+.fix legend { padding: 0; font-size: var(--text-small); color: var(--ink-2); }
+.fix label { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; border-bottom: 1px solid var(--hair); color: var(--ink-1); cursor: pointer; }
+.fix label input { width: 18px; height: 18px; accent-color: var(--sodium); }
+.typed { width: 100%; min-height: 44px; margin-top: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--ink-400); background: var(--ink-900); color: var(--ink-1); font: inherit; }
+.typed:focus-visible { outline: none; border-color: var(--sodium); }
+.said { margin-top: var(--space-2); font-size: var(--text-body); line-height: 1.5; color: var(--ink-1); }
+.problem { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--sodium); font-size: var(--text-small); line-height: 1.5; color: var(--ink-1); }
+.still { margin-top: var(--space-3); font-size: var(--text-small); line-height: 1.5; color: var(--ink-3); }

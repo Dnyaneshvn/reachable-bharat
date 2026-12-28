@@ -42,6 +42,20 @@ export interface RequestStatus {
   shop: { name: string; address: string | null };
   language: string;
   result?: Outcome;
+  /** A shopkeeper on the call sent us to another shop: ring it? Open until the buyer answers. */
+  referrals?: Referral[];
+}
+
+export interface Spot { name: string; lat: number; lng: number; approx?: boolean; unlocated?: boolean }
+export interface Referral { proposal_id: string; message: string; message_en?: string | null; place?: Spot | null; heard?: string | null; candidates?: Spot[] | null }
+
+/** The buyer's answer. A place is one of the offered `candidates`, by index, or typed: never both. */
+export type Said = { proposal_id: string; accepted: false } | { proposal_id: string; accepted: true; choice?: number; place?: string };
+export interface Answered {
+  accepted: boolean;
+  place?: Spot;
+  /** A yes is a new request for the owner, with its own link; `id: null` when the shop couldn't be found. */
+  request?: { id: string | null; status: string | null; message: string; status_url?: string; token?: string } | null;
 }
 
 export interface Waiting {
@@ -65,6 +79,8 @@ const owner = (key: string) => ({ authorization: `Bearer ${key}` });
 
 export const askForCall = (body: CallAsk) => post<Sent>("/api/requests", body);
 export const requestStatus = (id: string, token: string) => call<RequestStatus>(at(id), { headers: { "x-request-token": token } });
+export const answerRequest = (id: string, token: string, said: Said) =>
+  call<Answered>(`${at(id)}/answer`, { method: "POST", headers: { "x-request-token": token, "content-type": "application/json" }, body: JSON.stringify(said) });
 
 /** Only what the page shows: the number, even masked, is left behind. */
 export async function waitingList(key: string): Promise<Waiting[]> {
