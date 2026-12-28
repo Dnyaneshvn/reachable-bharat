@@ -24,6 +24,8 @@ Read from docs.sarvam.ai on 25 Dec 2026. **Status column:** `docs` = read in the
 | Saaras v4 realtime | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `language_code=auto`, `mode=codemix`, `stream_type=balanced`, 8 or 16 kHz linear16, ~100 ms chunks (500 ms max). Events: `vad.speech_start/end`, `transcript.partial/final`. Up to 50 `keyterms`, but **don't pass the item name** (see "In a live call"). `silence_duration_ms` sets the end-of-speech wait. | verified (2026-12-25) for `auto`, `codemix`, `balanced`, 16 kHz, through the LiveKit plugin |
 | Bulbul v4 Flash | `wss://api.sarvam.ai/text-to-speech/ws?model=bulbul:v4-flash` for calls; `POST /text-to-speech/stream` (3,500 chars) when the full text is known | Config: `language_code`, `speaker` (persona ID), `pace` 0.5–2.0, `pitch` −0.5–0.5, `loudness` 0.1–2.5, `temperature` ≤ 1.0. **No SSML. No server-side cancel**: on barge-in, close and reconnect. Up to 2,500 characters per message; we keep them under ~500. | verified (2026-12-25) for WebSocket, HTTP stream and `pace`; `pitch`, `loudness` docs |
 | Bulbul personas | e.g. `ritu_hi_customer`, `simran_en_customer`, `simran_hi_conversation`, `aditya_hi_conversational`, `shubh_enhi_ads` | Style is part of the persona ID. `enhi` = English–Hindi code-mixed. v3 names like `priya` are rejected with a 400 that lists the valid ones. Marathi personas named in the docs: `ishita_mr_conversational`, `nilesh_mr_conversation`, `ritu_mr_insurance`, `ritu_mr_narration`. No `*_mr_customer` found; compare `ritu_hi_customer` speaking `mr-IN` with `ishita_mr_conversational` by ear. | verified (2026-12-25) for `ritu_hi_customer` speaking `mr-IN` and `simran_en_customer`; rest docs |
+| Token Factory | `POST /v2/chat/completions` with an open model; the backup is `gemma4` (`REACHABLE_BACKUP_LLM`) | Open models served by Sarvam on the same key: `GET /v2/models` (no key) lists them with prices, and every one costs more per token than 105B (gemma4 ₹35/₹90 per 1M in/out, 105B ₹10/₹25, introductory, 26 Dec). The OpenAI-style `Authorization: Bearer <key>` works. In a call it answers when 105B fails or hasn't started a reply in 2 s (`tokenfactory.Backup`, `REACHABLE_LLM_BACKUP`, on by default), and the turn's event says so (`call.turn.backup`). | verified 2026-12-26 (streams); in a LiveKit call 2026-12-28 |
+| Language identification | `POST /text-lid` | At most 1,000 characters, ₹0.35 per 1,000. Says `or-IN` for Odia. 31/32 shop replies right, median 0.6 s (26 Dec), so a call asks it only when the words don't decide (`langdetect.ShopLanguage`), and waits at most 0.3 s for it before a reply. | verified 2026-12-26; in a LiveKit call 2026-12-28 |
 | Mayura | `POST /translate`, `mayura:v1` | `source_language_code=auto`, `mode` formal / modern-colloquial / code-mixed, 1,000 chars max, 60 req/min, ₹20 per 10,000 chars. For the English line under each turn, and the summary in ta, te, kn, bn, gu. | verified (2026-12-26), modern-colloquial |
 | Document AI | `POST /doc-ai/v1/job/parse`, then `/status` and `/results`; `sarvam-vision-v1` | 23 languages. PDF, PNG, JPEG, TIFF, DOCX, ZIP; **no WebP**, so we turn that into JPEG. ₹0.50 a page. **Sarvam keeps the file for 8 days, and the docs give no way to delete it sooner.** | verified (2026-12-26) for Parse |
 | Dictate | `POST /v2/dictate`, `dictate-v1-2026-11-05` | Multipart. `file` (up to 30 s, 10 MB); optional `language_code`, `mode`, `style`, `vocabulary`, `context`, `output_rules`, `model`. Returns `transcript` (as heard) and `text` (cleaned up). No trailing slash: it redirects to plain `http`. Longer audio: `/v2/dictate/jobs`; live: `/v2/dictate/ws`. ₹0.50/min. | verified (2026-12-26) |
@@ -523,3 +525,26 @@ machine", budget ₹3,000. The owner played a shopkeeper who doesn't have it.
   disclosure, said once** (`initial_bot_message`, verified), then asked for the item. The owner said no and
   referred "शिंदे हार्डवेअर" in Katraj (heard as "कॅटरज"). `save_referral` came with the name and the place in their
   own fields. No `save_verdict` (they said no). Prism: no, 0.022. Today's three calls lasted 89 s in all.
+
+## Token Factory's backup and language detection in a LiveKit call, 28 Dec 2026 (verified)
+Local LiveKit (`ws://127.0.0.1:7890`), the agent worker with the wiring in (`call/agent.py`), and
+`scripts/play_shopkeeper.py` speaking the shop's lines with Bulbul. 11 calls.
+- **The backup, 105B broken on purpose** (scratchpad launcher; 105B only, Saaras and Bulbul as they are):
+
+  | Forced | Calls | Replies by gemma4 | From giving up on 105B to gemma4's first words | Verdict |
+  |---|---|---|---|---|
+  | error (105B given a key it refuses, 403) | 3 | **18 of 18** | 0.15 to 0.58 s, median 0.24 s | yes, ₹1350, every call |
+  | slow (105B a socket that never answers) | 3 | **18 of 18** | 0.14 to 0.62 s after the 2 s wait, median 0.18 s | yes, ₹1350, every call |
+
+  The 26 Dec measurement, on bare streams: 34 of 34, 0.18 to 0.95 s. Every spoken backup turn carries
+  `call.turn.backup` (4 per call). A backup reply that only calls a tool has no turn to mark, and is counted in
+  the run's saved cost under `"models"`, e.g. `{"gemma4": {"replies": 6, "backup": 6, "rupees": 0.32}}`.
+  Last word to first sound went from about 2.1 s (error) to 4.6 s (slow), since every slow reply waits the 2 s.
+- **A Hindi shop on a Marathi call** (the `hindi` scene, 105B as it is): **13 of 13** of 105B's replies were all in
+  Hindi, read by me as well as counted (Hindi words, no Marathi ones). The fixed goodbye after `end_call`, also
+  in Hindi now, isn't counted. 26 Dec, text only: 3 of 12 without the note, 12 of 12 with it. Every shop line
+  had enough Hindi words for `guess` to be sure, so **`/text-lid` was never asked in these calls**: that path,
+  with the turn's language corrected afterwards, is tested offline only.
+- Cost: ₹14.6 metered for the 11 calls (Saaras, Bulbul, 105B, Prism, Mayura), gemma4 ₹1.9, plus the player's
+  own Bulbul lines, about ₹2 to ₹3. `usage.py` doesn't price `open_llm_rupees` or `lid_chars` yet, so the meter
+  leaves both out (the ledger has gemma4's).

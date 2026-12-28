@@ -7,7 +7,7 @@ from contextlib import suppress
 import httpx
 from livekit.agents import AgentServer, JobContext, cli
 
-from reachable import settings
+from reachable import settings, tokenfactory
 from reachable.anywhere.town import register
 from reachable.brief import Brief
 from reachable.call.line import Line, first_of, run_call
@@ -53,6 +53,8 @@ async def answer(ctx: JobContext) -> None:
         await ctx.room.local_participant.publish_data(line, reliable=True, topic=TOPIC)
 
     store, meter, run_id, job = open_store(), Meter(), ctx.room.name, ctx.job.metadata
+    ledger = tokenfactory.Ledger(meter)  # which model wrote each of the agent's replies, in every call
+    tokenfactory.LEDGER.set(ledger)
     feed = Feed(store, run_id, send)
     log = RunLog(run_id, store.log_directory, feed.publish)
     try:
@@ -67,7 +69,7 @@ async def answer(ctx: JobContext) -> None:
         await feed.aclose()
         logger.info("spent ₹%.2f calling and ₹%.2f on the town", meter.rupees("agent"), meter.rupees("town"))
         with suppress(httpx.HTTPError):
-            await store.save_cost(run_id, meter.report())
+            await store.save_cost(run_id, {**meter.report(), "models": ledger.report()})
         await store.aclose()
         await asyncio.sleep(1)  # let the last packets land before the room goes away
         await ctx.delete_room()

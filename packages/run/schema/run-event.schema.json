@@ -654,6 +654,10 @@
         },
         "final": {
           "type": "boolean"
+        },
+        "backup": {
+          "$ref": "#/definitions/Backup",
+          "description": "Agent turns only: Token Factory's backup wrote it, not Sarvam 105B."
         }
       },
       "required": [
@@ -677,6 +681,35 @@
         "agent",
         "shop"
       ]
+    },
+    "Backup": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "The open model on Token Factory, like \"gemma4\"."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "error",
+            "slow"
+          ],
+          "description": "105B failed, or hadn't started its reply in 2 s."
+        },
+        "wait_s": {
+          "type": "number",
+          "description": "Seconds from giving up on 105B to the backup's first words.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "model",
+        "reason",
+        "wait_s"
+      ],
+      "additionalProperties": false,
+      "description": "Who wrote an agent turn when Sarvam 105B didn't."
     },
     "ToneApplied": {
       "type": "object",

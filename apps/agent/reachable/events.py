@@ -159,6 +159,14 @@ class CallStatusChanged(_Event):
     status: Literal["dialing", "ringing", "connected", "no_answer", "busy", "failed"]
 
 
+class Backup(_Model):
+    """Who wrote an agent turn when Sarvam 105B didn't: Token Factory's open model, and why."""
+
+    model: str
+    reason: Literal["error", "slow"]  # 105B failed, or hadn't started its reply in 2 s
+    wait_s: Annotated[float, Field(ge=0)]  # from giving up on 105B to the backup's first words
+
+
 class CallTurn(_Event):
     type: Literal["call.turn"] = "call.turn"
     call_id: str
@@ -168,6 +176,7 @@ class CallTurn(_Event):
     lang: Lang
     gloss_en: str | None = None
     final: bool
+    backup: Backup | None = None  # agent turns only
 
 
 class ToneApplied(_Event):

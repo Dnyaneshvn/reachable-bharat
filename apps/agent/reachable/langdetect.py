@@ -23,6 +23,7 @@ import asyncio
 import logging
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
@@ -145,11 +146,18 @@ class ShopLanguage:
     waits a little for it before a reply is written."""
 
     def __init__(
-        self, call: Lang, client: httpx.AsyncClient | None = None, meter: Meter | None = None
+        self,
+        call: Lang,
+        client: httpx.AsyncClient | None = None,
+        meter: Meter | None = None,
+        *,
+        on_identified: Callable[[str, Lang], None] | None = None,
     ) -> None:
+        """`on_identified(text, lang)`: identification changed our mind on a turn after `heard` returned."""
         self.call, self.current = call, call
         self._client, self._meter = client, meter
         self._asking: asyncio.Task[None] | None = None
+        self._on_identified = on_identified
 
     def heard(self, text: str) -> Lang:
         """Takes a finished turn, and returns the language it was decided to be in for now."""
@@ -182,8 +190,11 @@ class ShopLanguage:
         except (httpx.HTTPError, ValueError, KeyError) as error:
             logger.warning("language identification failed: %r", error)
             found = Identified(None, None, 0)
+        before = self.current
         if lang := found.lang or guessed:
             self._follow(lang, text)
+        if self.current != before and self._on_identified:
+            self._on_identified(text, self.current)
 
     async def settled(self, wait: float = 0.3) -> Lang:
         """The language to answer in, after waiting at most `wait` seconds for an answer still on its way."""

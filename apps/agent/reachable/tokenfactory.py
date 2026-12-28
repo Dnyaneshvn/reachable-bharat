@@ -13,6 +13,7 @@ The LiveKit imports are inside the functions that use them: the API is deployed 
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -35,6 +36,16 @@ logger = logging.getLogger("reachable.tokenfactory")
 
 TOWN_LLM = os.environ.get("REACHABLE_TOWN_LLM", "gemma4")
 BACKUP_LLM = os.environ.get("REACHABLE_BACKUP_LLM", "gemma4")
+
+
+def backup_on() -> bool:
+    """`REACHABLE_LLM_BACKUP`: on unless it says off. Read at each call, so it can be switched off live."""
+    return os.environ.get("REACHABLE_LLM_BACKUP", "on").strip().lower() != "off"
+
+
+# A job's ledger, for its saved cost: the worker sets it, and each call's agent adds to it. A search's calls
+# run inside the worker's task, so they see it without being handed it.
+LEDGER: contextvars.ContextVar["Ledger | None"] = contextvars.ContextVar("ledger", default=None)
 # How long 105B may take to start a reply before the backup is asked. 105B Conversations started within
 # 0.15 to 0.64 s in 12 of 12 tries (2026-12-26), so 2 s is well past normal and still short on a phone.
 BACKUP_AFTER_SECONDS = float(os.environ.get("REACHABLE_BACKUP_AFTER_SECONDS", "2.0"))
@@ -259,7 +270,9 @@ class Backup:
         model_settings: "ModelSettings | None" = None,
         *,
         wait: float = BACKUP_AFTER_SECONDS,
+        on_switch: Callable[[str, str, float], None] | None = None,
     ) -> "AsyncIterator[llm.ChatChunk | str]":
+        """`on_switch(model, reason, seconds)` as the backup's first words arrive, so the turn can say so."""
         from livekit.agents import NOT_GIVEN, llm
 
         started = time.monotonic()
@@ -270,15 +283,17 @@ class Backup:
                 return bool(part.strip())
             return bool(part.delta and (part.delta.content or part.delta.tool_calls))
 
-        def on_switch(reason: str, seconds: float) -> None:
+        def switch(reason: str, seconds: float) -> None:
             switched.update(reason=reason, wait=seconds)
+            if on_switch:
+                on_switch(self.model, reason, seconds)
 
         def backup() -> AsyncIterable[llm.ChatChunk]:
             tool_choice = model_settings.tool_choice if model_settings else NOT_GIVEN
             return self._backup_llm().chat(chat_ctx=chat_ctx, tools=tools, tool_choice=tool_choice)
 
         tokens_in = tokens_out = 0
-        parts = with_backup(primary, backup, says_something=says_something, wait=wait, on_switch=on_switch)
+        parts = with_backup(primary, backup, says_something=says_something, wait=wait, on_switch=switch)
         async for part in parts:
             if isinstance(part, llm.ChatChunk) and part.usage:
                 tokens_in, tokens_out = part.usage.prompt_tokens, part.usage.completion_tokens

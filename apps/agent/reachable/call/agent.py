@@ -29,16 +29,17 @@ from livekit.agents import (
 )
 from livekit.plugins import sarvam
 
-from reachable import settings
+from reachable import settings, tokenfactory
 from reachable.brief import Brief
 from reachable.bulbul import make_tts
 from reachable.call import prompt
-from reachable.call.language import LanguageRouter, split_sentences, whole_sentences
+from reachable.call.language import split_sentences, whole_sentences
 from reachable.call.numbers import speakable
 from reachable.call.pause import WAIT_SECONDS, WORDS_SECONDS, breaks_off
 from reachable.call.record import CallRecord
 from reachable.call.rupees import with_the_right_price
 from reachable.events import Lang
+from reachable.langdetect import ShopLanguage, note, tag
 from reachable.spoken import speaker
 from reachable.usage import Meter
 
@@ -175,6 +176,7 @@ class Utterance:
     sentences: list[str] = field(default_factory=list)
     complete: bool = False
     shown: bool = False
+    backup: dict[str, object] | None = None  # Token Factory's model wrote it (`events.Backup`)
 
     @property
     def text(self) -> str:
@@ -185,7 +187,6 @@ class ShopCaller(Agent):
     def __init__(self, record: CallRecord, brief: Brief, meter: Meter | None = None) -> None:
         super().__init__(instructions=prompt.instructions(brief))
         self.record = record
-        self.router = LanguageRouter(brief.lang)
         self.hung_up = asyncio.Event()
         self._item = brief.item
         self._last_sound = time.monotonic()
@@ -195,6 +196,14 @@ class ShopCaller(Agent):
         # Open for the whole call. After httpx's 5 s it would connect anew for each question to Prism.
         self._client = httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=120))
         self._meter = meter
+        # The shop's language from its words, and Sarvam's language identification when they don't decide.
+        self._call_lang = brief.lang
+        self.shop_lang = ShopLanguage(brief.lang, self._client, meter, on_identified=self._identified)
+        self._heard: dict[str, str] = {}  # a finished turn's text, to its turn_id
+        # 105B, or Token Factory's open model if 105B fails or is slow to start a reply.
+        self.ledger = tokenfactory.LEDGER.get() or tokenfactory.Ledger(meter)
+        self._backup = tokenfactory.Backup(self.ledger)
+        self._switched: dict[str, object] | None = None  # for the next agent turn that is shown
         self._finals = 0  # finished lines heard
         self._stopped_at = 0.0  # when they last stopped talking
         self._answering: tuple[str, int] | None = None  # the line being answered, and `_finals` at the time
@@ -224,23 +233,23 @@ class ShopCaller(Agent):
     async def open_call(self) -> None:
         """The AI intro, whole, before anything else. If it broke off, it is said again with an apology. The
         intro can't be talked over; the question after it can."""
-        line = prompt.disclosure(self.router.current)
+        line = prompt.disclosure(self.shop_lang.current)
         for _ in range(INTRO_TRIES):
             speech = self.session.say(line, allow_interruptions=False)
             await speech.wait_for_playout()
             if self._whole and not speech.interrupted:
                 self._introduced = True
-                self.session.say(prompt.ask(self.router.current, self._item))
+                self.session.say(prompt.ask(self.shop_lang.current, self._item))
                 return
             if self.hung_up.is_set():
                 return
             logger.warning("%s: the AI intro didn't reach them whole, saying it again", self.record.call_id)
-            line = prompt.intro_again(self.router.current)
+            line = prompt.intro_again(self.shop_lang.current)
         logger.warning("%s: the AI intro never got through, hanging up", self.record.call_id)
         self.hung_up.set()
 
     async def ask_if_there(self) -> None:
-        await self.session.say(prompt.still_there(self.router.current))
+        await self.session.say(prompt.still_there(self.shop_lang.current))
         self._last_sound = time.monotonic()  # not noticed while it spoke; they get a full wait
 
     async def say_goodbye(self) -> None:
@@ -249,7 +258,7 @@ class ShopCaller(Agent):
         if (speech := self.session.current_speech) and speech.allow_interruptions:
             self.session.interrupt()
         with contextlib.suppress(TimeoutError):
-            goodbye = self.session.say(prompt.thanks(self.router.current), allow_interruptions=False)
+            goodbye = self.session.say(prompt.thanks(self.shop_lang.current), allow_interruptions=False)
             await asyncio.wait_for(goodbye.wait_for_playout(), 5)
 
     def quiet_for(self) -> float:
@@ -266,8 +275,16 @@ class ShopCaller(Agent):
             return
         self._spoke_last = False
         self._finals += event.is_final
-        lang = self.router.heard(text, event.language) if event.is_final else self.router.current
-        self.record.shop_turn(text, lang, final=event.is_final)
+        # Not Saaras's own label: it called short Marathi English and romanised it (2026-12-25).
+        lang = self.shop_lang.heard(text) if event.is_final else self.shop_lang.current
+        turn_id = self.record.shop_turn(text, lang, final=event.is_final)
+        if event.is_final:
+            self._heard[text] = turn_id
+
+    def _identified(self, text: str, lang: Lang) -> None:
+        """The language identification answered after the turn was shown, and it isn't what we thought."""
+        if turn_id := self._heard.get(text):
+            self.record.relang(turn_id, lang)
 
     def _on_user_state(self, event: UserStateChangedEvent) -> None:
         if event.old_state == "speaking":
@@ -301,7 +318,7 @@ class ShopCaller(Agent):
         asked = next((i.text_content or "" for i in reversed(messages) if i.role == "assistant"), "")
         self._answering = new_message.text_content or "", self._finals
         self._cut = asyncio.create_task(
-            breaks_off(asked, said, self.router.current, self._client, self._meter)
+            breaks_off(asked, said, self.shop_lang.current, self._client, self._meter)
         )
 
     async def _let_them_finish(self) -> None:
@@ -335,7 +352,12 @@ class ShopCaller(Agent):
     ) -> AsyncIterator[llm.ChatChunk | str]:
         """What 105B says, except for two things it can't be left to say: who is calling, and a price."""
         last = chat_ctx.items[-1] if chat_ctx.items else None
-        lang = self.router.current
+        # Waits at most 0.3 s for the language identification, if the words didn't decide.
+        lang = await self.shop_lang.settled()
+        if other := note(lang, self._call_lang):
+            # On a Marathi call, 105B answered a Hindi shop in Hindi 3 times in 12 without this, and 12 in 12
+            # with it (2026-12-26). The backup reads the same `chat_ctx`.
+            chat_ctx = _with_note(chat_ctx, other)
         asked_who = bool(
             last
             and last.type == "message"
@@ -351,20 +373,33 @@ class ShopCaller(Agent):
             return "" if asked_who and prompt.says_ai(sentence) else self._right_price(sentence)
 
         said, acted = "", False
-        async for part in _by_sentence(Agent.default.llm_node(self, chat_ctx, tools, model_settings), check):
+        replies = Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+        if tokenfactory.backup_on():
+            replies = self._backup.stream(replies, chat_ctx, tools, model_settings, on_switch=self._on_switch)
+        async for part in _by_sentence(replies, check):
             if isinstance(part, str):
                 said += part
             elif isinstance(part, llm.ChatChunk) and part.delta and part.delta.tool_calls:
                 acted = True
                 await self._let_them_finish()  # half a sentence is no reason to save anything, or to hang up
             yield part
+        if not said.strip():
+            # Only a tool call: no turn to mark, and the next line may be a fixed one, like the goodbye. The
+            # ledger still counts it.
+            self._switched = None
         if asked_who and not acted and self.record.has_item == "unknown" and not re.search(r"[?？]", said):
             yield (" " if said else "") + prompt.ask(lang, self._item)
+
+    def _on_switch(self, model: str, reason: str, seconds: float) -> None:
+        self._switched = {"model": model, "reason": reason, "wait_s": round(seconds, 2)}
+        if self._utterance and not self._utterance.complete and self._utterance.backup is None:
+            self._utterance.backup, self._switched = self._switched, None  # its first sentence came from us
+            self._show(self._utterance)
 
     def _right_price(self, sentence: str) -> str:
         record = self.record
         right = with_the_right_price(
-            sentence, self.router.route(sentence), record.prices_said(), record.numbers_said()
+            sentence, tag(sentence, self.shop_lang.current), record.prices_said(), record.numbers_said()
         )
         if right != sentence:
             logger.warning("not said: %s", sentence)
@@ -381,9 +416,10 @@ class ShopCaller(Agent):
         silent = True
         self._whole = False
         async for sentence in whole_sentences(text):
-            lang = self.router.route(sentence)
+            lang = tag(sentence, self.shop_lang.current)
             if utterance is None:
-                utterance = self._utterance = Utterance(self.record.new_turn(), lang)
+                utterance = self._utterance = Utterance(self.record.new_turn(), lang, backup=self._switched)
+                self._switched = None
             utterance.sentences.append(sentence)
             self._spoke_last = True
             self._show(utterance)
@@ -438,7 +474,7 @@ class ShopCaller(Agent):
         """Nothing goes in the transcript until its sound has started playing."""
         if utterance.shown:
             u = utterance
-            self.record.agent_turn(u.turn_id, u.text, u.lang, final=u.complete)
+            self.record.agent_turn(u.turn_id, u.text, u.lang, final=u.complete, backup=u.backup)
 
     def _on_item(self, event: ConversationItemAddedEvent) -> None:
         """The framework cuts an interrupted reply to what was played. Do the same to the transcript."""
@@ -447,7 +483,9 @@ class ShopCaller(Agent):
             return
         heard = (item.text_content or "").strip()
         if heard and (item.interrupted or not utterance.shown):
-            self.record.agent_turn(utterance.turn_id, heard, utterance.lang, final=True)
+            self.record.agent_turn(
+                utterance.turn_id, heard, utterance.lang, final=True, backup=utterance.backup
+            )
         self._utterance = None
 
     # --- tools ------------------------------------------------------------------------------------------
@@ -511,5 +549,5 @@ class ShopCaller(Agent):
     async def _hang_up_after(self, ctx: RunContext, said_goodbye: bool) -> None:
         await ctx.speech_handle.wait_for_playout()
         if not said_goodbye:
-            await self.session.say(prompt.thanks(self.router.current), allow_interruptions=False)
+            await self.session.say(prompt.thanks(self.shop_lang.current), allow_interruptions=False)
         self.hung_up.set()

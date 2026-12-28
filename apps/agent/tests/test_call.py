@@ -211,7 +211,7 @@ async def test_asking_if_they_are_there_leaves_time_to_answer() -> None:
     async def say(_: str) -> None: ...
 
     session = SimpleNamespace(say=say, agent_state="listening", user_state="listening")
-    caller = SimpleNamespace(session=session, router=SimpleNamespace(current="mr-IN"), _last_sound=0.0)
+    caller = SimpleNamespace(session=session, shop_lang=SimpleNamespace(current="mr-IN"), _last_sound=0.0)
     assert ShopCaller.quiet_for(caller) > settings.SILENCE_SECONDS
     await ShopCaller.ask_if_there(caller)
     assert ShopCaller.quiet_for(caller) < 1

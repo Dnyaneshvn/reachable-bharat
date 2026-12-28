@@ -7,7 +7,7 @@ No LiveKit and no network here, so all of it can be tested offline. The agent's 
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from reachable.call.language import scripts
 from reachable.call.numbers import digit_by_digit, digits_in, mask_phone, normalise_phone, whole_numbers
@@ -90,22 +90,35 @@ class CallRecord:
         self._turn_count += 1
         return f"{self.call_id}-t{self._turn_count}"
 
-    def agent_turn(self, turn_id: str, text: str, lang: Lang, *, final: bool) -> None:
-        """A second final for the same turn replaces the first, to cut a turn to what was heard."""
-        self._turn(turn_id, "agent", text, lang, final=final)
+    def agent_turn(
+        self, turn_id: str, text: str, lang: Lang, *, final: bool, backup: dict[str, Any] | None = None
+    ) -> None:
+        """A second final for the same turn replaces the first, to cut a turn to what was heard. `backup`:
+        Token Factory's model wrote it, not 105B (`events.Backup`)."""
+        self._turn(turn_id, "agent", text, lang, final=final, backup=backup)
 
-    def shop_turn(self, text: str, lang: Lang, *, final: bool) -> None:
+    def shop_turn(self, text: str, lang: Lang, *, final: bool) -> str:
         turn_id = self._open_shop_turn or self.new_turn()
         self._open_shop_turn = None if final else turn_id
         self._turn(turn_id, "shop", text, lang, final=final)
+        return turn_id
 
-    def _turn(self, turn_id: str, speaker: Speaker, text: str, lang: Lang, *, final: bool) -> None:
+    def relang(self, turn_id: str, lang: Lang) -> None:
+        """A finished shop turn is in another language than we first thought: Sarvam's language
+        identification answered after the words had decided nothing."""
+        if not self.ended and turn_id in self._turns:
+            self.log.restate(turn_id, lang=lang)
+
+    def _turn(
+        self, turn_id: str, speaker: Speaker, text: str, lang: Lang, *, final: bool,
+        backup: dict[str, Any] | None = None,
+    ) -> None:  # fmt: skip
         if self.ended:
             return
         if final:
             self._turns[turn_id] = Turn(speaker, text)
         self.log.emit("call.turn", call_id=self.call_id, turn_id=turn_id, speaker=speaker, text=text,
-                      lang=lang, final=final)  # fmt: skip
+                      lang=lang, final=final, backup=backup)  # fmt: skip
 
     def transcript(self) -> str:
         """For Prism. Masked: a verdict never needs a phone number."""

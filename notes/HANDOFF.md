@@ -2483,3 +2483,45 @@ Built against `docs/API.md` "Real calls on request" (backend-14 is in, b8f4353).
 **Files:** new `lib/live/requests.ts`, `lib/app/request.ts`, `lib/app/request.test.ts` (7 tests), `views/app/ShopRequest.tsx` + `.module.css`, `views/RequestView.tsx` + `.module.css`, `views/OwnerView.tsx` + `.module.css`, `app/request/[id]/page.tsx`, `app/owner/page.tsx`. Changed: `views/app/Ask.tsx` + `.module.css` (Ask this shop), `lib/live/api.ts` (`call` and `post` exported), `lib/app/anywhere.test.ts` (Real shops wording), `lib/i18n/{en,mr,hi}.json` (73 keys; `real.next` and `real.until` changed; `real.button` removed), `scripts/stand-in.ts` (fake request endpoints, for screenshots), `design/words-to-check-mr-hi.md`. Screenshots: `design/review/request/` (1–9, d/p × en/mr, against the stand-in).
 
 **Checks:** typecheck clean, 168 tests pass, `next build` passes. No real request, no real call, no Sarvam credits.
+
+## Backend 15: Token Factory and language detection in live calls · Claude (backend) · 28 Dec 2026
+**Status:** wired in, tested offline, and rerun on the local LiveKit server. Nothing committed, no deploy.
+
+**1. The backup** (`call/agent.py`, `tokenfactory.py`).
+- `ShopCaller.llm_node` streams 105B through `Backup.stream` when `REACHABLE_LLM_BACKUP` isn't `off` (default
+  on; it is read at each reply). If 105B fails, or hasn't started its reply in 2 s, gemma4 on Token Factory
+  replies.
+- Each switch marks the agent turn it wrote: `call.turn.backup = {model, reason: "error" | "slow", wait_s}`, a
+  new optional field (approved). A backup reply that is only a tool call has no turn to mark; the job's ledger
+  still counts it.
+- The ledger is one per job (`tokenfactory.LEDGER`, set by the worker). It is saved with the cost as
+  `"models"`.
+- The rerun (local LiveKit, 6 calls): **error 18 of 18, slow 18 of 18**, gemma4's first words 0.14 to 0.62 s
+  after giving up on 105B. Every call's verdict was right. Details in `docs/SARVAM.md`.
+
+**2. Language detection** (`call/agent.py`, `langdetect.py`).
+- Each finished shop turn goes to `ShopLanguage.heard`: the words decide, or Sarvam's `/text-lid` does,
+  waited for at most 0.3 s before the reply. Saaras's own label is no longer used.
+- The next reply gets `langdetect.note` when the shop speaks another language than the call's.
+- Our sentences are tagged by `langdetect.tag`, for Bulbul and the transcript. `LanguageRouter` is unused in
+  the agent now.
+- The shop turn's `lang` is the detected language. If `/text-lid` answers after the turn was shown and
+  disagrees, the final turn comes again with the new `lang` (`RunLog.restate`; approved; noted in
+  `docs/CONTRACT.md`).
+- The rerun (5 calls, a Hindi shop on a Marathi call): **13 of 13 of 105B's replies all in Hindi.** `/text-lid`
+  was never needed in them, so the late correction is tested offline only.
+
+**Outside the three places named, and why:**
+- The contract field: `events.py`, `packages/run/src/types.ts`, the schema, `docs/CONTRACT.md`. Approved.
+- `runlog.py`: `restate`, so the correction isn't masked twice or glossed again. `gloss` now builds on the
+  newest final, so a late English line can't undo a corrected language.
+- Tests: `tests/test_wire.py` (new), and a one-word fake in `tests/test_call.py`.
+
+**Not done:**
+- `usage.py` doesn't price `open_llm_rupees` or `lid_chars`, so the meter still leaves out gemma4's cost
+  (the ledger has it) and `/text-lid`'s. It's a two-line change, outside the files named.
+- The town's shopkeepers still talk through 105B, not gemma4 (`demo_town/mind.py`, not in this prompt).
+- `.env.example` doesn't list `REACHABLE_LLM_BACKUP`; it's on by default.
+
+Tests: **823 passed, 6 skipped**; ruff clean; `packages/run` 232. Cost of the reruns: about ₹16.5 metered,
+plus about ₹2 to ₹3 for the player's Bulbul lines.

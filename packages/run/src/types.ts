@@ -154,6 +154,17 @@ export interface CallStatusChanged extends Envelope {
   status: CallStatus;
 }
 
+/** Who wrote an agent turn when Sarvam 105B didn't. */
+export interface Backup {
+  /** The open model on Token Factory, like "gemma4". */
+  model: string;
+  /** 105B failed, or hadn't started its reply in 2 s. */
+  reason: "error" | "slow";
+  /** Seconds from giving up on 105B to the backup's first words.
+   *  @minimum 0 */
+  wait_s: number;
+}
+
 export interface CallTurn extends Envelope {
   type: "call.turn";
   call_id: string;
@@ -163,6 +174,8 @@ export interface CallTurn extends Envelope {
   lang: Lang;
   gloss_en?: string;
   final: boolean;
+  /** Agent turns only: Token Factory's backup wrote it, not Sarvam 105B. */
+  backup?: Backup;
 }
 
 export interface ToneApplied extends Envelope {

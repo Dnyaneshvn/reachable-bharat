@@ -64,8 +64,24 @@ class RunLog:
         )
         if latest.text != turn.text:
             return
-        said = turn.model_dump(exclude_none=True, exclude={"v", "run", "seq", "at", "type"})
+        # The newest final, not `turn`: its language may have been corrected since (`restate`).
+        said = latest.model_dump(exclude_none=True, exclude={"v", "run", "seq", "at", "type"})
         self._append("call.turn", {**said, "gloss_en": NumberMask()(gloss_en)})
+
+    def restate(self, turn_id: str, **changes: Any) -> None:  # noqa: ANN401
+        """Says a finished turn again with `changes`, like a shop turn's language once Sarvam's language
+        identification has answered. Already masked, so not masked again, and not a new turn for `on_turn`."""
+        if self.events[-1].type == "run.ended":
+            return
+        latest = next(
+            (e for e in reversed(self.events) if e.type == "call.turn" and e.turn_id == turn_id and e.final),
+            None,
+        )
+        if latest is None:
+            return
+        said = latest.model_dump(exclude_none=True, exclude={"v", "run", "seq", "at", "type"})
+        if any(said.get(k) != v for k, v in changes.items()):
+            self._append("call.turn", {**said, **changes})
 
     def _append(self, type_: str, payload: dict[str, Any]) -> RunEvent:
         event = event_adapter.validate_python(
