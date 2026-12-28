@@ -47,7 +47,7 @@ export class ApiProblem extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<T> {
   const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
   if (!base) throw new ApiProblem("offline");
   let response: Response;
@@ -63,7 +63,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_M
   throw new ApiProblem(kind, error?.retry_after_s, error?.question, error?.code);
 }
 
-const post = <T>(path: string, body: object = {}, timeout?: number) =>
+export const post = <T>(path: string, body: object = {}, timeout?: number) =>
   call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, timeout);
 
 /** Sarvam reads it while the visitor waits, and phones upload slowly. */

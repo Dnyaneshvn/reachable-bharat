@@ -97,7 +97,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get("REACHABLE_WEB_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization", "X-Request-Token", "X-Reachable-Invite"],
 )
 
 

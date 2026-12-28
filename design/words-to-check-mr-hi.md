@@ -222,3 +222,88 @@ Language names come from the browser (`Intl.DisplayNames`), not from us. Chrome 
 | `list.none.within` | Not found within {price} | {price} च्या आत मिळाले नाही | {price} के अंदर नहीं मिला |
 | `app.none.over.one` | One shop has it, but for more than {price}. | एका दुकानात आहे, पण {price} पेक्षा जास्त किमतीला. | एक दुकान में है, पर {price} से ज़्यादा में। |
 | `app.none.over.other` | {n} shops have it, but for more than {price}. | {n} दुकानांत आहे, पण {price} पेक्षा जास्त किमतीला. | {n} दुकानों में है, पर {price} से ज़्यादा में। |
+
+## frontend-11 and frontend-12: notifications, real-call requests, status and owner pages
+
+| key | English | मराठी | हिंदी |
+|---|---|---|---|
+| `real.next` | Ask a shop, and Reachable calls it through Sarvam Voice Agents once the owner approves. | दुकानाला विचारा: मालकाने मंजुरी दिल्यावर रीचेबल Sarvam Voice Agents मार्फत त्यांना फोन करेल. | दुकान से पूछिए: मालिक की मंज़ूरी के बाद रीचेबल Sarvam Voice Agents से उन्हें फ़ोन करेगा। |
+| `real.until` | Or try the demo first: the same search with simulated shops. | किंवा आधी डेमो वापरून पाहा: हाच शोध, काल्पनिक दुकानांसोबत. | या पहले डेमो आज़माइए: वही खोज, काल्पनिक दुकानों के साथ। |
+| `notify.time` | Usually a few minutes, about 30 seconds a shop. You can leave this tab. | साधारण काही मिनिटं, एका दुकानाला सुमारे 30 सेकंद. तुम्ही हा टॅब सोडू शकता. | आम तौर पर कुछ मिनट, एक दुकान पर लगभग 30 सेकंड। आप यह टैब छोड़ सकते हैं। |
+| `notify.ask` | Tell me when it’s done | झालं की मला कळवा | हो जाए तो मुझे बताएँ |
+| `notify.on` | We’ll tell you | आम्ही कळवू | हम बता देंगे |
+| `notify.found` | {shop} has it, {price} | {shop} कडे आहे, {price} | {shop} के पास है, {price} |
+| `notify.found.plain` | {shop} has it | {shop} कडे आहे | {shop} के पास है |
+| `notify.question` | Reachable has a question for you | रीचेबलला तुम्हाला एक प्रश्न विचारायचा आहे | रीचेबल को आपसे एक सवाल पूछना है |
+| `notify.tab.question` | Question | प्रश्न | सवाल |
+| `req.ask` | Ask this shop | या दुकानाला विचारा | इस दुकान से पूछें |
+| `req.title` | Ask {shop} | {shop} ला विचारा | {shop} से पूछें |
+| `req.name` | Your name | तुमचं नाव | आपका नाम |
+| `req.email` | Your email | तुमचा ईमेल | आपका ईमेल |
+| `req.email.why` | Only to allow one request a day. Never shown, and we send no email. | फक्त दिवसाला एक विनंती ठेवण्यासाठी. कधीही दाखवला जात नाही, आणि आम्ही ईमेल पाठवत नाही. | सिर्फ़ दिन में एक अनुरोध रखने के लिए। कभी दिखाया नहीं जाता, और हम ईमेल नहीं भेजते। |
+| `req.item` | What you need | तुम्हाला काय हवं आहे | आपको क्या चाहिए |
+| `req.budget` | Your budget in ₹ (optional) | तुमचं बजेट ₹ मध्ये (हवं असल्यास) | आपका बजट ₹ में (चाहें तो) |
+| `req.consent` | The shop will hear an AI assistant, and the call is recorded. | दुकानदाराला AI सहाय्यकाचा आवाज ऐकू येईल, आणि कॉल रेकॉर्ड होईल. | दुकानदार को AI सहायक की आवाज़ सुनाई देगी, और कॉल रिकॉर्ड होगी। |
+| `req.send` | Send request | विनंती पाठवा | अनुरोध भेजें |
+| `req.sending` | Sending | पाठवत आहे | भेज रहे हैं |
+| `req.cancel` | Cancel | रद्द करा | रद्द करें |
+| `req.sent` | Request sent. We call once the owner approves it. | विनंती पाठवली. मालकाने मंजुरी दिल्यावर आम्ही फोन करू. | अनुरोध भेज दिया। मालिक की मंज़ूरी के बाद हम फ़ोन करेंगे। |
+| `req.why.owner` | Waiting for the owner to approve the call. | कॉलसाठी मालकाच्या मंजुरीची वाट पाहत आहे. | कॉल के लिए मालिक की मंज़ूरी का इंतज़ार है। |
+| `req.why.agreed` | This shop hasn't agreed to be called yet. We'll call only once it has. | या दुकानाने फोन घेण्यास अजून संमती दिलेली नाही. संमती दिल्यावरच आम्ही फोन करू. | इस दुकान ने फ़ोन के लिए अभी सहमति नहीं दी है। सहमति मिलने पर ही हम फ़ोन करेंगे। |
+| `req.why.number` | OpenStreetMap has no phone number for this shop, so we can't call it. | OpenStreetMap वर या दुकानाचा फोन नंबर नाही, त्यामुळे आम्ही फोन करू शकत नाही. | OpenStreetMap पर इस दुकान का फ़ोन नंबर नहीं है, इसलिए हम फ़ोन नहीं कर सकते। |
+| `req.link` | Your status link. Keep it: it's shown only this once, and it's the only way back to this call. | तुमची स्थिती पाहण्याची लिंक. जपून ठेवा: ती फक्त आत्ताच दिसते, आणि या कॉलकडे परत येण्याचा तोच एक मार्ग आहे. | आपकी स्थिति देखने का लिंक। संभालकर रखें: यह सिर्फ़ अभी दिखता है, और इस कॉल तक लौटने का यही एक रास्ता है। |
+| `req.copy` | Copy | कॉपी करा | कॉपी करें |
+| `req.copied` | Copied | कॉपी झाली | कॉपी हो गया |
+| `req.err.no_consent` | Tick the box first. | आधी बॉक्सवर टिक करा. | पहले बॉक्स पर टिक करें। |
+| `req.err.invalid_email` | That doesn't look like an email address. | हा ईमेल पत्ता बरोबर वाटत नाही. | यह ईमेल पता सही नहीं लगता। |
+| `req.err.invalid_shop` | Choose a shop from the list. | यादीतून दुकान निवडा. | सूची से दुकान चुनें। |
+| `req.err.daily_cap` | One request a day for each email, and two from one place. Try again tomorrow. | एका ईमेलवरून दिवसाला एक विनंती, आणि एका ठिकाणाहून दोन. उद्या पुन्हा प्रयत्न करा. | एक ईमेल से दिन में एक अनुरोध, और एक जगह से दो। कल फिर कोशिश करें। |
+| `req.err.unknown_shop` | We can't find that shop any more. Choose another. | ते दुकान आता सापडत नाही. दुसरं निवडा. | वह दुकान अब नहीं मिल रही। कोई और चुनें। |
+| `req.err.shops_unavailable` | We can't look the shop up just now. Try again soon. | आत्ता दुकान शोधता येत नाही. थोड्या वेळाने पुन्हा प्रयत्न करा. | अभी दुकान ढूँढी नहीं जा सकती। थोड़ी देर में फिर कोशिश करें। |
+| `req.err.offline` | Couldn't send it right now. Try again. | आत्ता पाठवता आलं नाही. पुन्हा प्रयत्न करा. | अभी भेजा नहीं जा सका। फिर कोशिश करें। |
+| `rs.title` | Your call request | तुमची कॉलची विनंती | आपका कॉल अनुरोध |
+| `rs.loading` | Looking it up | पाहत आहे | देख रहे हैं |
+| `rs.nokey` | This link is missing its key. Open the full link you were given when you sent the request. | या लिंकमध्ये तिची किल्ली नाही. विनंती पाठवताना मिळालेली पूर्ण लिंक उघडा. | इस लिंक में उसकी चाबी नहीं है। अनुरोध भेजते समय मिला पूरा लिंक खोलें। |
+| `rs.gone` | No such request. The link may be cut short, or the request is older than 7 days. | अशी विनंती नाही. लिंक अर्धवट असेल, किंवा विनंती 7 दिवसांपेक्षा जुनी असेल. | ऐसा कोई अनुरोध नहीं। लिंक अधूरा हो सकता है, या अनुरोध 7 दिन से पुराना है। |
+| `rs.offline` | Couldn't reach Reachable right now. Trying again. | आत्ता रीचेबलपर्यंत पोहोचता आलं नाही. पुन्हा प्रयत्न करत आहे. | अभी रीचेबल तक पहुँच नहीं हो पाई। फिर कोशिश कर रहे हैं। |
+| `rs.from` | Asked from {place} | {place} इथून विचारलं | {place} से पूछा |
+| `rs.steps` | How far it has got | कुठपर्यंत आलं | कहाँ तक पहुँचा |
+| `rs.step.waiting` | Waiting | वाट पाहत आहे | इंतज़ार |
+| `rs.step.approved` | Approved | मंजूर | मंज़ूर |
+| `rs.step.calling` | Calling | फोन करत आहे | फ़ोन हो रहा है |
+| `rs.step.done` | Done | झालं | हो गया |
+| `rs.step.declined` | Declined | नाकारलं | मना किया |
+| `rs.step.failed` | Not reached | संपर्क झाला नाही | बात नहीं हो पाई |
+| `rs.say.waiting` | Waiting for the owner to approve the call. | कॉलसाठी मालकाच्या मंजुरीची वाट पाहत आहे. | कॉल के लिए मालिक की मंज़ूरी का इंतज़ार है। |
+| `rs.say.approved` | Approved. Calling the shop now. | मंजूर. आता दुकानाला फोन करत आहे. | मंज़ूर। अब दुकान को फ़ोन कर रहे हैं। |
+| `rs.say.calling` | Calling the shop now. What they said shows here when the call is over. | आता दुकानाला फोन करत आहे. कॉल संपल्यावर ते काय म्हणाले ते इथे दिसेल. | अब दुकान को फ़ोन कर रहे हैं। कॉल ख़त्म होने पर उन्होंने जो कहा वह यहाँ दिखेगा। |
+| `rs.say.declined` | The owner declined it, so this call won't be made. | मालकाने नाकारलं, त्यामुळे हा कॉल होणार नाही. | मालिक ने मना किया, इसलिए यह कॉल नहीं होगी। |
+| `rs.say.done` | The call is over. | कॉल संपला. | कॉल ख़त्म हुई। |
+| `rs.say.failed` | We couldn't reach the shop. That isn't a no: they may still have it. | दुकानाशी संपर्क झाला नाही. याचा अर्थ "नाही" असा नाही: त्यांच्याकडे ते असू शकतं. | दुकान से बात नहीं हो पाई। इसका मतलब "नहीं" नहीं है: उनके पास हो सकता है। |
+| `rs.over` | They have it, but for more than your {price}. | त्यांच्याकडे आहे, पण तुमच्या {price} पेक्षा जास्त किमतीला. | उनके पास है, पर आपके {price} से ज़्यादा में। |
+| `rs.call` | The call | कॉल | कॉल |
+| `rs.honest` | A real shop. The shopkeeper heard an AI assistant, and the call was recorded. | खरं दुकान. दुकानदाराला AI सहाय्यकाचा आवाज ऐकू आला, आणि कॉल रेकॉर्ड झाला. | असली दुकान। दुकानदार ने AI सहायक की आवाज़ सुनी, और कॉल रिकॉर्ड हुई। |
+| `rs.keep` | Kept until {date}, then deleted with its call. | {date} पर्यंत ठेवलं जाईल, मग कॉलसह हटवलं जाईल. | {date} तक रखा जाएगा, फिर कॉल के साथ हटा दिया जाएगा। |
+| `owner.title` | Call requests | कॉलच्या विनंत्या | कॉल अनुरोध |
+| `owner.key` | Owner key | मालकाची किल्ली | मालिक की चाबी |
+| `owner.key.kept` | Kept in this tab only, until it closes. Never in the address. | फक्त या टॅबमध्ये, तो बंद होईपर्यंत. पत्त्यात कधीच नाही. | सिर्फ़ इस टैब में, बंद होने तक। पते में कभी नहीं। |
+| `owner.open` | Open | उघडा | खोलें |
+| `owner.refresh` | Look again | पुन्हा पाहा | फिर देखें |
+| `owner.forget` | Forget the key | किल्ली विसरा | चाबी भूल जाएँ |
+| `owner.none` | No requests yet. | अजून विनंत्या नाहीत. | अभी कोई अनुरोध नहीं। |
+| `owner.referral` | Sent on by a shopkeeper | दुकानदाराने सुचवलेलं | दुकानदार ने बताया |
+| `owner.approve` | Approve and call | मंजूर करून फोन करा | मंज़ूर करके फ़ोन करें |
+| `owner.calling` | Calling | फोन करत आहे | फ़ोन हो रहा है |
+| `owner.decline` | Decline | नाकारा | मना करें |
+| `owner.back` | Back to the requests | विनंत्यांकडे परत | अनुरोधों पर वापस |
+| `owner.err.unauthorized` | That key isn't right. | ही किल्ली बरोबर नाही. | यह चाबी सही नहीं है। |
+| `owner.err.number_not_allowed` | This shop's number isn't on the allowlist, so it can't be called. It's still waiting. | या दुकानाचा नंबर परवानगी यादीत नाही, त्यामुळे फोन करता येत नाही. विनंती वाट पाहत आहे. | इस दुकान का नंबर अनुमति सूची में नहीं है, इसलिए फ़ोन नहीं हो सकता। अनुरोध इंतज़ार में है। |
+| `owner.err.real_calls_off` | Real calls are switched off on the server. It's still waiting. | सर्व्हरवर खरे कॉल बंद आहेत. विनंती वाट पाहत आहे. | सर्वर पर असली कॉल बंद हैं। अनुरोध इंतज़ार में है। |
+| `owner.err.not_configured` | Voice Agents isn't set up on the server. It's still waiting. | सर्व्हरवर Voice Agents सेट केलेले नाहीत. विनंती वाट पाहत आहे. | सर्वर पर Voice Agents सेट नहीं है। अनुरोध इंतज़ार में है। |
+| `owner.err.daily_cap` | Today's calls are used up. It's still waiting. | आजचे कॉल संपले. विनंती वाट पाहत आहे. | आज की कॉल ख़त्म हो गईं। अनुरोध इंतज़ार में है। |
+| `owner.err.no_number` | OpenStreetMap has no number for this shop. | OpenStreetMap वर या दुकानाचा नंबर नाही. | OpenStreetMap पर इस दुकान का नंबर नहीं है। |
+| `owner.err.not_waiting` | Somebody has already answered this request. | या विनंतीला आधीच उत्तर दिलं गेलं आहे. | इस अनुरोध का जवाब पहले ही दिया जा चुका है। |
+| `owner.err.call_failed` | Voice Agents didn't take the call. | Voice Agents ने कॉल घेतला नाही. | Voice Agents ने कॉल नहीं ली। |
+| `owner.err.needs_place` | Choose where that shop is first. | आधी ते दुकान कुठे आहे ते निवडा. | पहले चुनें कि वह दुकान कहाँ है। |
+| `owner.err.already_answered` | That was already answered. | याला आधीच उत्तर दिलं आहे. | इसका जवाब पहले ही दिया जा चुका है। |
+| `owner.err.offline` | Couldn't reach Reachable right now. Try again. | आत्ता रीचेबलपर्यंत पोहोचता आलं नाही. पुन्हा प्रयत्न करा. | अभी रीचेबल तक पहुँच नहीं हो पाई। फिर कोशिश करें। |

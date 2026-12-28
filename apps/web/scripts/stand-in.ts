@@ -63,6 +63,8 @@ function next(run: Run) {
   else plan(run);
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a stand-in's memory, shaped as docs/API.md says
+const requests = new Map<string, any>();
 const server = createServer(async (request, response) => {
   const send = (status: number, body: unknown) => {
     response.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*" });
@@ -129,6 +131,51 @@ const server = createServer(async (request, response) => {
     later(run, 100, () => say(run, { ...recorded[0]!, buyer_lang: run.lang }));
     later(run, THINKS, () => next(run));
     return send(201, { run_id: run.id, live: null, questions: asks(run).length });
+  }
+  // Real calls on request (docs/API.md): kept here in memory. Approving one plays the Pune film's first call, simulated.
+  const bearer = request.headers.authorization === `Bearer ${process.env.OWNER_KEY ?? "stand-in-owner"}`;
+  if (what === "requests" && !id && request.method === "POST") {
+    if (body.consent !== true) return send(400, { error: { code: "no_consent", message: "Tick the box" } });
+    if ("phone" in body) return wrong("phone");
+    const token = `tok_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+    const req = { id: `req_${Math.random().toString(36).slice(2, 10)}`, token, status: "waiting", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      name: String(body.name), item: String(body.item), budget_inr: (body.budget_inr as number | undefined) ?? null, place: (body.place as { label: string }).label, language: String(body.lang ?? "hi-IN"),
+      shop: { osm_id: String(body.shop_osm_id), name: process.env.SHOP ?? "Murugan Medicals", address: "Gandhipuram, Coimbatore" }, callable: process.env.AGREED !== "no", run_id: null as string | null, result: undefined as unknown };
+    requests.set(req.id, req);
+    const message = req.callable ? "Waiting for the owner to approve the call." : "We'll call when this shop has agreed to be called.";
+    return send(201, { id: req.id, status: "waiting", message, status_url: `/request/${req.id}#t=${token}`, token });
+  }
+  if (what === "requests") {
+    const req = requests.get(id ?? "");
+    if (!req || request.headers["x-request-token"] !== req.token) return send(404, { error: { code: "not_found" } });
+    const { token: _, callable, run_id: __, ...shown } = req;
+    const message = ({ waiting: callable ? "Waiting for the owner to approve the call." : "We'll call when this shop has agreed to be called.", approved: "Calling the shop now.", calling: "Calling the shop now.", declined: "This call won't be made.", done: "The call is over.", failed: "We couldn't reach the shop." } as Record<string, string>)[req.status];
+    return send(200, { ...shown, message, ...(req.result ? { result: req.result } : {}) });
+  }
+  if (what === "owner") {
+    if (!bearer) return send(401, { error: { code: "unauthorized" } });
+    const [, , , , rid, verb] = pathname.split("/");
+    if (!rid) return send(200, { requests: [...requests.values()].reverse().map(({ token: _, result: __, ...r }) => ({ ...r, source: "buyer", referred_from: null, message: r.callable ? "Waiting for the owner to approve the call." : "We'll call when this shop has agreed to be called.", shop: { ...r.shop, phone_masked: "+91 98••• ••210" } })) });
+    const req = requests.get(rid);
+    if (!req) return send(404, { error: { code: "not_found" } });
+    if (req.status !== "waiting") return send(409, { error: { code: "not_waiting" } });
+    if (verb === "decline") { req.status = "declined"; return send(200, { id: req.id, status: "declined" }); }
+    if (!req.callable) return send(403, { error: { code: "number_not_allowed" } });
+    const first = pune.findIndex((e) => e.type === "verdict.set");
+    const film = pune.slice(0, first + 1).filter((e) => e.type !== "brief.question" && e.type !== "brief.answer" && e.type !== "proposal.raised");
+    const call: Run = { recorded: film, rest: [], id: `run_${Math.random().toString(36).slice(2)}`, lang: req.language, events: [], asked: 0, planned: true, budget: undefined, timers: [] };
+    runs.set(call.id, call);
+    const from = Date.parse(film[0]!.at);
+    for (const e of film) later(call, 200 + (Date.parse(e.at) - from) / SPEED, () => say(call, e, true));
+    const end = 400 + (Date.parse(film.at(-1)!.at) - from) / SPEED;
+    later(call, end, () => {
+      say(call, { type: "run.ended", reason: "found" });
+      const said = (call.events as Event[]).filter((e) => e.type === "call.turn" && e.final).map((e) => ({ speaker: String(e.speaker), text: String(e.text) }));
+      req.status = "done";
+      req.result = { line: "Murugan Medicals said they don't have it.", lang: req.language, has_item: "no", price_inr: null, reached: true, transcript: said };
+    });
+    req.status = "calling"; req.run_id = call.id;
+    return send(200, { id: req.id, status: "calling", run_id: call.id, attempt_id: "att_1", phone_masked: "+91 98••• ••210", max_duration_s: 120 });
   }
   const run = runs.get(id ?? "");
   if (!run) return send(404, { error: { code: "not_found" } });

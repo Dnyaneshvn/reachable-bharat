@@ -2463,3 +2463,23 @@ waits). Python **775 passed, 6 skipped**; `packages/run` 232; ruff clean. Nothin
 - Tests: the limits from env (1 call a day, 90 s) plus 9 typed values; the host from the URL (7 cases) and
   the stop without one; no Prism literal outside settings, and a Prism body using the setting. **807 passed,
   6 skipped**; ruff clean (app, tests, and the script with `scripts/ruff.toml`). Nothing committed.
+
+## frontend-12 (request a real call): report
+
+Built against `docs/API.md` "Real calls on request" (backend-14 is in, b8f4353). Uncommitted.
+
+**1. Real shops → Ask this shop.** Each shop in the Real shops list has "Ask this shop". It opens a short form under that shop's line: name, email, what you need and budget (both filled in from the search box), and the tick "The shop will hear an AI assistant, and the call is recorded." Send stays off until it's ticked. After sending, the page says "Request sent. We call once the owner approves it.", and plainly when the shop hasn't agreed to be called or has no number (from the backend's `message`). Then the status link, shown once, with Copy. No number is sent or shown: `readArea` drops any extra field, and the owner list drops `phone_masked`. The note above the list now says how asking works. The old disabled "Calling with Sarvam Voice Agents: next" button and its `real.button` key are gone.
+
+**2. `/request/[id]`** (`ƒ`, `noindex`). The token is read from `#t=` in the browser and sent as `X-Request-Token`. The page shows Waiting · Approved · Calling · Done (or Declined / Not reached) on one thread, the reason it waits, and when the request will be deleted, and it looks again every 5 s until the request is settled. Done shows the result line and the call's words. Found is green only within the budget; over the budget is amber ("They have it, but for more than your ₹2,500"); not reached says "That isn't a no."
+
+**3. `/owner`** (`○`, `noindex`, linked from nowhere; a test checks this). The owner key is kept in sessionStorage only and sent as `Authorization: Bearer`. The list shows item · budget, the shop and address, place · when · name, the status and why it waits, with Approve and call / Decline. Approve opens the call in the search's own `RunPage`, from `/api/runs/{run_id}/events`, polled. A call_referral decision there answers via `/api/phone/runs/{id}/answer`. Each refusal code has its own sentence.
+
+**Departures, and requests for the backend:**
+- **Blocker: CORS.** `apps/agent/reachable/api/app.py` allows only `Content-Type`, so a browser's preflight will refuse `X-Request-Token` and `Authorization`. The status and owner pages can't work from the site until `allow_headers` includes both. Tested only against my stand-in.
+- **Done view.** The status response has the line and the transcript in the buyer's language only, so Original / English / Both can't be offered, and the search's result card can't be reused without events. The page already reuses `RunPage`'s result if the response carries `events` (the call's run events, masked). Asking the backend to add `events`, or `text_en` per turn.
+- **Not built:** answering a referral from the buyer's status page (`referrals`, `/api/requests/{id}/answer`). It wasn't in this prompt.
+- In the owner's call view the result's main button says "Search again" and goes back to the list: that label comes from `RunPage`.
+
+**Files:** new `lib/live/requests.ts`, `lib/app/request.ts`, `lib/app/request.test.ts` (7 tests), `views/app/ShopRequest.tsx` + `.module.css`, `views/RequestView.tsx` + `.module.css`, `views/OwnerView.tsx` + `.module.css`, `app/request/[id]/page.tsx`, `app/owner/page.tsx`. Changed: `views/app/Ask.tsx` + `.module.css` (Ask this shop), `lib/live/api.ts` (`call` and `post` exported), `lib/app/anywhere.test.ts` (Real shops wording), `lib/i18n/{en,mr,hi}.json` (73 keys; `real.next` and `real.until` changed; `real.button` removed), `scripts/stand-in.ts` (fake request endpoints, for screenshots), `design/words-to-check-mr-hi.md`. Screenshots: `design/review/request/` (1–9, d/p × en/mr, against the stand-in).
+
+**Checks:** typecheck clean, 168 tests pass, `next build` passes. No real request, no real call, no Sarvam credits.

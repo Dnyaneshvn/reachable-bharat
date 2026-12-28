@@ -9,7 +9,7 @@ import { Camera, Thumb, useShow, Which } from "@/components/Show.tsx";
 import { Mic, TimeLine, useSpeak } from "@/components/Speak.tsx";
 import type { Limits as Values } from "@/lib/app/limits.ts";
 import { messages, rupees, shopName, townName, type MessageKey, type Translate } from "@/lib/i18n/index.ts";
-import type { RealShop } from "@/lib/app/places.ts";
+import { round, type RealShop } from "@/lib/app/places.ts";
 import type { Town } from "@/lib/app/towns.ts";
 import { HAS_API, type Source } from "@/lib/live/api.ts";
 import type { SearchProblem } from "@/lib/live/use-search.ts";
@@ -19,6 +19,7 @@ import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import css from "./Ask.module.css";
 import { Limits } from "./Limits.tsx";
 import { callsLine, langName } from "./Place.tsx";
+import { ShopRequest, type Asking } from "./ShopRequest.tsx";
 
 /** What the buyer wants, as they left it. */
 /** `speaks`: the language the shops are called in, two letters. */
@@ -104,7 +105,10 @@ export function Ask({ wanted, onChange, onFind, problem, recordings, town, choic
   if (real) return (
     <div className={css.ask}>
       <div className={css.where}>{where}{switcher}</div>
-      <RealAsk {...real} place={town.from} t={t} />
+      <RealAsk {...real} place={town.from} asking={{
+        item: wanted.text.trim(), budget: wanted.limits.price, lang: `${wanted.speaks}-IN`,
+        place: { label: [...new Set([town.from, town.name])].join(", "), lat: round(town.lat), lng: round(town.lng), state: town.state },
+      }} t={t} />
     </div>
   );
   return (
@@ -156,22 +160,23 @@ export const kindName = (kind: string, t: Translate) => (Object.hasOwn(messages.
 
 /** Real shops mode: what is next first, then the search that can't start yet, the way back to the demo, and the shops.
  * Nothing to type: there is no search to run here. `status`: the area still coming, or its roads missing. */
-export function RealAsk({ shops, onDemo, status, place, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; t: Translate }) {
+export function RealAsk({ shops, onDemo, status, place, asking, t }: { shops: RealShop[] | null | undefined; onDemo(): void; status?: ReactNode; place: string; asking?: Asking | undefined; t: Translate }) {
   return (
     <div className={css.realAsk}>
       <p className={css.next}><b>{t("real.next")}</b> {t("real.until")}</p>
-      <div className={css.go}>
-        <Button type="button" disabled>{t("real.button")}</Button>
-        <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
-      </div>
+      <p className={css.instead}><button type="button" onClick={onDemo}>{t("real.demo", { place })}</button></p>
       {status}
-      <RealShops shops={shops} place={place} t={t} />
+      <RealShops shops={shops} place={place} asking={asking} t={t} />
     </div>
   );
 }
 
-/** What OpenStreetMap knows of the shops round a place: name, kind and how far. Nothing they said, because nobody asked. */
-export function RealShops({ shops, place, t }: { shops: RealShop[] | null | undefined; place: string; t: Translate }) {
+/**
+ * What OpenStreetMap knows of the shops round a place: name, kind and how far. Nothing they said, because nobody asked.
+ * Each can be asked for, once there is a search to ask it about. Never a number: the backend alone looks it up.
+ */
+export function RealShops({ shops, place, asking, t }: { shops: RealShop[] | null | undefined; place: string; asking?: Asking | undefined; t: Translate }) {
+  const [open, setOpen] = useState<string | null>(null);
   // Still coming: the page says so above.
   if (shops === undefined) return null;
   if (!shops) return <p className={css.real} role="status">{t("real.failed")}</p>;
@@ -180,10 +185,12 @@ export function RealShops({ shops, place, t }: { shops: RealShop[] | null | unde
       {shops.length === 0 ? <p>{t("real.none")}</p> : (
         <ol className={css.shops}>
           {shops.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} data-open={open === s.id || undefined}>
               <span>{s.name_local ?? s.name}{s.name_local && <small lang="en">{s.name}</small>}</span>
               <span>{kindName(s.kind, t)}</span>
               <span>{t("km.about", { km: s.road_km })}</span>
+              {asking && open !== s.id && <button type="button" className={css.askShop} onClick={() => setOpen(s.id)} aria-label={`${t("req.ask")}: ${s.name_local ?? s.name}`}>{t("req.ask")}</button>}
+              {asking && open === s.id && <div className={css.opened}><ShopRequest shop={s.name_local ?? s.name} osmId={s.id} asking={asking} onClose={() => setOpen(null)} t={t} /></div>}
             </li>
           ))}
         </ol>

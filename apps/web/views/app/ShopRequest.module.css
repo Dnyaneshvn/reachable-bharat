@@ -1,0 +1,17 @@
+/* A request is a line opened under its shop: the same sheet, no box of its own. */
+.form, .sent { display: flex; flex-direction: column; padding: var(--space-3) 0 var(--space-4); border-left: 1.5px solid var(--sodium); padding-left: var(--space-4); margin-top: var(--space-2); }
+.title { margin-bottom: var(--space-2); font: 400 1.125rem / 1.35 var(--font-display); color: var(--ink-1); }
+.form label { margin-top: var(--space-3); font-size: var(--text-small); color: var(--ink-2); }
+.form input:not([type="checkbox"]) { min-height: 44px; margin-top: var(--space-1); padding: 0 var(--space-3); border: 1px solid var(--ink-400); background: var(--ink-900); color: var(--ink-1); font: inherit; font-size: var(--text-body); }
+.form input:not([type="checkbox"]):focus-visible { outline: none; border-color: var(--sodium); }
+.small { margin-top: var(--space-1); font-size: var(--text-small); line-height: 1.45; color: var(--ink-3); }
+.form label.tick { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; margin-top: var(--space-4); font-size: var(--text-body); line-height: 1.45; color: var(--ink-1); cursor: pointer; }
+.tick input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--sodium); }
+.problem { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--sodium); font-size: var(--text-small); line-height: 1.5; color: var(--ink-1); }
+.act { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.act > * { flex: 1 1 9rem; }
+.plain { font-size: var(--text-body); line-height: 1.5; color: var(--ink-1); }
+.link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.link a { min-width: 0; overflow-wrap: anywhere; font: 400 var(--text-small) / 1.5 var(--font-mono); color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--sodium); text-underline-offset: 4px; }
+.link button { min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--sodium); color: var(--ink-1); }
+.link button:hover { background: var(--ink-700); }
