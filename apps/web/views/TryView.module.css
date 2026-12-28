@@ -6,15 +6,14 @@
 .invite input { height: 52px; border-bottom: 2px solid var(--sodium); font-size: var(--text-line); caret-color: var(--sodium); outline: none; }
 .invite input:focus-visible { box-shadow: 0 2px var(--sodium); }
 .invite input::placeholder { color: var(--ink-3); opacity: 1; }
-.invite .speaks { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-6) 0 0; padding: 0; border: 0; }
-.speaks legend { padding: 0 0 var(--space-2); font-size: var(--text-small); color: var(--ink-3); }
-.invite .speaks label { position: relative; display: grid; place-items: center; min-height: 48px; min-width: 6.5rem; margin: 0; padding: 0 var(--space-4); border: 1px solid var(--ink-400); border-radius: var(--radius-cut); font-size: 1.0625rem; color: var(--ink-2); cursor: pointer; }
-.speaks label:hover { border-color: var(--ink-2); }
-.invite .speaks label:has(:checked) { border-color: var(--ink-1); box-shadow: inset 0 0 0 1px var(--ink-1); color: var(--ink-1); }
-.speaks label:has(:focus-visible) { outline: 2px solid var(--sodium); outline-offset: 3px; }
-.invite .speaks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.speaks:disabled label { opacity: 0.55; }
-.speaks p { flex-basis: 100%; font-size: var(--text-small); line-height: 1.5; }
+.invite .speaks { display: grid; gap: var(--space-2); margin: var(--space-6) 0 0; }
+.speaks label { font-size: var(--text-small); color: var(--ink-3); }
+.invite .speaks select { min-height: 48px; max-width: 16rem; padding: 0 var(--space-4); border: 1px solid var(--ink-400); border-radius: var(--radius-cut); background: transparent; font: inherit; font-size: 1.0625rem; color: var(--ink-1); cursor: pointer; }
+.invite .speaks select:hover { border-color: var(--ink-2); }
+.invite .speaks select:focus-visible { outline: 2px solid var(--sodium); outline-offset: 3px; }
+.invite .speaks select:disabled { opacity: 0.55; }
+.invite .speaks select option { color: #111; }
+.speaks p { font-size: var(--text-small); line-height: 1.5; }
 .act { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-5); }
 .act > :first-child { flex: none; min-width: 11rem; }
 .act p { font-size: var(--text-small); line-height: 1.5; color: var(--ink-2); }
@@ -28,7 +27,6 @@
 @media (max-width: 759px) {
   .invite { justify-content: flex-start; padding: var(--space-5) var(--space-4) var(--space-6); }
   .invite label, .invite .speaks { margin-top: var(--space-5); }
-  .invite .speaks label { flex: 1 1 0; min-width: 0; }
   .act { flex-direction: column; align-items: stretch; gap: var(--space-2); margin-top: var(--space-4); }
   .invite h2 { margin-top: var(--space-5); }
 }
