@@ -10,7 +10,7 @@
 [![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app)
 [![Demo](https://img.shields.io/badge/Demo-a%20real%20search%2C%20with%20voices-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
 [![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)<br>
-[![Sarvam](https://img.shields.io/badge/Sarvam-9%20products-111827?style=flat-square)](#built-on-sarvam)
+[![Sarvam](https://img.shields.io/badge/Sarvam-10%20products-111827?style=flat-square)](#built-on-sarvam)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE.md)
 
 [![The Reachable app: what do you need, and where? A search box over the globe, the place and call language, Demo or Real shops, and past searches on the left.](docs/readme/app.jpg)](https://reachable-bharat.vercel.app/app)
@@ -57,13 +57,13 @@ The buyer says yes. The next shop, **Dongarmatha Hardware**, confirms **₹2,650
 | Bulbul v4 Flash | Speaks for the agent and gives each demo shop a voice. | In every search |
 | Sarvam 105B | Asks questions, plans the search, runs the conversation and writes the summary. | In every search |
 | Sarvam Prism | Ranks shops, checks translations and weighs the evidence for each verdict. | In every search |
-| Mayura | Detects the source language, translates turns into English and localises summaries. | In every search |
-| Dictate | Turns a spoken request into text the buyer can edit. | Built, being wired in |
-| Document AI | Reads a label or shopping list from a photo. | Built, being wired in |
-| Token Factory | Provides a backup for 105B and a model for simulated shopkeepers. | Built, being wired in |
+| Mayura | Detects the source language, translates turns into English and localises summaries. In a live call, its language ID corrects a shop turn's language when the words alone don't settle it. | In every search |
+| Dictate | Turns a spoken request into text the buyer can edit. | In the app |
+| Document AI | Upload a photo of the label and it reads what you need. | In the app |
+| Token Factory | Takes over a call's reply when 105B fails or hasn't started in 2 s. | In every live call |
+| [Voice Agents](docs/SARVAM.md) | Phones real shops from its own Indian number. It opens with the AI disclosure, asks for the item and price, says a referred place back to check it, and saves the answer through two tools. | Live · first real calls 28 Dec |
 | Content Studio | Dubs the demo film. A shop owner’s voice needs a sample and consent. | Built, being wired in |
 
-Dictate and Document AI have been tested locally. They’re waiting for the public API.
 [See what’s next](#next).
 
 ## Voice and languages
@@ -106,7 +106,7 @@ LiveKit room. The browser never holds a Sarvam key.
 
 In [backup tests](apps/agent/reachable/tokenfactory.py), Token Factory took over when 105B failed before
 its first word or stayed silent for **2 s**. Once a reply starts, the agent sticks with it.
-These tests used model streams outside a live call.
+On 28 Dec it ran inside real LiveKit calls (on a local LiveKit server): with 105B forced to fail or stall, Token Factory answered **36 of 36** turns, 0.14 to 0.62 s later, and every call still ended with the right verdict. Each turn it writes is marked in the run's record.
 
 **Reply time** was [1.52 s](docs/SARVAM.md#a-shopkeeper-who-stops-to-think-2026-12-26) from the last word
 to the first sound, the median of 8 finished lines in the Marathi pause test.
@@ -143,10 +143,9 @@ item within budget is still an open question.
 
 | Product | Job | Status |
 | --- | --- | --- |
-| [Voice Agents](docs/SARVAM.md) | Phones real shops. The Voice Agents app is set up with its own Indian number and Reachable's call script. The backend that starts a call, briefs the agent, saves what the shop said, follows a referral and judges the finished call is live. Calls go only to numbers on an allowlist, with a switch to stop them all. | Built and configured · first test call next |
 | [Cowork](docs/COWORK.md) | Repeats a search on a schedule, for example every Monday at 9 AM. It has its own key and daily limit. Nobody watches a scheduled run, so it never widens the search itself: the buyer decides. [`scripts/cowork_setup.py`](scripts/cowork_setup.py) creates the agent and the schedule. | Built · first scheduled run next |
 
-**Next: real shopkeepers.** The agent already says it's an AI on every call. Once a shop agrees to be called, Reachable phones it through Sarvam Voice Agents, the same way it phones the demo shops today. The **Real shops** switch in the app already lists the real shops near any place you pick.
+**Real shopkeepers.** In **Real shops**, the app lists real shops near any place you pick. **Ask this shop** sends a request with your consent. Once the owner approves it and the shop has agreed to be called, Sarvam Voice Agents rings it, and your status page shows the answer. If the shop names another shop, the agent says the place back to check it, and Reachable looks that shop up near it. **Next:** invite links, so invited testers' calls ring at once, within daily limits.
 
 ## Run it locally
 
