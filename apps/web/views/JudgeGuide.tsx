@@ -15,30 +15,31 @@ const REPO = "https://github.com/Dnyaneshvn/reachable-bharat";
 const steps = [
   {
     title: "Tell Reachable what you need",
-    copy: "Type the item, say it, or upload a photo of its label. Choose Narhe, Pune and set a ₹3,000 budget for this example. Reachable asks for any details it still needs.",
-    detail: "750 W drill · Narhe, Pune · Up to ₹3,000",
+    copy: "Type the item, say it, or upload a photo of its label. Choose Bengaluru, Karnataka and add a budget if you have one. With a real-call invite, select Find shops.",
     image: "search",
-    alt: "The Reachable search form with a 750 W drill, Narhe in Pune, and a ₹3,000 budget.",
-    link: APP,
-    action: "Open the app with this item",
+    height: 812,
+    alt: "The current Reachable app with a 750 W drill machine, Bengaluru selected, and Find shops available.",
   },
   {
-    title: "Follow the calls",
-    copy: "Reachable looks up nearby shops and calls them one at a time. The agent introduces itself as AI, asks about stock and price, and can follow a referral. It asks you before looking farther.",
-    detail: "In this replay, the buyer approves a search in Katraj after hearing a price above budget.",
+    title: "Choose which shops to call",
+    copy: "Review the shops Reachable found, pick the ones you want it to call, and agree to the AI calls and recording. Then select Call selected shops.",
+    image: "review",
+    height: 812,
+    alt: "Five Bengaluru shops listed beside the map with selection boxes and a call consent checkbox.",
+  },
+  {
+    title: "Follow the call",
+    copy: "The map shows who Reachable is calling. When a shop answers, the agent says it’s AI, asks if the item is in stock, and checks the price or asks for a referral.",
     image: "call",
-    alt: "A Marathi call with Bhakkam Hardware, with captions and the shop highlighted on the map.",
-    link: `${REPLAY}?at=70`,
-    action: "See where the buyer is asked",
+    height: 813,
+    alt: "A real call to Lakshmi Hardware in Bengaluru, with the shop linked on the map and the status marked Calling.",
   },
   {
-    title: "See what was confirmed",
-    copy: "The result shows who has the item, the price they quoted, and the calls behind it. A missed call stays unknown. In this search, Dongarmatha Hardware confirms three drills in stock.",
-    detail: "₹2,650 at Dongarmatha Hardware, Katraj",
+    title: "Read the outcome and decide what’s next",
+    copy: "Lakshmi Hardware didn’t pick up, so its stock stayed unknown. Reachable paused and asked whether to look farther around Jayanagar 3 East Block.",
     image: "result",
-    alt: "The search result shows Dongarmatha Hardware at ₹2,650 and the over-budget quote at ₹4,200.",
-    link: `${REPLAY}?at=104`,
-    action: "Open the result and transcript",
+    height: 820,
+    alt: "The call is marked Didn’t pick up, and Reachable asks for permission to look farther around Jayanagar 3 East Block.",
   },
 ] as const;
 
@@ -75,20 +76,23 @@ export function JudgeGuide() {
   return (
     <div className={css.page} lang="en">
       <header className={css.hero}>
-        <div className={css.sky} aria-hidden="true" />
         <div className={css.top}>
           <Link href="/" className={css.brand} aria-label="Reachable home"><Logo name="reachable" /></Link>
           <Link href="/app" className={css.topLink}>Open app <span aria-hidden="true">↗</span></Link>
         </div>
         <div className={css.intro}>
-          <p className={css.kicker}>Judges’ guide</p>
-          <h1>From a search to a shop’s answer.</h1>
-          <p>Reachable phones local shops in their language to find out what’s in stock and what it costs.</p>
-          <div className={css.actions}>
-            <LinkButton href="#walkthrough" look="main">Follow a search</LinkButton>
-            <LinkButton href="#try">Try a call</LinkButton>
+          <div>
+            <p className={css.kicker}>Judges’ guide</p>
+            <h1>From a search to a shop’s answer.</h1>
           </div>
-          <a className={css.teaser} href={TEASER}>Watch the 30-second teaser <span aria-hidden="true">↗</span></a>
+          <div className={css.introActions}>
+            <p>Reachable phones local shops in their language to find out what’s in stock and what it costs.</p>
+            <div className={css.actions}>
+              <LinkButton href="#walkthrough" look="main">Follow a search</LinkButton>
+              <LinkButton href="#try">Try a call</LinkButton>
+            </div>
+            <a className={css.teaser} href={TEASER}>Watch the 30-second teaser <span aria-hidden="true">↗</span></a>
+          </div>
         </div>
         <nav className={css.contents} aria-label="Guide sections">
           <a href="#walkthrough">Walkthrough</a>
@@ -101,11 +105,11 @@ export function JudgeGuide() {
         <section className={css.section} id="walkthrough" aria-labelledby="walkthrough-title">
           <Reveal className={css.sectionIntro}>
             <div>
-              <p className={css.kicker}>Recorded demo · Simulated shops</p>
-              <h2 id="walkthrough-title">A drill in Narhe, Pune</h2>
-              <p>The agent calls three simulated shops. Hear the Marathi calls with English captions in the full replay.</p>
+              <p className={css.kicker}>Real search · Bengaluru</p>
+              <h2 id="walkthrough-title">Finding a 750 W drill</h2>
+              <p>Follow a live search from the first request to the buyer’s next decision.</p>
             </div>
-            <LinkButton href={REPLAY}>Watch the full search</LinkButton>
+            <LinkButton href={APP}>Open the app with this item</LinkButton>
           </Reveal>
           <ol className={css.steps}>
             {steps.map((step, i) => (
@@ -115,17 +119,23 @@ export function JudgeGuide() {
                     <span className={css.stepNumber} aria-hidden="true">0{i + 1}</span>
                     <h3>{step.title}</h3>
                     <p>{step.copy}</p>
-                    <p className={css.detail}>{step.detail}</p>
-                    <Link className={css.textLink} href={step.link}>{step.action} <span aria-hidden="true">↗</span></Link>
-                    {step.image === "call" && <GuideCall />}
                   </div>
                   <figure className={css.frame}>
-                    <Image src={`/judges/${step.image}.webp`} alt={step.alt} width={1320} height={840} sizes="(max-width: 790px) 90vw, (max-width: 1440px) 52vw, 745px" />
+                    <Image src={`/judges/bengaluru-${step.image}.webp`} alt={step.alt} width={1460} height={step.height} sizes="(max-width: 790px) 90vw, (max-width: 1440px) 52vw, 745px" />
                   </figure>
                 </Reveal>
               </li>
             ))}
           </ol>
+          <Reveal className={css.recorded}>
+            <div>
+              <p className={css.kicker}>Recorded demo · Simulated shops</p>
+              <h3>A search that finds the drill</h3>
+              <p>In the Pune demo, Dongarmatha Hardware confirms three in stock at ₹2,650. The Marathi calls have English captions.</p>
+              <GuideCall />
+            </div>
+            <LinkButton href={REPLAY}>Watch the full search</LinkButton>
+          </Reveal>
         </section>
 
         <section className={css.try} id="try" aria-labelledby="try-title">
@@ -141,6 +151,9 @@ export function JudgeGuide() {
             </div>
             <JudgePhone item={ITEM} />
           </Reveal>
+          <figure className={`${css.frame} ${css.phoneShot}`}>
+            <Image src="/judges/bengaluru-own-phone.webp" alt="The own-phone test in the app, with a blank number field and two consent checkboxes." width={1460} height={815} sizes="(max-width: 790px) 90vw, (max-width: 1440px) 52vw, 745px" />
+          </figure>
         </section>
 
         <section className={css.section} id="sarvam" aria-labelledby="sarvam-title">
@@ -171,7 +184,7 @@ export function JudgeGuide() {
 
       <footer className={css.footer}>
         <Link href="/" className={css.brand} aria-label="Reachable home"><Logo name="reachable" /></Link>
-        <div><a href={REPO}>Source code</a><a href="https://earthobservatory.nasa.gov/features/NightLights">Night lights by NASA</a><Link href="/app">Open app</Link></div>
+        <div><a href={REPO}>Source code</a><Link href="/app">Open app</Link></div>
       </footer>
     </div>
   );

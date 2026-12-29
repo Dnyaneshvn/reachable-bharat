@@ -4,13 +4,15 @@ import { useState, type ReactNode } from "react";
 import { Button, LinkButton } from "@/components/Button.tsx";
 import { useAccess } from "@/lib/app/use-access.ts";
 import { translator } from "@/lib/i18n/index.ts";
-import { MAPPED } from "@/lib/map/towns.ts";
+import { PLACES } from "@/lib/speaks/where.ts";
 import { TestPhone } from "../app/TestPhone.tsx";
 import { HearCall } from "../home/HearCall.tsx";
 import { useArrival } from "../home/use-story.ts";
 import css from "../JudgeGuide.module.css";
 
 const t = translator("en");
+const { lng, lat } = PLACES.kn;
+const place = { lng, lat, label: "Bengaluru", state: "Karnataka" };
 
 export function Reveal({ children, className = "" }: { children: ReactNode; className?: string | undefined }) {
   const ref = useArrival<HTMLDivElement>();
@@ -24,7 +26,7 @@ export function GuideCall() {
 export function JudgePhone({ item }: { item: string }) {
   const access = useAccess();
   const [open, setOpen] = useState(false);
-  const draft = { item, place: { ...MAPPED.pune, label: "Narhe, Pune", state: "Maharashtra" }, lang: "en-IN", budget_inr: 3000 };
+  const draft = { item, place, lang: "en-IN" };
   const { invite, status } = access;
   return <div className={css.phonePanel}>
     <div className={css.phoneMain}>
