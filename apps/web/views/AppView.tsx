@@ -70,6 +70,13 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const [lost, setLost] = useState(false);
   const live = useSearch();
   const { towns, town, choose, mine } = useTowns();
+  // The town this browser kept from last time calls in its own language too, not the starting Marathi, so a real
+  // search there rings its shops in theirs. Picking a town does the same in `move`; the buyer can still change it.
+  const townLang = town.lang.slice(0, 2);
+  const townPlace = !!town.place;
+  useEffect(() => {
+    if (townPlace || isUiLang(townLang)) setWanted((w) => (w.speaks === townLang ? w : { ...w, speaks: townLang }));
+  }, [town.id, townLang, townPlace]);
   /** Its invented shops, or the real ones there, which are only shown. */
   const [mode, setMode] = useState<Mode>("demo");
   const [resume, setResume] = useState(false);

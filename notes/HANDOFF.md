@@ -2861,3 +2861,61 @@ Invite holders can open the phone test in the same sheet from either the preview
 Changed apps/web files include lib/live/real-search.ts, lib/app/real-search.test.ts, lib/i18n/{en,mr,hi}.json, scene/real.ts, views/{AppView,RealSearchView}.tsx, views/app/{Ask,SearchForm,TestPhone}.tsx and views/app/ShopRequest.module.css.
 
 Passed tsc --noEmit, vitest (202 tests, 28 files), next build and mocked local Chrome checks. Covered farther retry, choosing and declining, invite and quota gates, both phone entry points, privacy, connected and completed results, draft restoration and reduced motion at 320 px. No real calls. Screenshots in design/review/real-search-map/ include f15-{sweep,choose,missed-mr,ringing,again}.png and f16-{panel,error-mr,phone-hi,connected,result}.png. No backend changes or commit.
+
+## Supervisor · 28 Dec 2026, 19:15 to 23:59 IST · first real search, fixes, review of frontend-15/16
+
+**Live:** `REACHABLE_WEB_LOOKUP=tavily` and `REACHABLE_CALL_HOURS=09:00-22:00` are set in Vercel production (the code's
+default is still `09:00-20:30`). The owner chose 10 PM: many shops are still open at 9:30. Change it on Vercel and
+redeploy; don't change the default without asking.
+
+**What the first real calls showed (Phaltan, iPhone 17 256GB, two searches, about 20:00):**
+- Both calls were placed by Voice Agents (attempt ids returned). One ended `no_answer`, one `busy`, 0 turns each.
+  Evening calls to shopkeepers' own mobiles from an unknown number mostly aren't picked up. Test 10 AM to 1 PM.
+- Calls that never connect are in Sarvam Monitor → Agent Analytics → Call Logs with the filter on **All**, not Connected.
+- The webhook now logs `provider` and Sarvam's `failure_reason` (numbers masked):
+  `call <run> ended: <status>, <n> turns, provider=…, reason=…`. Read that before guessing why a call failed.
+- The 7-day rule applies to our own tests too: shops called in a test can't be called again for a week. Use a fresh
+  town or item for each test.
+
+**Supervisor commits:**
+- `e7decd2`: real search opened its result page with `router.push`, so the page read `#t=` before the URL had it and
+  said "This link is missing its key". Back to `location.assign`. **Any page that must read the `#t=` fragment needs a
+  full load.**
+- `660e625`, then `a619356` (with frontend-15/16):
+  - **Look farther** (`POST /api/real-search/{id}/answer`, `farther`, yes) now looks up OSM 5–10 km out **and** the
+    web lookup for `s.farther` (the nearest place 5–10 km out), skipping shops already in the search. It **calls
+    nobody**: it returns `asking` with a `choose` question (`shops` in the `/shops` row shape). Answer `choose` with
+    `shop_ids` (at least one, else 400), or `accepted: false` (search `done`). Nothing found ends with reason
+    `none_farther` ("No other shops with a public number within 10 km.").
+  - **`POST /api/real-search/self`**: the buyer's own phone rings and they play the shop. Invite only, `consent` and
+    `own_number` ticks, one number per invite (`other_number` 409), two a day (`self_cap` 429), counted in the invite's
+    calls, stop list and calling hours hold. `Callee.own` → `claim_dial(p_shop=false)`, so no 7-day block and not
+    recorded as a shop dial. `limit: 1`, `widened: true` (never asks to look farther), no referral calls
+    (`own_hash` set), and it ends `done`/`exhausted`. GET has `own_phone`. Search field `own_hash` = digest only.
+  - A missed call reads "Didn't pick up" (`rs.noanswer`, en/mr/hi) on the real-search page.
+- `2a45af6`: `/try` has a dropdown of all 11 call languages (each in its own script) instead of 3 buttons. The server
+  already took all 11, and each has its own opening line in `call/prompt.py`.
+
+- (29 Dec, 00:40) **Call language after a reload:** the app restored the last place (e.g. Bengaluru) from
+  localStorage but kept the starting `speaks: "mr"`, so "Calls in Marathi" showed and **a real search sent `mr-IN` to
+  Kannada shops**. `views/AppView.tsx` now sets `speaks` from the town whenever the town changes, including the
+  restored one, with the same rule as `move`. The buyer can still change it. Checked in a local preview: a saved
+  Bengaluru reloads as "Calls in Kannada".
+
+**Review of frontend-15/16 (Claude frontend):** accepted. I ran backend 932/6 and ruff, web typecheck, 202 vitest
+and the build myself; scanned the diff (no secrets, only fake `90000…` numbers); checked that the number is never
+stored in the browser and that both result pages use `location.assign`. One fix of mine: `testNumber` in
+`views/app/TestPhone.tsx` now follows the server's `normalise_phone` exactly (+91 / 91 / leading 0 around ten digits,
+not starting 0 or 1), with tests on fake 9-series numbers.
+
+**Known:**
+- `lib/mark/mark.test.ts` › "different shops get different marks" takes about 7 s and can time out (5 s limit) when
+  all 28 files run at once on the owner's Mac. It passes alone. It's not a real failure, but raise its timeout if it
+  keeps happening.
+- `reachable/settings.py` got one blank line from `ruff format` (formatting only).
+
+**Next (not started):**
+- the 29 Dec smoke check: health, `/app`, `/try`, a phone test before 10 PM;
+- a real search 10 AM to 1 PM in a fresh town;
+- the README update for real search, web shops, the phone test and the waitlist;
+- the freeze at about 9 PM on 29 Dec.
