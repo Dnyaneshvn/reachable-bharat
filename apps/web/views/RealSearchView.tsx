@@ -9,7 +9,6 @@ import { useArea } from "@/lib/app/use-place.ts";
 import { townAt } from "@/lib/map/towns.ts";
 import { previewModel, realModel, verdict } from "@/scene/real.ts";
 import { browseShot } from "./shots.ts";
-import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
@@ -24,7 +23,7 @@ import { ReferralCard } from "./app/Referral.tsx";
 import css from "./RequestView.module.css";
 
 export function RealSearchView({ id }: { id: string }) {
-  const [lang, setLang] = useLang();
+  const [lang] = useLang();
   const t = translator(lang);
   const [token, setToken] = useState<string | null>();
   useEffect(() => {
@@ -34,7 +33,7 @@ export function RealSearchView({ id }: { id: string }) {
     return () => window.removeEventListener("hashchange", read);
   }, []);
   return <main className={css.searchPage}>
-    <header className={css.top}><Logo name={t("brand")} /><LangSwitch setLang={setLang} t={t} /></header>
+    <header className={css.top}><Logo name={t("brand")} /></header>
     {token ? <Live key={token} id={id} token={token} t={t} /> :
       <p className={css.sheet}>{t(token === null ? "rs.nokey" : "rs.loading")}</p>}
   </main>;
