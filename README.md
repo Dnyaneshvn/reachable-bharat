@@ -9,6 +9,8 @@
 
 **[Start with the judges’ guide](https://reachable-bharat.vercel.app/judges)** to follow a real search, try a call, and see where all 11 Sarvam products fit.
 
+Built for the **Stop Procrastinating** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026). Reachable takes over the chore of calling shops to check stock and prices.
+
 [![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app/app)
 [![Pune replay](https://img.shields.io/badge/Pune%20replay-Marathi%20calls-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
 [![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)<br>
@@ -27,9 +29,30 @@ The [app](https://reachable-bharat.vercel.app/app) offers demo searches with sim
 
 ## A real search in Bengaluru
 
-The buyer asks for a **750 W drill** and chooses nearby shops. The first shop doesn’t pick up. Reachable leaves stock unknown and asks before looking farther around Jayanagar 3 East Block.
+<table width="100%" aria-label="Four steps of a real search in Bengaluru">
+  <tr>
+    <td width="50%" valign="top">
+      <a href="apps/web/public/judges/bengaluru-search.webp"><img src="apps/web/public/judges/bengaluru-search.webp" width="400" alt="Search form with a 750 W drill and Bengaluru selected"></a>
+      <p><strong>1. Enter the search</strong><br>Ask for a 750 W drill in Bengaluru.</p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="apps/web/public/judges/bengaluru-review.webp"><img src="apps/web/public/judges/bengaluru-review.webp" width="400" alt="Candidate shops, selection boxes, and recording consent beside the map"></a>
+      <p><strong>2. Choose shops</strong><br>Review nearby shops and approve the selected calls.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="apps/web/public/judges/bengaluru-call.webp"><img src="apps/web/public/judges/bengaluru-call.webp" width="400" alt="A map thread leads to Lakshmi Hardware, whose status is Calling"></a>
+      <p><strong>3. Follow the call</strong><br>Watch Reachable dial Lakshmi Hardware.</p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="apps/web/public/judges/bengaluru-result.webp"><img src="apps/web/public/judges/bengaluru-result.webp" width="400" alt="The shop didn’t pick up and Reachable offers to look farther around Jayanagar 3 East Block"></a>
+      <p><strong>4. Decide whether to look farther</strong><br>The shop didn’t pick up, so stock stays unknown. Reachable asks before widening the search.</p>
+    </td>
+  </tr>
+</table>
 
-[![The Bengaluru search in four frames. Enter the drill, select shops, follow a real dial, and review the request to look farther after no answer.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/judges#walkthrough)
+[Follow the walkthrough in the judges’ guide](https://reachable-bharat.vercel.app/judges#walkthrough).
 
 ## Recorded demo with simulated shops in Pune
 
@@ -184,11 +207,6 @@ Open [the workspace](http://localhost:3000/app) or [play the shopkeeper](http://
 This repo was started on 25 Dec 2026. All code here was written during the hackathon. The idea and the
 lessons come from an earlier personal prototype of mine; that prototype's code is not in this repo.
 [notes/LESSONS.md](notes/LESSONS.md) lists what was learned from it.
-
-## Hackathon
-
-Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026),
-track **Stop Procrastinating**.
 
 ## License
 

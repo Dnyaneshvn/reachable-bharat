@@ -28,7 +28,7 @@
 ## Files and checks
 
 - [README](../../README.md) opens with the judges’ guide and the [current search screenshot](app.jpg).
-- [Walkthrough GIF](demo.gif) uses the four Bengaluru captures above. Each step stays visible for 5–8 seconds. `ffprobe` reports 26 seconds at 960 × 624.
+- The four Bengaluru captures above appear as a two-by-two grid of clickable screenshots in the README.
 - [Wordmark, dark](wordmark-dark.svg) and [light](wordmark-light.svg), [flow, dark](flow-dark.svg) and [light](flow-light.svg), [architecture, dark](architecture-dark.svg) and [light](architecture-light.svg). The type is outlined from [Newsreader and IBM Plex Mono](../../apps/web/public/fonts). The shops use the eight-fold construction in the [design notes](../DESIGN.md).
 - [Six PNG previews](preview/) rendered with headless Chrome. The local Markdown preview uses a GitHub-style layout. It is an approximation of GitHub’s renderer.
 - The public guide and its five Bengaluru images were verified when the guide shipped. The README preview was checked locally in both themes and at a phone width. The Pune replay uses real models with simulated shops. The Bengaluru walkthrough uses screenshots from a real dial.
