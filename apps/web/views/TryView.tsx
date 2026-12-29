@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button, LinkButton } from "@/components/Button.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
+import { CALL_LANGUAGES, isCallLang, type CallLang } from "@/lib/speaks/call-languages.ts";
 import { useSpeaks } from "@/lib/speaks/use-speaks.ts";
 import { MAX_ITEM } from "@/lib/live/api.ts";
 import { useTryCall, type TryProblem } from "@/lib/live/use-try-call.ts";
@@ -12,13 +13,6 @@ import css from "./TryView.module.css";
 
 const REPLAY = "/replay/phaltan-net-found";
 const IDEAS = ["try.idea.price", "try.idea.refer", "try.idea.repeat", "try.idea.busy"] as const;
-// Every language the calls speak, each in its own script. Marathi first: Phaltan speaks it.
-const SPOKEN = [
-  ["mr", "मराठी"], ["hi", "हिंदी"], ["en", "English"], ["ta", "தமிழ்"], ["te", "తెలుగు"], ["kn", "ಕನ್ನಡ"],
-  ["bn", "বাংলা"], ["gu", "ગુજરાતી"], ["ml", "മലയാളം"], ["pa", "ਪੰਜਾਬੀ"], ["od", "ଓଡ଼ିଆ"],
-] as const;
-type CallLang = (typeof SPOKEN)[number][0];
-const isCallLang = (v: unknown): v is CallLang => SPOKEN.some(([code]) => code === v);
 const nothing = () => {};
 
 /** The agent phones the visitor, who plays the shopkeeper. Same map, same card, same events as a real search. */
@@ -58,7 +52,7 @@ export function TryView() {
         <label htmlFor="speaks">{t("try.speaks")}</label>
         <select id="speaks" disabled={busy} value={speaks} aria-describedby="speaks-note"
           onChange={(e) => { if (isCallLang(e.target.value)) setPicked(e.target.value); }}>
-          {SPOKEN.map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+          {CALL_LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={code === "od" ? "or" : code}>{name}</option>)}
         </select>
         <p id="speaks-note">{t("try.speaks.note")}</p>
       </div>

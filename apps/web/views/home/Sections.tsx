@@ -5,18 +5,14 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { LinkButton } from "@/components/Button.tsx";
 import { Logo } from "@/components/Logo.tsx";
-import { Mark } from "@/components/Mark.tsx";
 import { VerdictRing } from "@/components/Verdict.tsx";
 import { Voice } from "@/components/Voice.tsx";
 import { LangSwitch } from "@/components/LangSwitch.tsx";
-import { messages, rupees, shopName, townName, type Translate, type UiLang } from "@/lib/i18n/index.ts";
+import { messages, type Translate, type UiLang } from "@/lib/i18n/index.ts";
 import { inSpeech, say, type Speaks } from "@/lib/speaks/index.ts";
 import { CallScore } from "./CallScore.tsx";
 import { Heard } from "./Heard.tsx";
 import type { Line, TestLines } from "@/lib/run/lines.ts";
-import { outcomeTitle } from "@/lib/run/outcome.ts";
-import { listed } from "@/lib/run/listed.ts";
-import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import { markSeed } from "@/scene/model.ts";
 import { Label } from "./Label.tsx";
 import css from "./Sections.module.css";
@@ -118,6 +114,7 @@ export function HardParts({ lines, speaks, shownIn, t }: { lines: TestLines; spe
 
 /** Who does what, on one call from hello to verdict. */
 export function BuiltOn({ lines, speaks, shownIn, t }: { lines: TestLines; speaks: Speaks; shownIn: ReactNode; t: Translate }) {
+  const phone = useArrival<HTMLDivElement>();
   return (
     <section data-way="score" className={css.built}>
       <Label n={4}>{t("built.label")}</Label>
@@ -126,45 +123,30 @@ export function BuiltOn({ lines, speaks, shownIn, t }: { lines: TestLines; speak
       <div className={css.choose}>{shownIn}</div>
       <CallScore score={lines.score} verdict={lines.yesVerdict} speaks={speaks} t={t} />
       <p className={css.cost}>{t("built.cost")}</p>
+      <div ref={phone} className={css.voiceAgents}>
+        <div className={css.phoneVisual} aria-hidden="true">
+          <div className={css.phone}><Voice text={lines.opening.text} speaker="agent" /></div>
+        </div>
+        <div>
+          <h3 lang="en">Sarvam Voice Agents</h3>
+          <p>{t("built.voiceAgents")}</p>
+          <p className={css.more}>{t("built.more")}</p>
+        </div>
+      </div>
     </section>
   );
 }
 
-export function Watch({ recordings, t }: { recordings: RecordingInfo[]; t: Translate }) {
-  const shown = listed(recordings);
-  const demos = shown.filter((r) => !r.test);
-  const how = ({ search }: RecordingInfo) => {
-    if (!search) return null;
-    if ("declined" in search) return t("watch.declined", { town: townName(search.declined, t.lang) });
-    return t("watch.found", { shop: shopName(search.found, t.lang), price: search.price === null ? "" : rupees(search.price) });
-  };
-  const row = (r: RecordingInfo, title: string, line: string | null) => (
-    <li key={r.id}>
-      <Link href={`/replay/${r.id}`}>
-        <span className={css.mark}>{r.mark && <Mark small seed={r.mark.seed} look={r.mark.look} />}</span>
-        <span><b>{title}</b>{line && <span>{line}</span>}</span>
-      </Link>
-    </li>
-  );
+export function TryApp({ t }: { t: Translate }) {
   return (
     <section className={css.watch}>
       <Label n={6}>{t("watch.label")}</Label>
       <h2 className={type.mega}>{t("watch.title")}</h2>
       <div data-way="goal" className={css.take}>
         <p className={type.read}>{t("watch.try")}</p>
-        <LinkButton href="/try" look="main">{t("watch.go")}</LinkButton>
-        <p className={css.own}><Link href="/app">{t("ask.own")}</Link></p>
+        <LinkButton href="/app" look="main">{t("watch.go")}</LinkButton>
+        <p className={css.own}><Link href="/try">{t("watch.practice")}</Link></p>
       </div>
-      <div className={css.runs}>
-        <h3>{t("watch.list")}</h3>
-        <ul>{demos.map((r) => row(r, t.lang === "en" ? r.item_en ?? r.item : r.item, how(r)))}</ul>
-      </div>
-      {shown.some((r) => r.test) && (
-        <div className={css.runs}>
-          <h3>{t("synthetic.group")}</h3>
-          <ul>{shown.map((r) => r.test && row(r, outcomeTitle(r.test, t), null))}</ul>
-        </div>
-      )}
     </section>
   );
 }

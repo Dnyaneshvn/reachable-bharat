@@ -10,15 +10,14 @@ import { inLanguage } from "@/lib/speaks/index.ts";
 import { useSpeaks } from "@/lib/speaks/use-speaks.ts";
 import { HERO_RUNS, heroAsk, onScreen, type Place } from "@/lib/run/hero-ask.ts";
 import { beforeCall } from "@/lib/run/moments.ts";
-import type { RecordingInfo } from "@/lib/run/recordings.ts";
 import { useSound } from "@/lib/run/sound.ts";
 import { useReplay } from "@/lib/run/use-replay.ts";
 import { voicesAt, withVoices, type Cues } from "@/lib/run/voices.ts";
 import { markSeed } from "@/scene/model.ts";
-import { Hello } from "./home/Hello.tsx";
+import { CallLanguages, Hello } from "./home/Hello.tsx";
 import { HowItRuns } from "./home/HowItRuns.tsx";
 import { Pricing } from "./home/Pricing.tsx";
-import { BuiltOn, Footer, HardParts, Watch, Why } from "./home/Sections.tsx";
+import { BuiltOn, Footer, HardParts, TryApp, Why } from "./home/Sections.tsx";
 import { ShownIn } from "./home/ShownIn.tsx";
 import { Thread, type Tried } from "./home/Thread.tsx";
 import { useFront, useOnScreen } from "./home/use-story.ts";
@@ -33,7 +32,6 @@ interface Props {
   /** When each line of the two is heard. */
   cues: { near: Cues | null; budget: Cues | null };
   lines: TestLines;
-  recordings: RecordingInfo[];
 }
 
 /** What the first screen is showing. `turn` makes asking for the same thing again start it again. */
@@ -42,7 +40,7 @@ interface Asked { what: "bulb" | "drill"; place: Place; turn: number }
 type Here = "narhe" | "katraj";
 
 /** The product at work, and below it, for whoever scrolls: why, how, what is hard, and what it is made of. */
-export function LandingPage({ near, budget, cues, lines, recordings }: Props) {
+export function LandingPage({ near, budget, cues, lines }: Props) {
   const [lang, setLang] = useLang();
   const t = useMemo(() => translator(lang), [lang]);
   const [picked, setSpeaks] = useSpeaks();
@@ -132,12 +130,13 @@ export function LandingPage({ near, budget, cues, lines, recordings }: Props) {
         <div ref={hero} className={css.hero}><Landing {...{ replay, voices, sound, lang, setLang, arrived, onArrive, onAsk }} onSpeaking={setSpeaking} note={said} fall visit={visit === "katraj"} wide={asked.what === "drill"} asleep={!seen} /></div>
         <Thread tried={tried} waiting={picked === null} onPlans={setLit}>
         <Hello landed={arrived} opening={lines.opening} {...{ picked, setSpeaks, setLang, t }} />
+        <CallLanguages t={t} />
         <Why speaks={speaks} t={t} />
         <HowItRuns {...{ budget, speaks, shownIn, t }} />
         <HardParts {...{ lines, speaks, shownIn, t }} />
         <BuiltOn {...{ lines, speaks, shownIn, t }} />
         <Pricing lit={lit} t={t} />
-        <Watch recordings={recordings} t={t} />
+        <TryApp t={t} />
         </Thread>
       </main>
       <Footer setLang={setLang} t={t} />

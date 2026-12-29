@@ -55,8 +55,23 @@
 .built .lead { grid-column: 4 / 10; margin-top: var(--space-6); }
 .choose { grid-column: 10 / -1; align-self: end; }
 .cost { grid-column: 7 / -1; margin-top: var(--space-6); font-size: var(--text-small); line-height: 1.6; color: var(--ink-3); text-wrap: pretty; }
+.voiceAgents { grid-column: 3 / 11; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1rem, 4vw, 3.5rem); align-items: center; margin-top: var(--space-8); padding-block: var(--space-5); border-block: 1px solid var(--hair); }
+.voiceAgents h3 { font-weight: 560; font-size: clamp(1.125rem, 2vw, 1.5rem); color: var(--ink-1); }
+.voiceAgents p { margin-top: var(--space-2); line-height: 1.55; text-wrap: pretty; }
+.voiceAgents .more { font-size: var(--text-small); color: var(--ink-3); }
+.phoneVisual { position: relative; display: grid; place-items: center; width: clamp(3.75rem, 12vw, 8.25rem); aspect-ratio: 1; color: var(--sodium); }
+.phoneVisual::before, .phoneVisual::after { content: ""; position: absolute; inset: 7%; border: 1px solid currentColor; border-radius: 50%; opacity: 0.2; }
+.phoneVisual::after { inset: 0; opacity: 0.1; }
+.phone { position: relative; z-index: 1; display: grid; place-items: center; width: 46%; min-width: 2rem; aspect-ratio: 3 / 5; padding: 3px; border: 1px solid currentColor; border-radius: 5px; background: var(--ink-900); }
+.phone::before { content: ""; position: absolute; top: 9%; width: 28%; height: 1px; background: currentColor; }
+.phone svg { width: 100%; height: auto; fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .voiceAgents:not([data-wait]) .phoneVisual::before { animation: ring 1.1s ease-out 2; }
+  .voiceAgents:not([data-wait]) .phoneVisual::after { animation: ring 1.1s 180ms ease-out 2; }
+}
+@keyframes ring { from { scale: 0.55; opacity: 0.65; } to { scale: 1; } }
 
-/* 06. One thing to do, then the recordings. */
+/* 06. The app, with a browser call as a second way to try it. */
 .watch { padding-bottom: clamp(6rem, 11vw, 10rem); }
 .watch h2 { grid-column: 1 / -1; }
 .take { grid-column: 7 / -1; margin-top: var(--space-7); }
@@ -64,16 +79,6 @@
 .take .own { margin-top: var(--space-4); }
 .take .own a { display: inline-block; min-height: 0; margin: 0; padding: 6px 0; font-size: 1rem; color: var(--ink-2); text-underline-offset: 3px; }
 .take .own a:hover { color: var(--ink-1); text-decoration-thickness: 2px; }
-.runs { margin-top: clamp(5rem, 9vw, 8rem); }
-.runs { grid-column: 1 / 7; }
-.runs + .runs { grid-column: 7 / -1; }
-.runs h3 { padding-bottom: var(--space-3); border-bottom: 1px solid var(--hair); font: 400 0.8125rem / 1.5 var(--font-caption); color: var(--ink-3); }
-.runs li { border-bottom: 1px solid var(--hair); }
-.runs li a { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-4); align-items: center; min-height: 68px; padding-block: var(--space-3); text-decoration: none; }
-.runs li b { display: block; font-weight: 520; line-height: 1.35; color: var(--ink-1); }
-.runs li b + span { font-size: var(--text-small); line-height: 1.4; }
-.runs li a:hover b { text-decoration: underline; text-underline-offset: 4px; }
-.mark, .mark svg { display: block; width: 36px; height: 36px; }
 
 .foot { padding-block: var(--space-6) var(--space-7); border-top: 1px solid var(--hair); font-size: var(--text-small); color: var(--ink-3); }
 .foot > div { grid-column: 1 / 7; text-wrap: pretty; }
@@ -91,7 +96,7 @@
   .note, .source { grid-column: 8 / -1; }
 }
 @media (max-width: 759px) {
-  :is(.why, .hard, .built, .watch, .foot) > :is(*, .lead, .runs) { grid-column: 1 / -1; }
+  :is(.why, .hard, .built, .watch, .foot) > :is(*, .lead) { grid-column: 1 / -1; }
   .why .lead { margin-top: var(--space-6); }
   /* The call's number and its sound on one line, the words under them. */
   .calls li { display: block; padding-block: var(--space-4); }
@@ -104,7 +109,6 @@
   .built .lead { margin-top: var(--space-5); }
   .take { margin-top: var(--space-5); }
   .take a { display: flex; }
-  .runs + .runs { margin-top: var(--space-7); }
   .foot ul { margin-top: var(--space-5); grid-template-columns: minmax(0, 1fr); }
   .foot li a { display: inline-block; padding-block: 4px; }
 }

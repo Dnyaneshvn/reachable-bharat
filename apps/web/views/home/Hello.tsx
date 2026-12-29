@@ -5,15 +5,29 @@ import { Button } from "@/components/Button.tsx";
 import { Voice } from "@/components/Voice.tsx";
 import { isUiLang, type Translate, type UiLang } from "@/lib/i18n/index.ts";
 import type { Line } from "@/lib/run/lines.ts";
+import { CALL_LANGUAGES } from "@/lib/speaks/call-languages.ts";
 import { inSpeech, say, SPOKEN, type Speaks } from "@/lib/speaks/index.ts";
 import { PLACES, WHEEL } from "@/lib/speaks/where.ts";
 import type { SpeechMap } from "@/scene/speech-map.ts";
 import css from "./Hello.module.css";
 import { Heard } from "./Heard.tsx";
 import type from "./type.module.css";
+import { useArrival } from "./use-story.ts";
 
 const nameOf = (l: Speaks, t: Translate) => SPOKEN[l][t.lang === "en" ? 0 : 1];
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function CallLanguages({ t }: { t: Translate }) {
+  const arrival = useArrival<HTMLParagraphElement>();
+  const names = new Intl.DisplayNames(t.lang, { type: "language" });
+  const languages = CALL_LANGUAGES.map(([code, native, english]) => t.lang === "en" ? english : names.of(code === "od" ? "or" : code) ?? native);
+  return (
+    <p ref={arrival} className={css.languages}>
+      <strong>{t("hello.languages", { n: CALL_LANGUAGES.length })}</strong>{" "}
+      <span>{new Intl.ListFormat(t.lang).format(languages)}</span>
+    </p>
+  );
+}
 
 interface Props {
   /** The flight on the first screen is over, or there is none. */
