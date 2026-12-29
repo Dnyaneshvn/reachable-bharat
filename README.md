@@ -7,7 +7,7 @@
 
 **Reachable phones local shops for you, in their language.**
 
-**[Start with the judges’ guide](https://reachable-bharat.vercel.app/judges)** to follow a real search, try a call, and see where all 11 Sarvam products fit.
+> **Judges’ guide → [Open the walkthrough](https://reachable-bharat.vercel.app/judges)**
 
 Built for the **Stop Procrastinating** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026). Reachable takes over the chore of calling shops to check stock and prices.
 
