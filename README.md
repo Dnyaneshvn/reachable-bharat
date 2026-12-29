@@ -9,7 +9,7 @@
 
 > **Judges’ guide → [Open the walkthrough](https://reachable-bharat.vercel.app/judges)**
 
-Built for the **Stop Procrastinating** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) (Dec 25–30, 2026). Reachable takes over the chore of calling shops to check stock and prices.
+[Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · **Stop Procrastinating** track
 
 [![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app/app)
 [![Pune replay](https://img.shields.io/badge/Pune%20replay-Marathi%20calls-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
