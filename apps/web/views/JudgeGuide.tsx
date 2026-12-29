@@ -121,7 +121,7 @@ export function JudgeGuide() {
                     <p>{step.copy}</p>
                   </div>
                   <figure className={css.frame}>
-                    <Image src={`/judges/bengaluru-${step.image}.webp`} alt={step.alt} width={1460} height={step.height} sizes="(max-width: 790px) 90vw, (max-width: 1440px) 52vw, 745px" />
+                    <Image unoptimized src={`/judges/bengaluru-${step.image}.webp`} alt={step.alt} width={1460} height={step.height} />
                   </figure>
                 </Reveal>
               </li>
@@ -152,7 +152,7 @@ export function JudgeGuide() {
             <JudgePhone item={ITEM} />
           </Reveal>
           <figure className={`${css.frame} ${css.phoneShot}`}>
-            <Image src="/judges/bengaluru-own-phone.webp" alt="The own-phone test in the app, with a blank number field and two consent checkboxes." width={1460} height={815} sizes="(max-width: 790px) 90vw, (max-width: 1440px) 52vw, 745px" />
+            <Image unoptimized src="/judges/bengaluru-own-phone.webp" alt="The own-phone test in the app, with a blank number field and two consent checkboxes." width={1460} height={815} />
           </figure>
         </section>
 
