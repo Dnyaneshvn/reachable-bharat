@@ -79,8 +79,3 @@
   /* A still light round the place, and the line in the panel. */
   .sweep { width: 24px; height: 24px; margin: -12px; border: 0; animation: none; box-shadow: 0 0 160px 90px color-mix(in srgb, var(--sodium) 12%, transparent); }
 }
-/* On the orbit round the town: a small light, no square; where it was found shows on a hover or a tap. */
-.shop[data-ring] i { width: 5px; height: 5px; margin: -2.5px; border: 0; border-radius: 50%; background: var(--ink-2); }
-.shop[data-ring] > span { pointer-events: auto; outline: none; cursor: default; }
-.web { display: none; margin-top: 2px; font-style: normal; font-size: var(--text-micro); color: var(--ink-3); }
-.shop[data-ring] > span:is(:hover, :focus-visible, :focus) .web { display: block; }

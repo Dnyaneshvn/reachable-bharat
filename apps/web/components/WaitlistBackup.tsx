@@ -16,7 +16,7 @@ export function WaitlistBackup() {
     let active = true;
     void recoverAccess(() => active).then(result => {
       if (!active) return;
-      if (result?.status === "approved") window.dispatchEvent(new Event(INVITE_RECOVERED));
+      if (result && result.status !== "waiting") window.dispatchEvent(new Event(INVITE_RECOVERED));
       if (result?.status === "declined") setDeclined(true);
     });
     return () => { active = false; };

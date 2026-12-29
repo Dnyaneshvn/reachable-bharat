@@ -3,7 +3,6 @@
 import { initialState, type Lang, type RunEvent, type RunState } from "@reachable/run";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LangSwitch } from "@/components/LangSwitch.tsx";
 import { Logo } from "@/components/Logo.tsx";
 import { SoundSwitch } from "@/components/SoundSwitch.tsx";
 import { MapCredit, TownView, type Pin, type Sky } from "@/components/TownView.tsx";
@@ -18,11 +17,11 @@ import { usePhone } from "@/lib/app/use-phone.ts";
 import { readPlace, round } from "@/lib/app/places.ts";
 import { fromPlace, KNOWN, useTowns, type Town } from "@/lib/app/towns.ts";
 import { previewModel } from "@/scene/real.ts";
+import { OnlineShops } from "@/components/OnlineShops.tsx";
 import type { SceneModel } from "@/scene/model.ts";
 import { readDraft, type Preview } from "@/lib/live/real-search.ts";
 import { useArea } from "@/lib/app/use-place.ts";
-import { isUiLang, shopName, translator } from "@/lib/i18n/index.ts";
-import { useLang } from "@/lib/i18n/use-lang.ts";
+import { shopName, translator } from "@/lib/i18n/index.ts";
 import { townAt } from "@/lib/map/towns.ts";
 import { useSearch } from "@/lib/live/use-search.ts";
 import { isSynthetic } from "@/lib/run/flags.ts";
@@ -35,7 +34,7 @@ import { useLoud, useSpeaking } from "@/lib/run/use-speaking.ts";
 import { fetchRecording, type Voices } from "@/lib/run/voices.ts";
 import { Ask, kindName, spokenAt, type Wanted } from "./app/Ask.tsx";
 import { AREA_NOTE, AreaNote } from "./app/AreaNote.tsx";
-import { ModeSwitch, type Mode } from "./app/Mode.tsx";
+import { useAccess } from "@/lib/app/use-access.ts";
 import { Place } from "./app/Place.tsx";
 import { Panel } from "./app/Panel.tsx";
 import { Record } from "./app/Record.tsx";
@@ -58,11 +57,11 @@ interface Tape {
 const SPEEDS = [1, 2, 4];
 const NONE: readonly RunEvent[] = [];
 const EMPTY: RunState = initialState();
+const t = translator("en");
 
 /** Where a buyer uses Reachable: the town at night, and beside it one page that changes as the search goes. */
 export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
-  const [lang, setLang] = useLang();
-  const t = useMemo(() => translator(lang), [lang]);
+  const { lang } = t;
   const [chosen, setPage] = useState<"ask" | "run">("ask");
   const [wanted, setWanted] = useState<Wanted>({ text: "", limits: NO_LIMITS, speaks: "mr" });
   const [tape, setTape] = useState<Tape | null>(null);
@@ -70,31 +69,40 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   const [lost, setLost] = useState(false);
   const live = useSearch();
   const { towns, town, choose, mine } = useTowns();
-  // The town this browser kept from last time calls in its own language too, not the starting Marathi, so a real
-  // search there rings its shops in theirs. Picking a town does the same in `move`; the buyer can still change it.
-  const townLang = town.lang.slice(0, 2);
-  const townPlace = !!town.place;
+  const access = useAccess();
+  const [fallback, setFallback] = useState<"invite_cap" | "daily_cap" | null>(null);
+  const mode = access.status === "active" && !fallback ? "real" : "demo";
+  const preference = useRef<string | null>(null);
+  const setLanguage = (speaks: string, at = town) => {
+    preference.current = JSON.stringify([round(at.lat), round(at.lng), speaks]);
+    try { localStorage.setItem("reachable.callLanguage", preference.current); } catch { /* Tab only. */ }
+    setWanted(w => ({ ...w, speaks }));
+  };
+  // A restored town can arrive after hydration. Its saved call language takes priority.
   useEffect(() => {
-    if (townPlace || isUiLang(townLang)) setWanted((w) => (w.speaks === townLang ? w : { ...w, speaks: townLang }));
-  }, [town.id, townLang, townPlace]);
-  /** Its invented shops, or the real ones there, which are only shown. */
-  const [mode, setMode] = useState<Mode>("demo");
-  const [resume, setResume] = useState(false);
+    let speaks = town.lang.slice(0, 2);
+    try {
+      const [lat, lng, language] = JSON.parse(preference.current ?? localStorage.getItem("reachable.callLanguage") ?? "[]");
+      if (lat === round(town.lat) && lng === round(town.lng) && spokenAt(town).includes(language)) speaks = language;
+    } catch { /* Use the place language. */ }
+    setWanted(w => w.speaks === speaks ? w : { ...w, speaks });
+  }, [town]);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get("mode") !== "real") return;
-    setMode("real");
     const draft = params.has("again") && readDraft();
     if (!draft) return;
+    const cap = params.get("fallback");
+    if (cap === "daily_cap" || cap === "invite_cap") setFallback(cap);
     const { place, lang } = draft;
     const restored = readPlace({
       ...place, id: `draft-${place.lat}-${place.lng}`, name: place.label, state: place.state || "India", language: { lang },
     });
     if (!restored) return;
-    if (!mine || round(town.lat) !== place.lat || round(town.lng) !== place.lng ||
-      [...new Set([town.from, town.name])].join(", ") !== place.label) choose(fromPlace(restored));
-    setWanted({ text: draft.item, limits: { ...NO_LIMITS, price: draft.budget_inr ?? null }, speaks: restored.language.lang.slice(0, 2) });
-    setResume(true);
+    const matches = (candidate: Town) => round(candidate.lat) === place.lat && round(candidate.lng) === place.lng &&
+      [...new Set([candidate.from, candidate.name])].join(", ") === place.label;
+    if (!mine || !matches(town)) choose(Object.values(KNOWN).find(matches) ?? fromPlace(restored));
+    setWanted(w => ({ ...w, text: draft.item, limits: { ...w.limits, ...draft.demo, price: draft.budget_inr ?? null } }));
+    setLanguage(restored.language.lang.slice(0, 2), fromPlace(restored));
     // Only opening the page restores the draft. The buyer can then pick another town.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -305,6 +313,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   // Only the first call is come down to. Opened anywhere later, the picture changes.
   const fly = (running && !tape?.at && !tape?.kept && stage !== "result" && state.calls.length < 2) || (placed && !running);
   const start = page === "ask";
+  const notice = start && (access.status === "guest" || access.status === "waiting");
   const sky = useMemo((): Sky => ({
     up, home, fly, cover: start ? "start" : "column",
     covered: !whole ? null : () => {
@@ -318,8 +327,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   }), [up, home, fly, whole, start]);
   const move = (next: Town) => {
     choose(next);
-    const speaks = next.lang.slice(0, 2);
-    if (next.place || isUiLang(speaks)) setWanted((w) => ({ ...w, speaks }));
+    setLanguage(next.lang.slice(0, 2), next);
   };
 
   // The panel: open at the start unless it was folded, folded to its strip while a search runs. On a phone, a drawer.
@@ -339,6 +347,14 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   };
   const fresh = () => {
     if (running) leave();
+    setFallback(null);
+    const url = new URL(location.href);
+    if (url.searchParams.has("again")) {
+      url.searchParams.delete("again");
+      url.searchParams.delete("fallback");
+      history.replaceState(history.state, "", url);
+    }
+    if (fallback || access.status === "invite_cap") void access.refresh();
     setTape(null);
     setLost(false);
     setWanted((w) => ({ ...w, text: "", source: undefined }));
@@ -364,16 +380,14 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
   }, []);
 
   // Real shops call real shops near the place, so it must be one the buyer chose: the picker opens by itself until then.
-  const where = <Place farther={preview?.shops.length === 0} ask={real && !mine} mode={mode} towns={towns} town={town} onChoose={move} t={t} />;
-  // Demo · Real shops, always there at the start: in a demo town as much as anywhere.
-  const switcher = <ModeSwitch mode={mode} onMode={setMode} className={css.mode} t={t} />;
+  const where = <Place farther={preview?.shops.length === 0} ask={real && !mine} mode={mode} chosen={mine} town={town} onChoose={move} t={t} />;
   const panel = (
     <Panel
       folded={folded} onFold={fold} phone={phone ? { open: drawer, onClose: () => setDrawer(false) } : null}
       onNew={fresh} onOpen={open} onRecord={recordOf} onWatch={(id) => void watch(id)} recordings={recordings}
       settings={{
-        town, speaks: wanted.speaks, spoken: spokenAt(town), onSpeaks: (speaks) => setWanted((w) => ({ ...w, speaks })),
-        english, onEnglish: setEnglish, sound: sound.wanted, onSound: (on) => (on ? sound.listen() : sound.mute()), mode, onMode: setMode,
+        town, speaks: wanted.speaks, spoken: spokenAt(town), onSpeaks: speaks => setLanguage(speaks),
+        english, onEnglish: setEnglish, sound: sound.wanted, onSound: (on) => (on ? sound.listen() : sound.mute()),
       }}
       t={t}
     />
@@ -381,7 +395,7 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
 
   return (
     <main
-      ref={app} className={css.app} data-stage={showing} data-start={(start && !selection) || undefined} data-folded={folded || undefined}
+      ref={app} lang={lang} className={css.app} data-stage={showing} data-notice={notice || undefined} data-start={(start && !selection) || undefined} data-folded={folded || undefined}
       data-sky={up || undefined} data-whole={whole || undefined} data-paused={tape && running && !playing && going && stage !== "gate" ? "" : undefined}
     >
       {!phone && <div className={css.side}>{panel}</div>}
@@ -400,17 +414,22 @@ export function AppView({ recordings }: { recordings: RecordingInfo[] }) {
             </button>
           )}
           {phone && <Link href="/" className={css.brand} aria-label={t("nav.home")}><Logo name={t("brand")} /></Link>}
-          <LangSwitch setLang={setLang} t={t} />
+          {notice && <div className={css.notice}>
+            <span>{t("unified.notice")}</span>
+            {access.status === "waiting" ? <button type="button" onClick={access.recover}>{t("unified.status")}</button>
+              : <Link href="/waitlist">{t("access.ask")}</Link>}
+          </div>}
         </header>
+        {selection && <OnlineShops shops={selection.online} t={t} />}
         <MapCredit className={css.credit} night={whole} buildings={!(town.place && home === town)} />
       </section>
       {start ? (
         <div ref={column} className={selection ? css.choose : css.start} tabIndex={-1}>
           <Ask wanted={wanted} onChange={setWanted} onFind={find} town={town} choice={towns.length > 1} problem={lost ? { kind: "recording" } : live.problem} recordings={recordings} onWatch={(id) => void watch(id)} t={t}
-            where={where} switcher={switcher}
+            where={where} access={access} fallback={fallback} placed={mine}
             status={town.place && !real ? <AreaNote around={around} mode={mode} place={town.from} t={t} /> : undefined}
             waiting={town.place && !area ? { note: AREA_NOTE } : undefined}
-            real={real ? { resume, onPreview: setPreview, onLooking: setLooking, placed: mine, shops: area ? area.real : around.status === "failed" ? null : undefined, onDemo: () => setMode("demo"), status: <AreaNote around={around} mode={mode} place={town.from} t={t} inside /> } : undefined} />
+            real={real ? { onPreview: setPreview, onLooking: setLooking, placed: mine, shops: area?.real } : undefined} />
         </div>
       ) : (
         <div ref={column} className={css.column} tabIndex={-1}>

@@ -70,7 +70,7 @@ export function inviteMessage(approval: Approval) {
   return `Hi ${approval.name}, you're in! Here's your Reachable invite: ${fullInvite(approval.invite_link)}. It gives you ${approval.per_day} real calls a day. — Dnyanesh`;
 }
 
-const WAITLIST = "reachable.waitlist";
+export const WAITLIST = "reachable.waitlist";
 export const INVITE_RECOVERED = "reachable:invite-recovered";
 
 export function rememberAccess({ id, token }: { id: string; token: string }) {
@@ -80,7 +80,7 @@ export function rememberAccess({ id, token }: { id: string; token: string }) {
   } catch { return false; }
 }
 
-function savedAccess() {
+export function savedAccess() {
   try {
     const { id, token } = JSON.parse(localStorage.getItem(WAITLIST) ?? "{}");
     if (typeof id === "string" && id && typeof token === "string" && token) return { id, token };
@@ -101,7 +101,8 @@ export async function recoverAccess(active = () => true) {
   const current = () => active() && !keptInvite() && savedAccess()?.token === token;
   try {
     const state = await readAccess(id, token, current);
-    if (!active() || savedAccess()?.token !== token || state.status === "waiting") return;
+    if (!active() || savedAccess()?.token !== token) return;
+    if (state.status === "waiting") return state;
     if (state.status !== "approved" && keptInvite()) return;
     clearAccess(id, token);
     return state;

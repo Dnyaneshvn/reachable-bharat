@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { translator } from "@/lib/i18n/index.ts";
+import { amount, MAX_REAL_BUDGET } from "./limits.ts";
+import { rupees, translator } from "@/lib/i18n/index.ts";
 import { previewModel, realModel } from "@/scene/real.ts";
 import { answerRealSearch, previewShops, readRealSearch, searchBody, startRealSearch, type RealSearch, type SearchCall } from "@/lib/live/real-search.ts";
 import { readDraft, readTestRecording, saveDraft, startSelf, type SearchQuestion } from "@/lib/live/real-search.ts";
@@ -105,33 +106,35 @@ test("preview never sends consent or budget, start keeps selected order, and dis
   expect(JSON.parse(String(mock.mock.calls[0]![1]?.body))).toEqual({ ...context, item: "Drill" });
   expect(result).not.toHaveProperty("credits_left_today");
   const shown = previewModel(context.place, result.shops);
-  expect(shown.shops.filter(shop => !shop.ring)).toMatchObject([
+  expect(shown.shops).toMatchObject([
     { id: "web_a", name: "Example …", state: "unreached", approx: true, preview: true },
   ]);
-  // The unlocated ones are on the orbit, not on a street, and not left out.
-  expect(shown.shops.filter(shop => shop.ring)).toHaveLength(result.shops.filter(shop => shop.unlocated || shop.lat === undefined).length);
+  expect(shown.online.map(shop => shop.id)).toEqual(["web_b", "web_c"]);
   await startRealSearch({ ...body, shop_ids: ["web_b", "web_a"] });
   expect(JSON.parse(String(mock.mock.calls[1]![1]?.body))).toEqual({ ...body, shop_ids: ["web_b", "web_a"] });
 });
 
 test("real calls, referrals and skipped places share the map without inventing locations or calls", () => {
   const referral = { ...row, request_id: "second", shop_id: null, approx: true, lat: 18.455, status: "calling" as const, reached: false };
-  const model = realModel({ ...search, calls: [row, referral, { ...row, request_id: "third", unlocated: true }],
+  const online = { ...row, request_id: "third", shop_id: "web_a", source: "web" as const, unlocated: true };
+  const model = realModel({ ...search, calls: [row, referral, online],
     skipped: [...search.skipped, { ...row, reason: "Recent" }] })!;
   expect(model.active).toBe("second");
-  // An unlocated shop is on the orbit round the town (frontend-14), with its thread like any other; never on a street.
-  expect(model.shops.slice(0, 3).map(shop => [shop.state, !!shop.ring])).toEqual([["yes", false], ["dialing", false], ["yes", true]]);
-  expect(model.orbit).toBeGreaterThan(0);
+  expect(model.shops.slice(0, 2).map(shop => shop.id)).toEqual([row.request_id, "second"]);
+  expect(model.shops.some(shop => shop.id === "third")).toBe(false);
+  expect(model.online).toMatchObject([{ id: "third", state: "yes" }]);
   expect(model.threads).toMatchObject([
     { kind: "call", from: null, to: row.request_id, state: "yes" },
     { kind: "referral", from: row.request_id, to: "second", approx: true },
     { kind: "call", from: null, to: "second", status: "dialing", approx: true },
-    { kind: "call", from: null, to: "third", state: "yes" },
   ]);
   const other = { ...row, request_id: "other", shop_id: "osm-2" };
   const calls = [row, other, { ...referral, referred_from: row.request_id }];
   expect(realModel({ ...search, calls })!.threads.find(thread => thread.kind === "referral")?.from).toBe(row.request_id);
-  expect(realModel({ ...search, calls: [{ ...row, unlocated: true }, referral] })!.threads).toHaveLength(3);
+  const fromOnline = realModel({ ...search, calls: [online, referral] })!;
+  expect(fromOnline.threads).toMatchObject([{ kind: "call", from: null, to: "second" }]);
+  const toOnline = realModel({ ...search, calls: [row, { ...online, referred_from: row.request_id }] })!;
+  expect(toOnline.threads).toMatchObject([{ kind: "call", from: null, to: row.request_id }]);
 });
 
 test("verdict and thread agree for live, over-budget and uncertain calls", () => {
@@ -236,4 +239,40 @@ test("choosing sends only selected ids in server order and declining sends no id
     { proposal_id: "choose", accepted: true, shop_ids: ["z", "a"] },
     { proposal_id: "choose", accepted: false },
   ]);
+});
+
+test.each(["invite_cap", "daily_cap"])("stopped %s offers an explicit demo with no private fields in the link", reason => {
+  const html = render({ reason, status: "stopped", deal: null });
+  expect(html).toContain(t(reason === "daily_cap" ? "unified.shared" : "search.day"));
+  expect(html).toContain(t("unified.same"));
+  expect(html).toContain('href="/app?again=1&amp;fallback=' + reason + '"');
+  expect(html).not.toContain("/try?");
+  expect(html).not.toContain(t("unified.addressCap"));
+});
+
+test("repeating a real search keeps the buyer's demo options out of the real request", async () => {
+  const { repeatSearch } = await import("@/lib/live/real-search.ts");
+  let saved = "";
+  vi.stubGlobal("localStorage", { getItem: () => saved, setItem: (_key: string, raw: string) => { saved = raw; } });
+  const draft = { ...context, item: search.item, budget_inr: 3000 };
+  saveDraft(draft, { km: 10, by: "tomorrow" });
+  repeatSearch(search);
+  const restored = readDraft()!;
+  expect(restored.demo).toEqual({ km: 10, by: "tomorrow" });
+  expect(searchBody(restored.item, "3000", true, restored)).toEqual({ ...draft, consent: true });
+});
+
+test("plain and grouped budgets retain all eight digits in the label and call request", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
+  const mock = vi.fn<typeof fetch>(async () => Response.json(search));
+  vi.stubGlobal("fetch", mock);
+  for (const input of ["10000000", "1,00,00,000", "१,००,००,०००"]) {
+    const price = amount(input)!;
+    expect(price).toBe(MAX_REAL_BUDGET);
+    expect(rupees(price)).toBe("₹1,00,00,000");
+    const body = searchBody("Drill", String(price), true, context)!;
+    await startRealSearch({ ...body, shop_ids: ["osm-n1"] });
+    expect(JSON.parse(String(mock.mock.lastCall?.[1]?.body)).budget_inr).toBe(10_000_000);
+  }
+  expect(searchBody("Drill", String(amount("1,00,00,001")), true, context)).toBeNull();
 });

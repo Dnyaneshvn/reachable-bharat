@@ -4,13 +4,14 @@ import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button.tsx";
 import { problemOf, requestBody, whyWaiting, type Context, type Form, type Problem } from "@/lib/app/request.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
-import type { Invite } from "@/lib/live/invites.ts";
+import type { SearchAccess } from "@/lib/app/use-access.ts";
+import { keptInvite, type Invite } from "@/lib/live/invites.ts";
 import { askForCall, type Sent } from "@/lib/live/requests.ts";
 import type { Translate } from "@/lib/i18n/index.ts";
 import css from "./ShopRequest.module.css";
 
 /** What the search box already says, carried into the request. */
-export interface Asking { item: string; budget: number | null; place: Context["place"]; lang: string; invite?: Invite | null }
+export interface Asking { item: string; budget: number | null; place: Context["place"]; lang: string; invite?: Invite | null; access?: SearchAccess | undefined }
 
 /**
  * "Ask this shop": a short form under the shop's line. Nothing is sent without the tick, and the shop's number is never
@@ -23,17 +24,20 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
   const set = (part: Partial<Form>) => { setForm((f) => ({ ...f, ...part })); setProblem(null); };
-  const body = requestBody(form, { shop_osm_id: osmId, place: asking.place, lang: asking.lang }, !!asking.invite);
+  const details = asking.access ? { ...form, item: asking.item, budget: String(asking.budget ?? "") } : form;
+  const body = requestBody(details, { shop_osm_id: osmId, place: asking.place, lang: asking.lang }, !!asking.invite);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!body) return setProblem(form.tick ? null : "no_consent");
+    if (asking.access && asking.access.token !== keptInvite()) return void asking.access.refresh();
     setSending(true);
     try {
       const result = await askForCall(body);
       setSent(result);
       if (result.status === "calling" || result.status === "failed") location.assign(result.status_url);
     } catch (error) {
+      if (error instanceof ApiProblem && asking.access?.denied(error.code)) return;
       setProblem(error instanceof ApiProblem ? problemOf(error.code || (error.kind === "cap" ? "daily_cap" : "")) : "offline");
     } finally {
       setSending(false);
@@ -51,10 +55,12 @@ export function ShopRequest({ shop, osmId, asking, onClose, t }: { shop: string;
         <input id={`${id}-email`} type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(e) => set({ email: e.target.value })} aria-describedby={`${id}-why`} />
         <p id={`${id}-why`} className={css.small}>{t("req.email.why")}</p>
       </>}
-      <label htmlFor={`${id}-item`}>{t("req.item")}</label>
-      <input id={`${id}-item`} maxLength={100} value={form.item} onChange={(e) => set({ item: e.target.value })} />
-      <label htmlFor={`${id}-budget`}>{t("req.budget")}</label>
-      <input id={`${id}-budget`} inputMode="numeric" maxLength={9} value={form.budget} onChange={(e) => set({ budget: e.target.value.replace(/[^\d]/g, "") })} placeholder="₹" />
+      {!asking.access && <>
+        <label htmlFor={`${id}-item`}>{t("req.item")}</label>
+        <input id={`${id}-item`} maxLength={100} value={form.item} onChange={(e) => set({ item: e.target.value })} />
+        <label htmlFor={`${id}-budget`}>{t("req.budget")}</label>
+        <input id={`${id}-budget`} inputMode="numeric" maxLength={9} value={form.budget} onChange={(e) => set({ budget: e.target.value.replace(/[^\d]/g, "") })} placeholder="₹" />
+      </>}
       <label className={css.tick}>
         <input type="checkbox" checked={form.tick} onChange={(e) => set({ tick: e.target.checked })} />
         <span>{t("req.consent")}</span>

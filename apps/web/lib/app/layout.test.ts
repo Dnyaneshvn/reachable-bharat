@@ -91,12 +91,11 @@ test("Delete my history asks once, and only a yes to that question deletes", asy
   expect(store.get("reachable.searches")).toBe("[]");
 
   // The settings: the call language first, in the order the place speaks; the delete is one button, not the question.
-  const settings = { town: KNOWN.pune, speaks: "mr", spoken: ["mr", "hi", "en"], onSpeaks() {}, english: true, onEnglish() {}, sound: false, onSound() {}, mode: "demo" as const, onMode() {}, t: en };
+  const settings = { town: KNOWN.pune, speaks: "mr", spoken: ["mr", "hi", "en"], onSpeaks() {}, english: true, onEnglish() {}, sound: false, onSound() {}, t: en };
   const out = renderToStaticMarkup(createElement(SettingsPanel, settings));
   expect(out).toMatch(/lang="mr"[^]*lang="hi"[^]*lang="en"/);
   expect(out).not.toContain("alertdialog");
-  // Demo or Real shops is a choice in a demo town too.
-  expect(text(out)).toContain(en("mode.real"));
+  expect(text(out)).not.toContain(en("mode.real"));
 });
 
 test("the result line: who has it, where, the price, how far and how long it took, as recorded", () => {
@@ -173,18 +172,36 @@ test("over the limit is never found: amber, 'Over your limit', and Not found whe
   expect(kept).toMatch(/<tr[^>]*data-over="true"/);
 });
 
-test("Demo · Real shops is on the start card in a demo town too, and Real shops there is the real list", async () => {
+test("verified access changes the shared action and only demos offer adjustable radius and time", async () => {
   const { Ask } = await import("@/views/app/Ask.tsx");
-  const { ModeSwitch } = await import("@/views/app/Mode.tsx");
-  const props = { wanted: { text: "", limits: NO_LIMITS, speaks: "mr" }, onChange() {}, onFind() {}, problem: null, recordings: [], town: KNOWN.pune, choice: true, onWatch() {}, t: en };
-  const switcher = createElement(ModeSwitch, { mode: "demo", onMode() {}, t: en });
-  const demo = text(renderToStaticMarkup(createElement(Ask, { ...props, switcher })));
-  expect(demo).toContain(`${en("mode.demo")} ${en("mode.real")}`);
-  expect(demo).toContain("Find it");
-  const real = renderToStaticMarkup(createElement(Ask, { ...props, switcher, real: { shops: [], onDemo() {} } }));
-  expect(text(real)).toContain(en("mode.real"));
-  expect(text(real)).toContain("Try the demo in Narhe");
-  expect(real).not.toContain("<textarea");
+  const props = { wanted: { text: "Drill", limits: NO_LIMITS, speaks: "mr" }, onChange() {}, onFind() {}, problem: null, recordings: [], town: KNOWN.pune, choice: true, onWatch() {}, t: en };
+  const demo = renderToStaticMarkup(createElement(Ask, props));
+  expect(demo).toContain("Start demo search");
+  expect(demo).toContain('data-part="km"');
+  const access = { status: "active" as const, invite: { label: "Test", on: true, kind: "person" as const, left_today: 3, per_day: 5 },
+    async refresh() {}, async recover() {}, denied() { return false; } };
+  const real = renderToStaticMarkup(createElement(Ask, { ...props, access, real: { shops: [], placed: true, onPreview() {}, onLooking() {} } }));
+  expect(real).toContain("Find shops");
+  expect(real).toContain("3 of 5 left today");
+  expect(real).not.toContain('data-part="km"');
+  expect(real).not.toContain('data-part="by"');
+  for (const out of [demo, real]) {
+    expect(out).toContain("<textarea");
+    expect(out).toContain('data-part="price"');
+    expect(out).not.toContain(en("mode.label"));
+  }
+  const cap = renderToStaticMarkup(createElement(Ask, { ...props, access: { ...access, status: "invite_cap" } }));
+  expect(cap).toContain("Try the same search in demo");
+  expect(cap).toContain("mailto:dnyaneshvn01@gmail.com");
+  const fromAddress = renderToStaticMarkup(createElement(Ask, { ...props, access: { ...access, status: "address_cap" } }));
+  expect(fromAddress).toContain(en("unified.addressCap"));
+  expect(fromAddress).toContain(en("unified.same"));
+  expect(fromAddress).not.toContain(en("unified.shared"));
+
+  const earlierCap = renderToStaticMarkup(createElement(Ask, { ...props, access, fallback: "invite_cap" }));
+  expect(earlierCap).toContain(en("unified.previousCap"));
+  expect(earlierCap).toContain(en("unified.same"));
+  expect(earlierCap).not.toContain(en("unified.cap"));
 });
 
 test("a search that stops with shops over the limit draws them amber in the short list, never green, and says Stopped", async () => {

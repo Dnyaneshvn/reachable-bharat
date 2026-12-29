@@ -1,13 +1,12 @@
 import type { Translate } from "@/lib/i18n/index.ts";
 import type { useArea } from "@/lib/app/use-place.ts";
-import type { Mode } from "./Mode.tsx";
 import css from "./AreaNote.module.css";
 
 /** Why Find it can't be pressed yet, for the button's description. */
 export const AREA_NOTE = "area-note";
 
 /** The line under a place chosen anywhere: its area coming, failed, or what is in it. `inside`: in the Real shops column, which has its own margins. */
-export function AreaNote({ around, mode, place, t, inside }: { around: ReturnType<typeof useArea>; mode: Mode; place: string; t: Translate; inside?: boolean }) {
+export function AreaNote({ around, mode, place, t, inside }: { around: ReturnType<typeof useArea>; mode: "demo" | "real"; place: string; t: Translate; inside?: boolean }) {
   const look = inside ? `${css.area} ${css.inside}` : css.area;
   if (around.status === "loading") return <p id={AREA_NOTE} className={look} role="status">{t("area.loading")}</p>;
   if (around.status === "failed") {

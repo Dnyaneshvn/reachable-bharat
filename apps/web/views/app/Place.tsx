@@ -34,13 +34,13 @@ const LOCATING: Partial<Record<Locating, MessageKey>> = {
   asking: "place.locating", refused: "place.refused", failed: "place.unfound", outside: "place.outside", nothing: "place.nothing",
 };
 
-/** Where the search starts, written like an address. It opens a search for any place in India, and the towns. */
-export function Place({ towns, town, onChoose, t, farther, ask = false, mode = "demo" }: {
+/** Selects a place from search or the buyer's current location. */
+export function Place({ chosen, town, onChoose, t, farther, ask = false, mode = "demo" }: {
   farther?: boolean;
   /** Real shops on a place nobody chose: open by itself, with the buyer's own location first. */
   ask?: boolean;
   mode?: "demo" | "real";
-  towns: readonly Town[]; town: Town; onChoose(next: Town): void; t: Translate;
+  chosen: boolean; town: Town; onChoose(next: Town): void; t: Translate;
 }) {
   const [open, setOpen] = useState(ask);
   useEffect(() => { if (ask) setOpen(true); }, [ask]);
@@ -79,7 +79,7 @@ export function Place({ towns, town, onChoose, t, farther, ask = false, mode = "
     const all = [field.current!, ...box.current!.querySelectorAll<HTMLElement>("li button, [data-locate]")];
     all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
   };
-  const now = address(town, t.lang);
+  const now = chosen ? address(town, t.lang) : t("place.choose");
   const said = LOCATING[here.now];
   const results = found.status === "found" ? found.places : [];
   const locate = (
@@ -93,19 +93,19 @@ export function Place({ towns, town, onChoose, t, farther, ask = false, mode = "
   );
   return (
     <div ref={box} className={css.place} onKeyDown={keys}>
-      <button ref={line} type="button" className={css.line} aria-expanded={open} aria-controls={open ? `${ids}-towns` : undefined} aria-label={farther ? t("search.look") : t("app.town", { town: now })} onClick={() => setOpen(!open)}>
+      <button ref={line} type="button" className={css.line} aria-expanded={open} aria-controls={open ? `${ids}-towns` : undefined} aria-label={farther ? t("search.look") : chosen ? t("app.town", { town: now }) : now} onClick={() => setOpen(!open)}>
         {farther ? t("search.look") + " · " + now : now}
         <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
       </button>
       {open && (
         <div id={`${ids}-towns`} role="group" aria-label={t("app.town.ask")} className={css.towns} data-picker="" data-asking={ask || undefined}>
-          {ask && locate}
+          {locate}
           <label className={css.find}>
             <span className="sr-only">{t("place.search")}</span>
             <input
               ref={field} type="search" value={typed} maxLength={MAX_Q} autoComplete="off" enterKeyHint="search" placeholder={t("place.search")}
               aria-describedby={`${ids}-found`} onChange={(e) => { setTyped(e.target.value); here.forget(); }}
-              onKeyDown={(e) => { if (e.key === "Enter" && results[0]) { e.preventDefault(); pick(fromPlace(results[0])); } }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (results[0]) pick(fromPlace(results[0])); } }}
             />
           </label>
           <p id={`${ids}-found`} className={css.found} role="status">
@@ -116,18 +116,6 @@ export function Place({ towns, town, onChoose, t, farther, ask = false, mode = "
               {results.map((p) => <li key={p.id}><Choice place={p} chosen={p.id === town.id} onPick={() => pick(fromPlace(p))} t={t} /></li>)}
             </ul>
           )}
-          <p className={css.or}>{t("place.towns")}</p>
-          <ul>
-            {towns.map((one) => (
-              <li key={one.id}>
-                <button type="button" aria-pressed={one.id === town.id} onClick={() => pick(one)}>
-                  <span>{address(one, t.lang)}</span>
-                  <span>{langName(one.lang, t.lang)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!ask && locate}
           <p>{t(mode === "real" ? "app.town.note.real" : "app.town.note")}</p>
         </div>
       )}
@@ -139,7 +127,6 @@ function Choice({ place, chosen, onPick, t }: { place: Found; chosen: boolean; o
   return (
     <button type="button" aria-pressed={chosen} onClick={onPick}>
       <span><b>{place.name}</b><small>{placeLine(place)}</small></span>
-      <span>{place.language.fallback ? langName("hi-IN", t.lang) : langName(place.language.lang, t.lang)}</span>
     </button>
   );
 }

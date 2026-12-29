@@ -64,9 +64,7 @@ const STATE = {
 } as const;
 /** Has it, over the limit: amber like a call, but an outline only, with no light of its own. */
 const OVER = { mark: LIVE, light: 0, width: 1.2 } as const;
-/** On the orbit, not yet called: a small light of its own, never a mark on a street. */
-const RING = { mark: tone("ink-2"), light: 0.7, width: 1 } as const;
-const looks = (view: ShopView) => (view.over ? OVER : view.ring && view.state === "unreached" ? RING : STATE[view.state]);
+const looks = (view: ShopView) => (view.over ? OVER : STATE[view.state]);
 
 class ShopLight {
   readonly line: Line;
@@ -99,10 +97,10 @@ class ShopLight {
     const look = looks(view);
     // The buyer can inspect preview marks before agreeing to any calls.
     const waiting = view.state === "unreached" || view.state === "dialing";
-    this.draw.target = (view.ring || !view.preview) && waiting ? 0 : 1;
-    // A wide, weak light says "around here"; a bright one would point at a doorstep. On the orbit, a small one.
-    this.light.target = view.ring && waiting ? RING.light : view.preview && view.approx ? SOFT : look.light * (view.approx ? SOFT : 1);
-    this.pool.scale.setScalar(view.approx ? 300 : view.ring ? 110 : 170);
+    this.draw.target = !view.preview && waiting ? 0 : 1;
+    // A wide, weak light indicates an approximate location.
+    this.light.target = view.preview && view.approx ? SOFT : look.light * (view.approx ? SOFT : 1);
+    this.pool.scale.setScalar(view.approx ? 300 : 170);
     const u = this.line.u;
     u.uHalf.value = view.state === "unknown" ? 1 : 0;
     // In periods: each stroke has its own, so that it starts and ends on a dash.
@@ -329,8 +327,6 @@ export class Town {
   private ringing: Ripple | null = null;
   /** Where the search asks to go next, until the buyer answers: a dashed way there, and a dashed ring round it. */
   private proposed: { key: string; way: Line; ring: Line } | null = null;
-  /** The faint orbit the unlocated shops sit on. */
-  private circled: { key: string; ring: Line } | null = null;
   private here: Ripple | null = null;
   private beat = 0;
   /** The mouse, -1 to 1 from the middle. Very lazy: the town leans, it doesn't swing. */
@@ -559,37 +555,16 @@ export class Town {
         const to = this.shops.get(view.to)!.view;
         const from = view.from ? this.shops.get(view.from)!.view : model.origin;
         // A call goes by the streets. A name passed on goes from mouth to mouth, over the roofs.
-        // A shop on the orbit has no street to reach: its call goes over the roofs too.
-        thread = new Thread(view, from, to, view.kind === "call" && !to.ring ? this.way(from, to) : null, Boolean(this.options.hero));
+        thread = new Thread(view, from, to, view.kind === "call" ? this.way(from, to) : null, Boolean(this.options.hero));
         this.threads.set(view.id, thread);
         this.scene.add(...thread.parts);
       }
       thread.aim(view, model.speaking);
     }
     this.propose(model);
-    this.encircle(model);
     if (this.options.calm || !this.synced) this.settle();
     this.synced = true;
     this.wake();
-  }
-
-  /** Round the town at the orbit's radius: dashed and faint, so it reads as "somewhere around", not a road. */
-  private encircle(model: SceneModel) {
-    const r = model.orbit ?? 0;
-    const key = r > 0 ? `${model.origin.x},${model.origin.z},${r}` : "";
-    if ((this.circled?.key ?? "") === key) return;
-    if (this.circled) {
-      this.scene.remove(this.circled.ring);
-      this.circled.ring.dispose();
-      this.circled = null;
-    }
-    if (!key) return;
-    const ring = new Line(polyline(Array.from({ length: 129 }, (_, i) => [r * Math.cos((i / 128) * Math.PI * 2), 0, r * Math.sin((i / 128) * Math.PI * 2)])), tone("ink-400"), { width: 1, order: 10 });
-    ring.u.uDash.value.set(0.004, 0.006);
-    ring.u.uOpacity.value = 0.55;
-    ring.position.set(model.origin.x, 12, model.origin.z);
-    this.circled = { key, ring };
-    this.scene.add(ring);
   }
 
   /** Only on the story maps: the landing and the workspace say it in their own card, over a map that holds still. */

@@ -9,7 +9,6 @@ import type { Town } from "@/lib/app/towns.ts";
 import { rupees, shopName, townName, type Translate } from "@/lib/i18n/index.ts";
 import { listed } from "@/lib/run/listed.ts";
 import type { RecordingInfo } from "@/lib/run/recordings.ts";
-import type { Mode } from "./Mode.tsx";
 import { ownName } from "./Place.tsx";
 import css from "./Panel.module.css";
 
@@ -27,8 +26,6 @@ export interface Settings {
   onEnglish(on: boolean): void;
   sound: boolean;
   onSound(on: boolean): void;
-  mode: Mode;
-  onMode(next: Mode): void;
 }
 
 interface Props {
@@ -185,7 +182,7 @@ function Examples({ recordings, onWatch, t }: { recordings: RecordingInfo[]; onW
 }
 
 /** Call language, English lines, sound, Demo or Real shops, and the history, which goes only after a second yes. */
-export function SettingsPanel({ town, speaks, spoken, onSpeaks, english, onEnglish, sound, onSound, mode, onMode, t }: Settings & { t: Translate }) {
+export function SettingsPanel({ town, speaks, spoken, onSpeaks, english, onEnglish, sound, onSound, t }: Settings & { t: Translate }) {
   const [step, setStep] = useState<Forgetting>("idle");
   const act = (a: "ask" | "yes" | "no") => {
     const next = forgetting(step, a);
@@ -208,14 +205,6 @@ export function SettingsPanel({ town, speaks, spoken, onSpeaks, english, onEngli
       </fieldset>
       <Two legend={t("settings.english")} on={english} onChange={onEnglish} name={`${name}-en`} t={t} />
       <Two legend={t("settings.sound")} on={sound} onChange={onSound} name={`${name}-sound`} t={t} />
-      <fieldset>
-        <legend>{t("settings.shops")}</legend>
-        <div className={css.choice}>
-          {(["demo", "real"] as const).map((m) => (
-            <label key={m}><input type="radio" name={`${name}-mode`} checked={mode === m} onChange={() => onMode(m)} />{t(`mode.${m}`)}</label>
-          ))}
-        </div>
-      </fieldset>
       <div className={css.forget}>
         {step === "asking" ? (
           <div role="alertdialog" aria-labelledby={`${name}-ask`}>

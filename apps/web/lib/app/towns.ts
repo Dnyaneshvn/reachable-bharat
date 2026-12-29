@@ -103,7 +103,7 @@ export function useTowns() {
     for (const f of listeners) f();
   }, []);
   const place = useSyncExternalStore(subscribe, readPicked, () => null);
-  const town = towns.find((t) => t.id === id) ?? (place?.id === id ? place : null) ?? towns[0]!;
+  const town = towns.find((t) => t.id === id) ?? (place?.id === id ? place : null) ?? (Object.hasOwn(KNOWN, id) ? KNOWN[id as TownId] : towns[0]!);
   const mine = useSyncExternalStore(subscribe, readMine, () => false);
   return { towns, town, choose, mine };
 }

@@ -438,13 +438,9 @@ export function TownView({ state, real, looking = false, speaking, loud = null, 
           </li>
         ))}
         {real?.shops.map(shop => (
-          <li key={shop.id} ref={label(shop.id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined} data-ring={shop.ring || undefined}>
+          <li key={shop.id} ref={label(shop.id)} className={css.shop} data-state={shop.state} data-approx={shop.approx || undefined}>
             <i />
-            {/* On the orbit: where it was found, said on a hover or a tap, because its place on the map says nothing. */}
-            <span tabIndex={shop.ring ? 0 : undefined}>
-              {shop.name}{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}
-              {shop.ring && <em className={css.web}>{[t("map.web"), shop.web, t("map.unlocated")].filter(Boolean).join(" · ")}</em>}
-            </span>
+            <span>{shop.name}{shop.approx && <span className="sr-only"> ({t("map.approx")})</span>}</span>
           </li>
         ))}
         {!real && !up && leads(state).map((lead) => {

@@ -1,11 +1,12 @@
-/** Every shop on the map, and a real search from a place the buyer chose (prompts/frontend-14-ring-and-place.md). */
+/** Real-search map and widget, including a place the buyer chose. */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
+import { OnlineShops } from "@/components/OnlineShops.tsx";
 import { translator } from "@/lib/i18n/index.ts";
 import { readRealSearch, type PreviewShop, type RealSearch } from "@/lib/live/real-search.ts";
-import { flat } from "@/scene/model.ts";
 import { previewModel, realModel } from "@/scene/real.ts";
+import { browseShot } from "@/views/shots.ts";
 import { SearchRecord } from "@/views/RealSearchView.tsx";
 import { Place } from "@/views/app/Place.tsx";
 import { KNOWN } from "./towns.ts";
@@ -19,50 +20,96 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const shops: PreviewShop[] = [
   { id: "osm-n1", name: "Exact Tools", source: "osm", lat: 18.452, lng: 73.833, road_km: 0.4 },
   { id: "web_a", name: "Near Chowk Tools", source: "web", source_domain: "justdial.com", lat: 18.46, lng: 73.84, approx: true },
-  { id: "web_b", name: "Insta Tools", source: "web", source_domain: "instagram.com", unlocated: true },
+  { id: "web_b", name: "Insta Tools", source: "web", source_domain: "instagram.com", unlocated: true, ...origin },
   { id: "web_c", name: "Page Tools", source: "web", source_domain: "facebook.com", unlocated: true },
-  { id: "web_d", name: "Listing Tools", source: "web", unlocated: true },
+  { id: "web_d", name: "Listing Tools", source: "web" },
 ];
 
-test("three looks, never mixed: exact marks, approximate glows, and the unlocated evenly round an orbit clear of the town", () => {
+test("mixed previews map exact and approximate spots and show unlocated web listings in the widget", () => {
   const model = previewModel(origin, shops);
-  const look = (id: string) => model.shops.find((s) => s.id === id)!;
-  expect([look("osm-n1").approx, !!look("osm-n1").ring]).toEqual([false, false]);
-  expect([look("web_a").approx, !!look("web_a").ring]).toEqual([true, false]);
-  const ring = model.shops.filter((s) => s.ring);
-  expect(ring.map((s) => s.id)).toEqual(["web_b", "web_c", "web_d"]);
-  expect(ring.every((s) => !s.approx)).toBe(true);
-  expect(ring.map((s) => s.web)).toEqual(["instagram.com", "facebook.com", null]);
-  // On one circle round the place, farther out than any shop with a place, and evenly spaced.
-  const centre = flat(origin);
-  const far = Math.max(...[shops[0]!, shops[1]!].map((s) => Math.hypot(flat(s as typeof origin).x - centre.x, flat(s as typeof origin).z - centre.z)));
-  const radii = ring.map((s) => Math.hypot(s.x - centre.x, s.z - centre.z));
-  for (const r of radii) expect(r).toBeCloseTo(model.orbit!, 3);
-  expect(model.orbit!).toBeGreaterThan(far);
-  const angles = ring.map((s) => Math.atan2(s.z - centre.z, s.x - centre.x));
-  const gaps = angles.map((a, i) => (((angles[(i + 1) % angles.length]! - a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
-  for (const g of gaps) expect(g).toBeCloseTo((2 * Math.PI) / 3, 5);
-  // No unlocated shop: no orbit.
-  expect(previewModel(origin, shops.slice(0, 2)).orbit).toBeNull();
+  expect(model.shops.map(s => [s.id, s.approx])).toEqual([["osm-n1", false], ["web_a", true]]);
+  expect(model.online.map(s => [s.id, s.domain])).toEqual([
+    ["web_b", "instagram.com"], ["web_c", "facebook.com"], ["web_d", null],
+  ]);
+  const widget = (items: typeof model.online) => renderToStaticMarkup(createElement(OnlineShops, { shops: items, t: en }));
+  const html = widget(model.online);
+  expect(text(html)).toContain("Found online Insta Tools instagram.com Exact location unknown");
+  expect(text(html)).toContain("Listing Tools Exact location unknown");
+  expect(html.match(/<svg/g)).toHaveLength(3);
+  expect(html).not.toMatch(/Exact Tools|Near Chowk Tools|checkbox|km/);
+  expect(widget(previewModel(origin, shops.slice(0, 2)).online)).toBe("");
+
+  const onlyOnline = previewModel(origin, shops.slice(2));
+  expect(onlyOnline.shops).toEqual([]);
+  expect(browseShot(Infinity)(onlyOnline, true).points).toEqual([onlyOnline.origin]);
+  expect(widget(onlyOnline.online)).toContain("Insta Tools");
 });
 
 const status = (over: Partial<RealSearch> = {}): RealSearch => ({
   id: "rs_x", status: "calling", item: "Drill", budget_inr: 3000, place: "Narhe", language: "mr-IN", limit: 7, reason: null,
   origin, calls: [], skipped: [], deal: null, best_over: null, questions: [], ...over,
 });
-const ringCall = (state: Partial<RealSearch["calls"][number]>) => ({
-  request_id: "req_ring", shop_id: "web_b", shop: "Insta Tools", road_km: null, unlocated: true, status: "calling" as const, reached: false,
+const onlineCall = (state: Partial<RealSearch["calls"][number]>) => ({
+  request_id: "req_online", shop_id: "web_b", shop: "Insta Tools", source: "web" as const, source_domain: "instagram.com", road_km: 2.3, ...origin, unlocated: true, status: "calling" as const, reached: false,
   has_item: "unknown" as const, price_inr: null, line: null, transcript: [], ...state,
 });
 
-test("a ring shop is called like any other: its thread from the buyer, ringing, connected, yes", () => {
-  for (const [row, want] of [[{}, "dialing"], [{ status: "connected" as const, reached: true }, "connected"], [{ status: "done" as const, reached: true, has_item: "yes" as const, price_inr: 2800 }, "yes"]] as const) {
-    const model = realModel(status({ calls: [ringCall(row)] }))!;
-    const shop = model.shops.find((s) => s.id === "req_ring")!;
-    expect(shop.ring).toBe(true);
-    expect(shop.state).toBe(want);
-    expect(model.threads).toMatchObject([{ kind: "call", from: null, to: "req_ring", state: want }]);
+test("an online call reuses its preview mark and updates its card without map geometry", () => {
+  const preview = previewModel(origin, shops).online[0]!;
+  for (const [row, state, message] of [
+    [onlineCall({}), "dialing", "Ringing"],
+    [onlineCall({ status: "connected", reached: true }), "connected", "On the call"],
+    [onlineCall({ status: "done", reached: true, has_item: "yes", price_inr: 2800 }), "yes", "Has it"],
+    [onlineCall({ status: "done", reached: true, has_item: "yes", price_inr: 3200 }), "no", "Over your limit"],
+    [onlineCall({ status: "failed", has_item: "no" }), "unknown", "Didn't pick up"],
+  ] as const) {
+    const search = status({ calls: [row], deal: state === "yes" ? row : null });
+    const model = realModel(search)!;
+    expect(model.online).toMatchObject([{ seed: preview.seed, state }]);
+    expect(model.online[0]).not.toHaveProperty("x");
+    expect(model.online[0]).not.toHaveProperty("z");
+    expect(model.shops).toEqual([]);
+    expect(model.threads).toEqual([]);
+    expect(model.active).toBeNull();
+    expect(model.target).toBeNull();
+    const html = renderToStaticMarkup(createElement(OnlineShops, { shops: model.online, t: en }));
+    expect(html.includes('data-live="true"')).toBe(state === "dialing" || state === "connected");
+    expect(text(html)).toContain(message);
+    const record = text(renderToStaticMarkup(createElement(SearchRecord, { search, t: en })));
+    expect(record).toContain(row.shop);
+    expect(record).not.toContain("2.3");
   }
+});
+
+test("only a web source or a listing domain qualifies an unlocated row for the online widget", () => {
+  const search = status({ calls: [
+    onlineCall({ source: undefined, shop_id: null, request_id: "domain-only" }),
+    onlineCall({ source: "osm", source_domain: null, shop_id: null, shop: "Referred Tools", request_id: "referred" }),
+  ], skipped: [
+    { shop_id: "web_d", source: "web", shop: "Listed Tools", road_km: null, reason: "Recent call", unlocated: true },
+    { shop_id: null, source: "osm", shop: "Other Tools", road_km: null, reason: "No number", unlocated: true },
+  ] });
+  const model = realModel(search)!;
+  expect(model.online.map(shop => shop.name)).toEqual(["Insta Tools", "Listed Tools"]);
+  expect(model.shops).toEqual([]);
+  const record = text(renderToStaticMarkup(createElement(SearchRecord, { search, t: en })));
+  expect(record).toContain("Referred Tools");
+  expect(record).toContain("Other Tools");
+});
+
+test("the buyer's own phone has no shop route and keeps its result and transcript", () => {
+  const call = onlineCall({ ...origin, unlocated: false, source: undefined, source_domain: null, status: "done",
+    reached: true, transcript: [{ speaker: "shop", text: "Yes, I have that drill." }] });
+  const search = status({ own_phone: true, status: "done", calls: [call] });
+  const model = realModel(search)!;
+  expect(model.shops).toHaveLength(1);
+  expect(model.threads).toEqual([]);
+  expect(model.online).toEqual([]);
+  const html = text(renderToStaticMarkup(createElement(SearchRecord, { search, t: en, token: "test" })));
+  expect(html).toContain(en("self.name"));
+  expect(html).toContain("Yes, I have that drill.");
+  expect(html).toContain(en("self.play"));
+  expect(html).not.toContain(call.shop);
 });
 
 test("a status from before backend-17 draws nothing it doesn't know, and nothing throws", async () => {
@@ -79,16 +126,17 @@ test("a status from before backend-17 draws nothing it doesn't know, and nothing
   expect(realModel(read)).toBeNull();
   expect(() => renderToStaticMarkup(createElement(SearchRecord, { search: read, t: en }))).not.toThrow();
   expect(text(renderToStaticMarkup(createElement(SearchRecord, { search: read, t: en })))).toContain("Example Tools");
-  // With an origin but no positions on the rows: every shop on the orbit, still nothing invented on a street.
   const model = realModel({ ...read, origin })!;
-  expect(model.shops.every((s) => s.ring)).toBe(true);
+  expect(model.shops).toEqual([]);
+  expect(model.online).toEqual([]);
+  expect(model.threads).toEqual([]);
 });
 
 test("Real shops on a place nobody chose: the picker is open by itself, Use my location first, with the real note", () => {
-  const props = { towns: Object.values(KNOWN), town: KNOWN.pune, onChoose() {}, t: mr };
+  const props = { chosen: false, town: KNOWN.pune, onChoose() {}, t: mr };
   const asked = renderToStaticMarkup(createElement(Place, { ...props, ask: true, mode: "real" }));
   expect(asked).toContain("data-picker");
-  // The location comes before the search field and the towns.
+  // The location comes before the search field.
   expect(asked.indexOf("data-locate")).toBeLessThan(asked.indexOf('type="search"'));
   expect(text(asked)).toContain(mr("app.town.note.real"));
   expect(text(asked)).not.toContain(mr("app.town.note"));

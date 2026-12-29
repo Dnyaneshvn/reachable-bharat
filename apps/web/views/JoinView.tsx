@@ -78,7 +78,7 @@ export function Welcome({ invite, forget, t }: { invite: Invite; forget(): void;
       <li>{t(kind === "person" && per_day <= 5 ? "join.single" : "join.tap")}</li>
     </ol>
     <p className={joinCss.explain}>{t("join.rings")}</p>
-    <LinkButton look="main" href="/app?mode=real">{t("join.start")}</LinkButton>
+    <LinkButton look="main" href="/app">{t("join.start")}</LinkButton>
     <p className={joinCss.note}>{t("join.disclosure")}</p>
     {kind === "reviewers" && <p className={joinCss.thanks}>{t("join.thanks")}</p>}
     <button type="button" className={joinCss.forget} onClick={forget}>{t("join.forget")}</button>

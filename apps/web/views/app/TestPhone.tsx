@@ -3,6 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/Button.tsx";
 import type { MessageKey, Translate } from "@/lib/i18n/index.ts";
+import type { Limits } from "@/lib/app/limits.ts";
+import type { SearchAccess } from "@/lib/app/use-access.ts";
+import { keptInvite } from "@/lib/live/invites.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
 import { publicText, saveDraft, startSelf, type Draft } from "@/lib/live/real-search.ts";
 import css from "./ShopRequest.module.css";
@@ -26,8 +29,8 @@ export function phoneError(code: string): MessageKey {
   }
 }
 
-export function TestPhone({ draft, left, close, t }: {
-  draft: Draft; left: number; close(): void; t: Translate;
+export function TestPhone({ draft, left, limits, access, close, t }: {
+  draft: Draft; left: number; limits?: Limits; access?: SearchAccess; close(): void; t: Translate;
 }) {
   const [value, setValue] = useState("");
   const [own, setOwn] = useState(false);
@@ -40,15 +43,17 @@ export function TestPhone({ draft, left, close, t }: {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!phone || disabled) return;
+    if (access && access.token !== keptInvite()) return void access.refresh();
     setBusy(true);
     setError(null);
     try {
       const { status_url } = await startSelf({ ...draft, phone, consent: true, own_number: true });
       setValue("");
-      saveDraft(draft);
+      saveDraft(draft, limits);
       location.assign(status_url);
     } catch (e) {
       setBusy(false);
+      if (e instanceof ApiProblem && access?.denied(e.code)) return;
       setError(phoneError(e instanceof ApiProblem ? e.code : ""));
     }
   };

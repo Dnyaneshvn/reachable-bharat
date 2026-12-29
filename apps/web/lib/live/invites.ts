@@ -23,20 +23,20 @@ export function inviteHeaders(token = keptInvite()): Record<string, string> {
   return token ? { "X-Reachable-Invite": token } : {};
 }
 
-export async function checkInvite(token: string): Promise<Invite | null> {
+export async function checkInvite(token: string, current = () => true): Promise<Invite | null> {
   try {
     const info = await call<Invite>("/api/invites/me", { headers: inviteHeaders(token), cache: "no-store" });
     if (info.on) return info;
   } catch (error) {
     if (!(error instanceof ApiProblem && error.code === "not_found")) throw error;
   }
-  if (keptInvite() === token) forgetInvite();
+  if (current() && keptInvite() === token) forgetInvite();
   return null;
 }
 
 export async function join(token: string | null, current = () => true) {
   if (!token) return null;
-  const info = await checkInvite(token);
+  const info = await checkInvite(token, current);
   if (info && current()) localStorage.setItem(INVITE_KEY, token);
   return info;
 }

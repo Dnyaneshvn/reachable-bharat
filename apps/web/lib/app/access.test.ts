@@ -115,7 +115,7 @@ test("join shows the actual allowance and opens Real shops without putting the i
     invite: { kind, per_day, on: true, left_today: 3, label: "Private" }, t, forget() {},
   }));
   const person = render("person", 5);
-  expect(person).toContain('href="/app?mode=real"');
+  expect(person).toContain('href="/app"');
   expect(person).toContain("3 of 5 left today");
   expect(person).toContain(t("join.single"));
   expect(person).not.toContain("Sarvam");
@@ -124,4 +124,13 @@ test("join shows the actual allowance and opens Real shops without putting the i
   expect(reviewers).toContain("thank you for trying it");
   expect(reviewers.match(/data-left="true"/g)).toHaveLength(3);
   expect(reviewers).not.toContain("Private");
+});
+
+test("a superseded invite check cannot clear the current browser credential", async () => {
+  const { checkInvite } = await import("@/lib/live/invites.ts");
+  const removeItem = vi.fn();
+  vi.stubGlobal("localStorage", { getItem: () => "mock", removeItem });
+  fetchMock.mockResolvedValueOnce(Response.json({ on: false }));
+  expect(await checkInvite("mock", () => false)).toBeNull();
+  expect(removeItem).not.toHaveBeenCalled();
 });

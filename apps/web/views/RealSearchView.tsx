@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button.tsx";
 import { initialState } from "@reachable/run";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
+import { OnlineShops } from "@/components/OnlineShops.tsx";
 import { useArea } from "@/lib/app/use-place.ts";
 import { townAt } from "@/lib/map/towns.ts";
 import { previewModel, realModel, verdict } from "@/scene/real.ts";
@@ -13,7 +14,7 @@ import { Logo } from "@/components/Logo.tsx";
 import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
-import { answerRealSearch, readRealSearch, readTestRecording, publicText, saveDraft, resultDraft, type RealSearch, type SearchCall, type SearchQuestion, type SearchAnswer } from "@/lib/live/real-search.ts";
+import { answerRealSearch, hasShopPosition, readRealSearch, readTestRecording, publicText, repeatSearch, resultDraft, type RealSearch, type SearchCall, type SearchQuestion, type SearchAnswer } from "@/lib/live/real-search.ts";
 import { tokenOf } from "@/lib/live/requests.ts";
 import { checkInvite, keptInvite, INVITE_KEY, type Invite } from "@/lib/live/invites.ts";
 import { ShopChoices, Shopkeeper, selectedIds } from "./app/SearchForm.tsx";
@@ -64,6 +65,7 @@ function SearchMap({ search, origin, question, looking, t }: {
     <TownView looking={looking} state={empty} real={model} speaking={null} frame={frame} still={false} hero picture="work"
       sky={{ home: { ...origin, name: question?.place?.name ?? search.place }, up: false, fly: false, covered: null }}
       area={{ id: map ? `${origin.lat},${origin.lng}` : "loading", map }} t={t} />
+    {model && <OnlineShops shops={model.online} t={t} />}
     <MapCredit className={css.credit} night={false} buildings={!!mapped} />
   </section>;
 }
@@ -117,9 +119,10 @@ function Live({ id, token, t }: { id: string; token: string; t: Translate }) {
   const questions = search.status === "asking" && !search.own_phone ? search.questions : [];
   const looking = questions.find(q => q.kind === "farther" && pending?.accepted && q.proposal_id === pending.proposal_id);
   const question = looking ?? questions.find(q => q.kind === "choose");
-  const origin = question?.place ?? search.origin;
+  const area = question?.place;
+  const origin = area && hasShopPosition(area) ? area : search.origin;
   return <div className={css.workspace}>
-    {origin && <SearchMap search={search} origin={origin} question={question} looking={!!looking} t={t} />}
+    {origin && hasShopPosition(origin) && <SearchMap search={search} origin={origin} question={question} looking={!!looking} t={t} />}
     <section className={css.record}>
       {error && <p role="status">{t(error)}</p>}
       <SearchRecord search={search} token={token} t={t}>
@@ -242,8 +245,9 @@ function TestRecording({ id, token, t }: { id: string; token: string; t: Transla
   </div>;
 }
 
-function distance(km: number | null, t: Translate) {
-  return km == null ? "" : " · " + t("km.about", { km: Number(km.toFixed(1)) });
+function distance(row: RealSearch["skipped"][number] | SearchCall, t: Translate) {
+  const km = row.road_km;
+  return !hasShopPosition(row) || km == null ? "" : " · " + t("km.about", { km: Number(km.toFixed(1)) });
 }
 
 function outcome(row: SearchCall, t: Translate) {
@@ -255,7 +259,7 @@ function outcome(row: SearchCall, t: Translate) {
 }
 
 const stops: Partial<Record<string, Parameters<Translate>[0]>> = {
-  shops_closed: "search.closed", no_numbers: "search.empty", search_cap: "search.cap", invite_cap: "search.day", daily_cap: "search.global",
+  shops_closed: "search.closed", no_numbers: "search.empty", search_cap: "search.cap", invite_cap: "search.day", daily_cap: "unified.shared",
   invite_off: "join.invalid", real_calls_off: "search.off", not_configured: "search.off",
   none_farther: "search.farther_none",
 };
@@ -265,6 +269,7 @@ export function SearchRecord({ search: s, token, t, children }: {
 }) {
   const deal = s.deal && verdict(s.deal, s.budget_inr).state === "yes" ? s.deal : null;
   const best = deal ?? s.best_over;
+  const capped = s.reason === "invite_cap" || s.reason === "daily_cap";
   const reason = stops[s.reason ?? ""] ?? "search.stopped";
   return <>
     <div aria-live="polite">
@@ -272,19 +277,19 @@ export function SearchRecord({ search: s, token, t, children }: {
       <p className={css.progress}>{t("search.count", { count: s.calls.length, limit: s.limit })}</p>
       <h1 className={css.item}>{s.item}{s.budget_inr != null && <span> · {t("brief.budget", { price: rupees(s.budget_inr) })}</span>}</h1>
       <p className={css.from}>{s.place}</p>
-      {s.status === "stopped" && <p className={css.say}>{t(reason)}</p>}
+      {(s.status === "stopped" || capped) && <p className={css.say}>{t(reason)}</p>}
       {best ? <div className={css.best}>
         <p className={css.kicker}>{t(deal ? "search.deal" : "search.over")}</p>
         <h2 className={css.line} data-end={deal ? "found" : "over"}>{s.own_phone ? t("self.name") : best.shop}{best.price_inr != null && " · " + rupees(best.price_inr)}</h2>
-        <p className={css.from}>{s.place}{!s.own_phone && distance(best.road_km, t)}</p>
-      </div> : s.status === "done" && <p className={css.say}>{t("search.none")}</p>}
+        <p className={css.from}>{s.place}{!s.own_phone && distance(best, t)}</p>
+      </div> : !capped && s.status === "done" && <p className={css.say}>{t("search.none")}</p>}
     </div>
     {children}
     <ol className={css.calls} aria-label={t("rs.call")} aria-live="polite">
       {s.calls.map((row, i) => <li key={row.request_id} data-live={row.status === "calling" || row.status === "connected"}>
         <span className={css.number}>{i + 1}</span>
         <div>
-          <h2>{s.own_phone ? t("self.name") : row.shop}<span className={css.from}>{s.own_phone ? " · " + s.place : distance(row.road_km, t)}</span></h2>
+          <h2>{s.own_phone ? t("self.name") : row.shop}<span className={css.from}>{s.own_phone ? " · " + s.place : distance(row, t)}</span></h2>
           <CallSummary row={row} language={s.language} t={t} />
           {s.own_phone && token && row.status === "done" && row.reached && <TestRecording id={s.id} token={token} t={t} />}
           {row.transcript.length > 0 && <details>
@@ -298,16 +303,13 @@ export function SearchRecord({ search: s, token, t, children }: {
     </ol>
     {s.skipped.length > 0 && <section className={css.skips}>
       <h2>{t("search.skipped")}</h2>
-      {s.skipped.map((row, i) => <p key={i}>{row.shop}{distance(row.road_km, t)}<br /><span lang="en">{row.reason}</span></p>)}
+      {s.skipped.map((row, i) => <p key={i}>{row.shop}{distance(row, t)}<br /><span lang="en">{row.reason}</span></p>)}
     </section>}
-    {!s.own_phone && !deal && (s.status === "done" || s.status === "stopped") && <>
+    {!capped && !s.own_phone && !deal && (s.status === "done" || s.status === "stopped") && <>
       <Shopkeeper item={s.item} t={t} />
       <PhoneOffer search={s} t={t} />
     </>}
     <p className={css.keep}>{t("search.keep")}</p>
-    <a className={css.again} href="/app?mode=real&again=1" onClick={() => {
-      const draft = resultDraft(s);
-      if (draft) saveDraft(draft);
-    }}>{t(s.own_phone ? "self.real" : "app.again")}</a>
+    <a className={css.again} href={capped ? `/app?again=1&fallback=${s.reason}` : "/app?again=1"} onClick={() => repeatSearch(s)}>{t(capped ? "unified.same" : s.own_phone ? "self.real" : "app.again")}</a>
   </>;
 }

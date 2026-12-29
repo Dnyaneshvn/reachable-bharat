@@ -12,11 +12,10 @@
 .towns li button:is(:hover, [aria-pressed="true"]) { color: var(--ink-1); }
 .towns li button[aria-pressed="true"] > :first-child { text-decoration: underline; text-decoration-color: var(--sodium); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
 .towns li button:focus-visible { outline-offset: 0; }
-.towns li button > :last-child { flex: none; font-size: var(--text-small); color: var(--ink-3); }
 .towns > p { padding-top: var(--space-2); border-top: 1px solid var(--hair); font-size: var(--text-small); line-height: 1.5; color: var(--ink-3); }
 @media (max-width: 759px) { .towns { left: 0; } }
 
-/* Anywhere in India: a field like the question's, the places under it, then the towns. */
+/* Search and location results fit inside the picker on small screens. */
 .towns { width: min(23rem, calc(100vw - 2 * var(--space-4))); max-height: min(34rem, 72vh); overflow-y: auto; overscroll-behavior: contain; }
 .find { display: block; padding-block: var(--space-2) 0; }
 .find input { width: 100%; min-height: 44px; padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--ink-3); background: none; font: inherit; color: var(--ink-1); }
@@ -28,7 +27,6 @@
 .results li button > :first-child { display: grid; gap: 2px; text-align: start; }
 .results b { font-weight: 400; color: var(--ink-1); }
 .results small { font-size: var(--text-small); color: var(--ink-3); }
-.towns > p.or { margin-top: var(--space-2); padding-top: var(--space-2); }
 .locate { display: inline-flex; align-items: center; gap: 0.55em; min-height: 44px; margin-top: var(--space-1); color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--sodium); text-underline-offset: 6px; }
 .locate svg { width: 14px; fill: none; stroke: var(--sodium); stroke-width: 1.4; }
 .locate:disabled { color: var(--ink-3); text-decoration-color: var(--ink-3); }

@@ -17,9 +17,6 @@ export interface ShopView {
   over?: boolean;
   /** Only roughly known, so it must not look like an exact spot. */
   approx: boolean;
-  /** Not known at all: a light on the orbit round the town, never on a street. `web` is the site it was found on. */
-  ring?: boolean;
-  web?: string | null;
 }
 
 export interface ThreadView {
@@ -44,8 +41,6 @@ export interface SceneModel {
   threads: ThreadView[];
   active: string | null;
   speaking: Speaker | null;
-  /** The orbit the unlocated shops sit on, in scene units round the origin. */
-  orbit?: number | null;
 }
 
 export const flat = (p: { lat: number; lng: number }) => {

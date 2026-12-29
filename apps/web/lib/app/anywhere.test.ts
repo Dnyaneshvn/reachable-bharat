@@ -7,9 +7,8 @@ import { translator } from "@/lib/i18n/index.ts";
 import { decode } from "@/lib/map/load.ts";
 import { inScene } from "@/lib/map/area.ts";
 import { project } from "@/lib/map/project.ts";
-import { Ask, RealAsk, RealShops, spokenAt } from "@/views/app/Ask.tsx";
+import { Ask, RealShops, spokenAt } from "@/views/app/Ask.tsx";
 import { AREA_NOTE, AreaNote } from "@/views/app/AreaNote.tsx";
-import { ModeSwitch } from "@/views/app/Mode.tsx";
 import { callsLine } from "@/views/app/Place.tsx";
 import { NO_LIMITS } from "./limits.ts";
 import { placeLine, readArea, readPlaces, round } from "./places.ts";
@@ -91,31 +90,19 @@ test("a place's roads land where its shops are projected", () => {
   expect(moved.roads[0]![0]).toBe(map.roads[0]![0]);
 });
 
-test("Real shops: the wording above the list, exactly, and the OpenStreetMap credit", () => {
+test("the single-shop list credits OpenStreetMap and shows no numbers", () => {
   const area = readArea(fixture("area-sarasvatipuram"))!;
-  const out = text(html(createElement(RealAsk, { shops: area.real, onDemo() {}, place: "Sarasvatipuram", t: en })));
-  // What a shop can be asked comes first, before the list.
-  expect(out.startsWith("Real calls are invite-only")).toBe(true);
-  expect(out.indexOf("Try the demo in Sarasvatipuram")).toBeLessThan(out.indexOf("Murugan Medicals"));
+  const out = text(html(createElement(RealShops, { shops: area.real, place: "Sarasvatipuram", t: en })));
   expect(out).toContain("Murugan Medicals Chemist about 0.5 km");
   expect(out).toContain("© OpenStreetMap contributors");
   expect(out).not.toMatch(/₹|\+91|has it|doesn't have/i);
 });
 
-test("uninvited visitors can request access or try the demo", () => {
+test("the shared form keeps the place language available in settings and offers the demo", () => {
   const town = fromPlace(readPlaces(fixture("places-sarasvatipuram"))[0]!);
-  const area = readArea(fixture("area-sarasvatipuram"))!;
   const props = { wanted: { text: "drill", limits: NO_LIMITS, speaks: "kn" }, onChange() {}, onFind() {}, problem: null, recordings: [], town, choice: true, onWatch() {}, t: en };
-  const real = html(createElement(Ask, { ...props, real: { shops: area.real, onDemo() {} } }));
-  expect(real).not.toContain("Ask this shop");
-  expect(real).toContain("Join the waitlist");
-  expect(real).toContain('href="/waitlist"');
-  expect(text(real)).toContain("Try the demo in Sarasvatipuram");
-  // No search form: no field, no price, day or distance, no call language, no Find it.
-  for (const gone of ["<form", "<input", "<textarea", "What do you need?", "Any price", "within 5 km", "Call the shops in", "Calls in Kannada", "Find it"]) expect(real).not.toContain(gone);
-  // The search form, in Demo, has them. The call language is chosen in Settings now, the place's own first.
   const demo = html(createElement(Ask, props));
-  expect(text(demo)).toContain("Calls in Kannada");
+  expect(text(demo)).not.toContain("Calls in Kannada");
   expect(spokenAt(town)).toEqual(["kn", "hi", "en"]);
   expect(demo).not.toContain("Ask this shop");
   expect(demo).not.toMatch(/type="submit"[^>]*disabled/);
@@ -124,7 +111,7 @@ test("uninvited visitors can request access or try the demo", () => {
 test("Find it waits for the place: off while it is coming or failed, with the line that says why", () => {
   const town = fromPlace(readPlaces(fixture("places-gandhipu"))[0]!);
   const props = { wanted: { text: "drill", limits: NO_LIMITS, speaks: "ta" }, onChange() {}, onFind() {}, problem: null, recordings: [], town, choice: true, onWatch() {}, t: en };
-  const find = (out: string) => out.match(/<button[^>]*type="submit"[^>]*>Find it<\/button>/)?.[0] ?? "";
+  const find = (out: string) => out.match(/<button[^>]*type="submit"[^>]*>Start demo search<\/button>/)?.[0] ?? "";
   const waiting = find(html(createElement(Ask, { ...props, waiting: { note: AREA_NOTE } })));
   expect(waiting).toContain('disabled=""');
   expect(waiting).toContain(`aria-describedby="${AREA_NOTE}"`);
@@ -150,15 +137,6 @@ test("\"Simulated\" is काल्पनिक in Marathi and Hindi", () => {
     expect(t("area.demo", { n: 6, place: "Gandhipuram" })).not.toContain("कृत्रिम");
   }
   expect(en("area.demo", { n: 6, place: "Gandhipuram" })).toBe("6 invented shops around Gandhipuram, each simulated. The agent is real.");
-});
-
-test("the switch: Demo and Real shops, one pressed", () => {
-  const demo = html(createElement(ModeSwitch, { mode: "demo", onMode() {}, t: en }));
-  expect(text(demo)).toBe("Demo Real shops");
-  expect(demo).toMatch(/aria-pressed="true"[^>]*>Demo</);
-  expect(demo).toMatch(/aria-pressed="false"[^>]*>Real shops</);
-  const mr = html(createElement(ModeSwitch, { mode: "real", onMode() {}, t: translator("mr") }));
-  expect(mr).toMatch(/aria-pressed="true"[^>]*>खरी दुकाने</);
 });
 
 describe_location();
