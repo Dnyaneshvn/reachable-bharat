@@ -1,0 +1,94 @@
+.page {
+  --guide-rule: color-mix(in srgb, var(--ink-2) 20%, transparent);
+  background: var(--ink-900);
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: min(800px, 100svh);
+  grid-template-rows: auto 1fr auto;
+  overflow: clip;
+  padding-inline: var(--page);
+  border-bottom: 1px solid var(--guide-rule);
+}
+.sky { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.sky::before, .sky::after { content: ""; position: absolute; inset: 0; }
+.sky::before { background: url(/map/waitlist.webp) center 48% / cover no-repeat; }
+.sky::after { background: linear-gradient(0deg, var(--ink-900), transparent 48%), linear-gradient(90deg, #14110ff5 2%, #14110fd1 36%, #14110f40 71%, transparent); }
+.top { display: flex; min-height: 80px; align-items: center; justify-content: space-between; gap: var(--space-4); border-bottom: 1px solid var(--guide-rule); }
+.brand { color: var(--ink-1); font-size: clamp(1.2rem, 2.4vw, 1.6rem); text-decoration: none; }
+.topLink, .contents a { display: inline-flex; align-items: center; gap: 0.4em; min-height: 44px; text-decoration: none; }
+.topLink { color: var(--ink-1); }
+.topLink:hover, .contents a:hover { color: var(--sodium); }
+.intro { align-self: center; max-width: 46rem; padding-block: clamp(3.75rem, 8vh, 6.75rem); }
+.kicker { color: var(--sodium); font: 400 var(--text-small) / 1.5 var(--font-caption); }
+.intro h1, .section h2, .try h2 { color: var(--ink-1); font-family: var(--font-display); font-weight: 400; letter-spacing: -0.027em; text-wrap: balance; }
+.intro h1 { max-width: 17ch; margin-top: var(--space-4); font-size: clamp(3.6rem, 6.9vw, 6.5rem); line-height: 0.94; }
+.intro > p:not(.kicker) { max-width: 33ch; margin-top: var(--space-5); font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.45; text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+.teaser { display: inline-flex; align-items: center; gap: 0.4em; min-height: 44px; margin-top: var(--space-2); color: var(--ink-2); text-underline-offset: 4px; }
+.contents { display: flex; flex-wrap: wrap; column-gap: clamp(1.2rem, 4vw, 3rem); padding-block: var(--space-2); border-top: 1px solid var(--guide-rule); }
+
+.section, .try { padding: clamp(4rem, 8vw, 8rem) var(--page); scroll-margin-top: var(--space-3); }
+.section h2, .try h2 { margin-top: var(--space-2); font-size: clamp(2.65rem, 6vw, 5.55rem); line-height: 1; }
+.sectionIntro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-6); }
+.sectionIntro h2 + p { max-width: 45ch; margin-top: var(--space-3); text-wrap: pretty; }
+.steps > li { border-top: 1px solid var(--guide-rule); }
+.steps > li:last-child { border-bottom: 1px solid var(--guide-rule); }
+.step { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: clamp(1.5rem, 6vw, 6rem); padding-block: clamp(1.75rem, 4.5vw, 3.5rem); }
+.stepNumber { display: block; margin-bottom: var(--space-3); color: var(--sodium); font: 400 0.875rem / 1.4 var(--font-mono); }
+.step h3 { color: var(--ink-1); font: 400 clamp(1.9rem, 3.8vw, 3.4rem) / 1.04 var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+.stepCopy p { margin-top: var(--space-3); max-width: 46ch; text-wrap: pretty; }
+.stepCopy .detail { color: var(--ink-1); font-weight: 560; }
+.textLink { display: inline-flex; align-items: center; gap: 0.4em; min-height: 44px; margin-top: var(--space-2); color: var(--sodium); text-underline-offset: 4px; }
+.textLink:hover, .teaser:hover { color: var(--ink-1); }
+.frame { overflow: hidden; border: 1px solid var(--guide-rule); border-radius: var(--radius-cut); background: var(--ink-800); }
+.frame img { display: block; width: 100%; height: auto; }
+
+.try { border-block: 1px solid var(--guide-rule); background: radial-gradient(ellipse at 25% 12%, #30231a, var(--ink-900) 75%); }
+.tryGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr); gap: clamp(2rem, 8vw, 8rem); align-items: start; }
+.try h2 + p { max-width: 48ch; margin-top: var(--space-4); text-wrap: pretty; }
+.answer { max-width: 29rem; margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--guide-rule); }
+.answer svg { width: min(9rem, 100%); height: 1.35rem; }
+.answer p { margin-top: var(--space-2); color: var(--ink-1); font: 400 clamp(1.3rem, 2.5vw, 2rem) / 1.2 var(--font-display); }
+.phonePanel { min-width: 0; }
+.phoneMain, .browserTry { border-top: 1px solid var(--guide-rule); padding-block: var(--space-4); }
+.phoneMain h3 { font: 400 1.65rem / 1.2 var(--font-display); }
+.phoneMain > p, .browserTry p { max-width: 42ch; margin-top: var(--space-2); text-wrap: pretty; }
+.phoneMain > :is(button, a) { margin-top: var(--space-3); }
+.browserTry p { color: var(--ink-3); font-size: var(--text-small); }
+
+.products { border-top: 1px solid var(--guide-rule); }
+.productGroup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: var(--space-5); padding-block: var(--space-5); border-bottom: 1px solid var(--guide-rule); }
+.productGroup h3 { padding-top: 3px; color: var(--sodium); font: 400 var(--text-small) / 1.5 var(--font-caption); }
+.productGroup dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) clamp(1.5rem, 4vw, 4rem); }
+.productGroup dt { color: var(--ink-1); font: 400 clamp(1.25rem, 2.2vw, 1.65rem) / 1.2 var(--font-display); }
+.productGroup dd { margin-top: var(--space-1); text-wrap: pretty; }
+.footer { border-top: 1px solid var(--guide-rule); padding: var(--space-5) var(--page); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4); }
+.footer > div { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.footer > div a { text-underline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky::before { animation: approach 3.8s ease-out both; }
+  .intro { animation: appear 750ms var(--spring-ui) both; }
+  .reveal { transition: opacity var(--time-slow) linear, translate var(--spring-ui-time) var(--spring-ui); }
+  .reveal[data-wait]:not(:focus-within) { opacity: 0.45; translate: 0 13px; }
+}
+@keyframes approach { from { scale: 1.06; } to { scale: 1; } }
+@keyframes appear { from { opacity: 0.4; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+
+@media (max-width: 790px) {
+  .hero { min-height: 0; }
+  .top { min-height: 64px; }
+  .sky::before { background-image: url(/map/waitlist-phone.webp); }
+  .sky::after { background: linear-gradient(0deg, var(--ink-900) 4%, #14110fb5 68%, #14110f55), linear-gradient(90deg, #14110f80 0%, transparent); }
+  .intro { padding-block: clamp(3.5rem, 13vw, 6.5rem); }
+  .step, .tryGrid { grid-template-columns: minmax(0, 1fr); }
+  .productGroup { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+}
+@media (max-width: 450px) {
+  .intro h1 { font-size: clamp(3.05rem, 13vw, 3.65rem); }
+  .productGroup dl { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+}
