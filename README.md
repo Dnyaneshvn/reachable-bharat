@@ -7,30 +7,31 @@
 
 **Reachable phones local shops for you, in their language.**
 
-[![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app)
-[![Demo](https://img.shields.io/badge/Demo-a%20real%20search%2C%20with%20voices-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
+**[Start with the judges’ guide](https://reachable-bharat.vercel.app/judges)** to follow a real search, try a call, and see where all 11 Sarvam products fit.
+
+[![Live app](https://img.shields.io/badge/Live%20app-reachable--bharat.vercel.app-3d8f63?style=flat-square)](https://reachable-bharat.vercel.app/app)
+[![Pune replay](https://img.shields.io/badge/Pune%20replay-Marathi%20calls-2f6f6a?style=flat-square)](https://reachable-bharat.vercel.app/replay/pune-budget)
 [![Teaser](https://img.shields.io/badge/Teaser-30%20s%20on%20X-2f6f6a?style=flat-square)](https://x.com/dnyaneshstwt/status/2136751683137065333)<br>
-[![Sarvam](https://img.shields.io/badge/Sarvam-10%20products-111827?style=flat-square)](#built-on-sarvam)
+[![Sarvam](https://img.shields.io/badge/Sarvam-11%20products-111827?style=flat-square)](#built-on-sarvam)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-2f74c0?style=flat-square)](LICENSE.md)
 
-[![The Reachable app: what do you need, and where? A search box over the globe, the place and call language, Demo or Real shops, and past searches on the left.](docs/readme/app.jpg)](https://reachable-bharat.vercel.app/app)
-
-**Reachable is live.** Open the [app](https://reachable-bharat.vercel.app/app), pick any place in India, say what you need and watch the agent phone shops in that place's language.
-
-[![A buyer asks for a drill in Narhe. After a referral and an over-budget price, the buyer agrees to try Katraj. Dongarmatha Hardware confirms ₹2,650.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/replay/pune-budget)
-
-[Live app](https://reachable-bharat.vercel.app) · [Hear the full search](https://reachable-bharat.vercel.app/replay/pune-budget) · [Watch the teaser](https://x.com/dnyaneshstwt/status/2136751683137065333)
+[![The Reachable search box with a 750 W drill and Bengaluru selected. The reviewer’s call allowance appears beside Find shops.](docs/readme/app.jpg)](https://reachable-bharat.vercel.app/app)
 
 ## What it does
 
-Tell Reachable what you need and where. It asks only for missing details.<br>
-It calls one shop at a time. When a shop says no, it asks who else might have it.<br>
-You hear the calls, see the prices and decide whether to look farther.
+1. **Ask.** Type or say what you need, or upload a photo of the product label. Choose a place and add a budget if you have one.
+2. **Choose shops.** With an invite, review the shops Reachable found and approve the calls. Reachable calls them one at a time and can follow a referral.
+3. **Read the outcome.** See what each shop said and the price it quoted. Reachable asks before widening the search. A missed call leaves stock unknown.
 
-**Try it** in the [web app](https://reachable-bharat.vercel.app/app) or open [`/replay/pune-budget`](https://reachable-bharat.vercel.app/replay/pune-budget) for the Marathi calls with English captions.
-On the live site you can also start a real search from any place in India. The agent phones simulated shops in that place's language, two searches per visitor and 15 a day in all. You can also [run the agent locally](#run-it-locally).
+The [app](https://reachable-bharat.vercel.app/app) offers demo searches with simulated shops to visitors. Play the shopkeeper in a [browser call](https://reachable-bharat.vercel.app/try), or use a personal invite to [receive a test call on your own phone](https://reachable-bharat.vercel.app/judges#try). An answered phone test can show the transcript and play the available recording from its private result page.
 
-## A drill in Narhe, Pune
+## A real search in Bengaluru
+
+The buyer asks for a **750 W drill** and chooses nearby shops. The first shop doesn’t pick up. Reachable leaves stock unknown and asks before looking farther around Jayanagar 3 East Block.
+
+[![The Bengaluru search in four frames. Enter the drill, select shops, follow a real dial, and review the request to look farther after no answer.](docs/readme/demo.gif)](https://reachable-bharat.vercel.app/judges#walkthrough)
+
+## Recorded demo with simulated shops in Pune
 
 The buyer wants a **750 W drill for up to ₹3,000**. Bhakkam Hardware has none, but names a shop
 that wasn’t on the list. The referral leads to a drill, but the price is too high.
@@ -38,33 +39,32 @@ that wasn’t on the list. The referral leads to a drill, but the price is too h
 > Ranvata Hardware has it, but for ₹4,200, which is over your limit. Katraj is about 5.4 km away by road, 2 more calls. Should I call them?
 
 The buyer says yes. The next shop, **Dongarmatha Hardware**, confirms **₹2,650** and says it has 3 in stock.
-[Follow the calls in the event log](fixtures/runs/pune-budget.jsonl).
+[Watch the full replay with Marathi calls and English captions](https://reachable-bharat.vercel.app/replay/pune-budget) · [Read the event log](fixtures/runs/pune-budget.jsonl)
 
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/flow-dark.svg">
-  <img alt="Ask by text, Dictate or Document AI. 105B asks questions. Prism and 105B plan. Saaras, 105B and Bulbul run the call. Mayura translates and Prism checks. Prism and Mayura help report the result." src="docs/readme/flow-light.svg" width="100%">
+  <img alt="Product flow. Dictate, Document AI and 105B capture the request. The buyer chooses shops and approves calls. Saaras, 105B, Bulbul and Token Factory handle demo and browser calls. Voice Agents dials real phones. Prism and Mayura check and translate the outcome. Cowork schedules repeats and Content Studio dubs demo clips." src="docs/readme/flow-light.svg" width="100%">
 </picture>
 </p>
-
-\* The recorded search used typed input and 105B. We tested the Token Factory backup separately.
 
 ## Built on Sarvam
 
 | Product | Job | Status |
 | --- | --- | --- |
-| Saaras v4 | Streams what the shopkeeper says, even when languages mix. | In every search |
-| Bulbul v4 Flash | Speaks for the agent and gives each demo shop a voice. | In every search |
-| Sarvam 105B | Asks questions, plans the search, runs the conversation and writes the summary. | In every search |
-| Sarvam Prism | Ranks shops, checks translations and weighs the evidence for each verdict. | In every search |
-| Mayura | Detects the source language, translates turns into English and localises summaries. In a live call, its language ID corrects a shop turn's language when the words alone don't settle it. | In every search |
 | Dictate | Turns a spoken request into text the buyer can edit. | In the app |
-| Document AI | Upload a photo of the label and it reads what you need. | In the app |
-| Token Factory | Takes over a call's reply when 105B fails or hasn't started in 2 s. | In every live call |
-| [Voice Agents](docs/SARVAM.md) | Phones real shops from its own Indian number. It opens with the AI disclosure, asks for the item and price, says a referred place back to check it, and saves the answer through two tools. | Live · first real calls 28 Dec |
-| Content Studio | Dubs the demo film. A shop owner’s voice needs a sample and consent. | Built, being wired in |
+| Document AI | Reads the item and specs from a photo of a label or bill. | In the app |
+| Sarvam 105B | Builds the brief, asks follow-up questions, drives the LiveKit conversation, and writes the demo summary. | In the search flow |
+| Saaras v4 | Streams the shopkeeper’s words in LiveKit, including mixed-language speech. | Demo and browser calls |
+| Bulbul v4 Flash | Speaks for the agent and gives the simulated shops their voices. | Demo and browser calls |
+| Mayura | Translates call turns and summaries so the buyer can follow along. | Captions and summaries |
+| Sarvam Prism | Checks translations, ranks demo leads, and weighs transcript evidence for verdicts. | Demo and real-call outcomes |
+| [Voice Agents](docs/SARVAM.md#voice-agents-first-real-call-28-dec-2026-0117-ist-verified) | Dials real shops and powers the own-phone test. Its tools report stock, prices, and referrals to the search. | Live with an invite |
+| [Token Factory](apps/agent/reachable/tokenfactory.py) | Supplies a backup model when 105B fails or hasn’t started a reply in 2 seconds. | Verified in LiveKit calls |
+| [Cowork](docs/COWORK.md) | Starts a repeat search on a schedule and turns the run into a short report. | Built and tested offline |
+| Content Studio | Dubbed shopkeeper turns from the Marathi demo into English and Hindi for the demo films. | Used in demo production |
 
-[See what’s next](#next).
+[See the integrations in the judges’ guide](https://reachable-bharat.vercel.app/judges#sarvam).
 
 ## Voice and languages
 
@@ -74,30 +74,26 @@ The buyer says yes. The next shop, **Dongarmatha Hardware**, confirms **₹2,650
 [Hear the call with Dongarmatha Hardware](https://reachable-bharat.vercel.app/voices/pune-budget/call-3.m4a) (Marathi, 29 s). The shopkeeper switches between Marathi and English mid-sentence. Reachable chooses the voice language for each sentence. A price alone never
 makes it switch.
 
-Every shop has a different voice from [Sarvam’s Bulbul v4 Flash](docs/SARVAM.md) (`bulbul:v4-flash`). In Kannada, Bulbul sometimes
+Each simulated shop has a distinct voice from [Sarvam’s Bulbul v4 Flash](docs/SARVAM.md) (`bulbul:v4-flash`). In Kannada, Bulbul sometimes
 read ₹1,350 as ₹1,300. Reachable now writes prices out in words in every language and asks the shop
 to confirm what it heard.
 
-[Calls in 8 languages](docs/LANGUAGES.md) used LiveKit and real Sarvam models with scripted Bulbul voices.
-They covered **Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali and Gujarati**.
-We haven’t tested noisy shops or phone lines. Native speakers still need to check the wording.
+The browser call offers **11 languages** including Marathi, Hindi, English, Tamil, Telugu, Kannada, Bengali, Gujarati, Malayalam, Punjabi, and Odia. The first eight ran through scripted LiveKit call tests. The other three were exercised in searches with simulated shops. [See the per-language test results](docs/LANGUAGES.md).
 
 ## Architecture
 
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.svg">
-  <img alt="The browser loads Next.js and saved replays on Vercel. A live search goes to FastAPI on Vercel, which opens a LiveKit room. The LiveKit agent, on LiveKit Cloud in Mumbai, joins it and calls Sarvam APIs. Supabase stores runs and events." src="docs/readme/architecture-light.svg" width="100%">
+  <img alt="Next.js and FastAPI run on Vercel. Supabase stores runs, invite state, and private results. FastAPI uses LiveKit Cloud for demo and browser calls and Voice Agents for real phones. Dictate and Document AI handle intake, Prism and Mayura check and translate, Cowork uses the scheduling service API, and Content Studio dubs demo clips." src="docs/readme/architecture-light.svg" width="100%">
 </picture>
 </p>
 
-Vercel serves the site, the replays and the API. The agent runs on LiveKit Cloud in Mumbai and joins each search's LiveKit room. Supabase, also in Mumbai, keeps live runs for 24 hours. [The deployment guide](docs/DEPLOY.md) has the setup.
+Vercel serves the site, recorded replays, and the FastAPI backend. LiveKit Cloud in Mumbai runs demo searches and browser calls. Sarvam Voice Agents handles phone dialing and sends call status and transcripts back to FastAPI. Supabase stores demo events, invite state, and private phone-search results. [Read the architecture](docs/ARCHITECTURE.md) · [Deployment guide](docs/DEPLOY.md)
 
-Each step produces a [run event](docs/CONTRACT.md). A referral adds a lead. A proposal pauses
-the search until the buyer answers. The same code rebuilds the screen from a saved file or a live
-LiveKit room. The browser never holds a Sarvam key.
+The workspace reads [run events](docs/CONTRACT.md) from LiveKit or a saved replay. The real-call status page follows backend updates from the phone search. A referral can add a lead, and a proposal pauses the search until the buyer answers. Sarvam keys stay on the server.
 
-## One call, step by step
+## Inside a LiveKit call
 
 1. **Hear.** Saaras streams the shopkeeper’s speech. If a sentence trails off at “but”, the agent holds its reply.
 2. **Decide.** `sarvam-105b-conversations` asks a follow-up or records stock, a price or a referral.
@@ -133,19 +129,11 @@ item within budget is still an open question.
 
 ## Honest by design
 
-- **The shops are simulated.** Each has its own stock list. The [Pune recording](fixtures/runs/README.md) keeps the original calls and timing. The English and summary were regenerated from the same events.
-- **The first sentence identifies the agent as AI** calling for a customer. Real shops require consent before any call.
+- **Demo shops are simulated.** The [Pune recording](fixtures/runs/README.md) keeps the original calls and timing. The English and summary were regenerated from the same events.
+- **The buyer approves the real-shop calls and recording.** The first sentence identifies the agent as AI. Real phone calls also announce that they’re recorded.
 - **No answer, busy or wrong number** leaves stock unknown. A quote over budget stays visible. Only the buyer can widen the search.
-- **Reachable never saves visitor audio.** [Live runs](docs/API.md#what-is-kept) expire after 24 hours. That covers the request, transcript with phone numbers masked, verdicts, cost and simulated call audio. The [browser](apps/web/lib/app/searches.ts) keeps recent searches until cleared or replaced.
+- **Browser calls and phone tests have separate retention.** [Browser call events](docs/API.md#what-is-kept) expire after 24 hours and the visitor’s browser-call audio isn’t saved. Real phone results have private links that expire after seven days. Connected own-phone tests can play the recording while Sarvam retains it. The [browser](apps/web/lib/app/searches.ts) keeps recent searches until cleared or replaced.
 - **Send only the label.** Reachable strips location and camera data and discards the photo after reading it. Sarvam keeps it for 8 days.
-
-## Next
-
-| Product | Job | Status |
-| --- | --- | --- |
-| [Cowork](docs/COWORK.md) | Repeats a search on a schedule, for example every Monday at 9 AM. It has its own key and daily limit. Nobody watches a scheduled run, so it never widens the search itself: the buyer decides. [`scripts/cowork_setup.py`](scripts/cowork_setup.py) creates the agent and the schedule. | Built · first scheduled run next |
-
-**Real shopkeepers.** In **Real shops**, the app lists real shops near any place you pick. **Ask this shop** sends a request with your consent. Once the owner approves it and the shop has agreed to be called, Sarvam Voice Agents rings it, and your status page shows the answer. If the shop names another shop, the agent says the place back to check it, and Reachable looks that shop up near it. **Next:** invite links, so invited testers' calls ring at once, within daily limits.
 
 ## Run it locally
 
@@ -177,7 +165,7 @@ uv run --project apps/agent reachable-agent dev
 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-Open [the workspace](http://localhost:3000/app) or [play the shopkeeper](http://localhost:3000/try).
+Open [the workspace](http://localhost:3000/app) or [play the shopkeeper](http://localhost:3000/try). [Real phone calls require the Voice Agents and invite setup](docs/DEPLOY.md#calls-to-a-real-phone-sarvam-voice-agents).
 
 ## Layout
 

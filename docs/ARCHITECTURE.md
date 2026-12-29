@@ -2,23 +2,16 @@
 
 ## Shape
 
-```
- Buyer (web)                       Orchestrator (Python)                     Voice agent (Python)
- ───────────                       ─────────────────────                     ────────────────────
- voice / text / photo ──► intake: Dictate · Document AI · sarvam-105b ──► Brief
-                                        │
-                                        ▼
-                          search loop: pick next shop, place call ──────►  LiveKit room
-                                        ▲                                   Saaras v4  (hear)
-                                        │                                   105B-conversations (think, tools)
-                          verdict: Prism on transcript ◄──── call ends ───  Bulbul v4  (speak, tone per turn)
-                                        │
-                          referrals → new leads; radius gate → proposal to buyer
-                                        │
-                          summary: sarvam-105b → Mayura (buyer's language) → Bulbul (read aloud)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme/architecture-dark.svg">
+  <img alt="Next.js on Vercel calls FastAPI, which stores state in Supabase and coordinates LiveKit or Sarvam Voice Agents. The diagram names the Sarvam products for intake, calls, results, scheduling, and film dubbing." src="readme/architecture-light.svg" width="100%">
+</picture>
 
- Every step above emits a RunEvent → LiveKit data channel (live) or .jsonl (replay) → web UI folds them.
-```
+- **Intake.** The browser sends speech or a label photo to FastAPI. **Dictate** and **Document AI** extract text, and **Sarvam 105B** helps turn the request into a brief.
+- **Demo and browser calls.** FastAPI opens a LiveKit room. **Saaras v4** transcribes speech, **105B Conversations** chooses what to ask and invokes the call tools, and **Bulbul v4 Flash** speaks the reply. **Token Factory** supplies a backup model on failure or a stalled reply.
+- **Real phone calls.** With an invite and the buyer’s consent, FastAPI starts the selected calls through **Voice Agents**. Its tools report stock, price, and referrals. The webhook delivers final status and transcript. The own-phone test uses the same path with one destination.
+- **Results.** **Sarvam Prism** evaluates transcript evidence and **Mayura** translates call turns or summaries. The demo workspace folds `RunEvent` messages from LiveKit or a saved `.jsonl` file. The real-call page reads private search status from FastAPI.
+- **Scheduling and media.** **Cowork** automates a repeat search through a separate service credential. That path is tested offline. **Content Studio** dubbed shopkeeper turns for the demo films.
 
 ## Components
 
@@ -43,17 +36,18 @@
 - **Language router**: picks the Bulbul language per sentence from its script plus what Saaras detected.
 - **Orchestrator** (`reachable/search/`): brief → leads → call queue → verdicts → referrals → gate →
   summary. Plain asyncio; state is the event log.
-- **Telephony** (stretch): LiveKit SIP with an Indian provider for real calls. Browser rooms come first.
+- **Phone search** (`reachable/requests/`). Resolves shop candidates, checks access and consent, and queues one Voice Agents dial at a time. It pauses for a decision before widening. Verified web leads can supplement map results when web discovery is enabled.
 
 ### `apps/web`: Next.js (App Router) on Vercel
-- `/`: start a search (voice, text or photo).
-- `/run/[id]`: live view: map of shops, call cards with transcripts, verdict chips, proposal dialog.
-- `/try`: **you play the shopkeeper**. The agent calls *you* in the browser (LiveKit room). This is the
-  public live link anyone can use.
-- `/replay/[id]`: recorded runs from `fixtures/runs`, no keys needed.
-- Map: OpenStreetMap vector data baked at build time for the demo area (no tile keys).
+- `/` introduces the product through recorded searches.
+- `/app` accepts requests and shows the demo workspace or the real-shop preview according to invite access.
+- `/try` lets the visitor play the shopkeeper in a LiveKit browser call.
+- `/real-search/[id]` shows private phone-search status, widening proposals, and results. Connected own-phone tests can play the Sarvam recording when available.
+- `/replay/[id]` plays a saved run from `fixtures/runs` without keys.
+- `/judges` shows the real Bengaluru search, recorded Pune demo, own-phone test, and product map.
+- OpenStreetMap supplies map data. Online leads with unknown coordinates appear in the map widget without a marker or distance.
 
-## Data flow in one call
+## Data flow in a LiveKit call
 1. Orchestrator emits `call.started` and creates a LiveKit room. The agent joins with the brief.
 2. The agent speaks first: an AI disclosure plus the ask.
 3. Each shopkeeper turn → Saaras final transcript → tone decision → LLM (with a one-turn hint) → tools
@@ -62,10 +56,9 @@
    score) → `verdict.set`. Referrals from tools → `referral.captured` → `lead.added`.
 
 ## Key decisions (details in `notes/LOG.md`)
-- **LiveKit over Sarvam Voice Agents.** We need per-turn tone control and our own tools and events. Sarvam
-  Voice Agents stays an option if time allows.
-- **Prism for verdicts, not the chat model.** We need a calibrated probability, not prose.
+- **Two call paths.** LiveKit gives demo and browser calls per-turn tone control and event streaming. Voice Agents handles real Indian phone dialing and reports outcomes to the backend.
+- **Prism checks verdicts.** The verdict records the strength of the evidence behind the answer.
 - **Replay is first-class.** Demos must survive bad Wi-Fi, and judges may open the link once.
 
 ## Environment
-See `.env.example`. Keys: `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+See [`.env.example`](../.env.example) for the Sarvam and LiveKit settings and the [deployment guide](DEPLOY.md#calls-to-a-real-phone-sarvam-voice-agents) for the phone path.

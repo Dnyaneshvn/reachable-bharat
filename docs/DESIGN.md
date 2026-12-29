@@ -94,6 +94,12 @@ Two accents at most on any screen. Colour carries meaning (state), never decorat
 - Accessible: real contrast on dark, focus states, keyboard path through the whole flow, captions on
   audio.
 
+## Search workspace and judges’ guide
+
+- `/app` keeps the same search box for the demo and real searches. Invite access determines the primary action. A real search opens a shop checklist and asks for call consent before dialing.
+- A web shop with unknown coordinates keeps its mandala in the **Found online** list. Markers and distance labels require a mapped position.
+- `/judges` walks through the real Bengaluru search with current screenshots. It links to the recorded Pune search and offers the own-phone test. The [flow artwork](readme/flow-light.svg) and [architecture diagram](readme/architecture-light.svg) place all 11 Sarvam products at their point of use.
+
 ## Banned (it's what makes things look generated)
 - shadcn/ui or any component kit visible as-is. Build our own small set of components.
 - Purple and blue gradients, glassmorphism, glowing blobs, "Sparkles" icons, emoji in the UI.
