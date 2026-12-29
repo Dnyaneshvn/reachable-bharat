@@ -355,6 +355,41 @@ def test_own_phone_rings_once_as_the_shop(
     assert len(world.placed) == 2
 
 
+@pytest.mark.parametrize(
+    "until, expected",
+    [
+        ("", 409),
+        ("2000-01-01T00:00:00+05:30", 409),
+        ("2999-01-01T00:00:00", 409),
+        ("2999-01-01T00:00:00+05:30", 201),
+    ],
+)
+def test_own_phone_after_hours_is_scoped_to_consented_test_calls(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch, until: str, expected: int
+) -> None:
+    monkeypatch.setattr(guard, "ist_time", lambda: "23:00")
+    monkeypatch.setenv("REACHABLE_SELF_CALL_ANYTIME_UNTIL", until)
+    _, headers = invite_link(client, 21)
+    for endpoint in ("/api/real-search/shops", "/api/real-search"):
+        body = (
+            BODY
+            if endpoint == "/api/real-search"
+            else {key: val for key, val in BODY.items() if key not in ("budget_inr", "consent")}
+        )
+        res = client.post(endpoint, headers=headers, json=body)
+        assert res.status_code == 409 and res.json()["error"]["code"] == "shops_closed"
+    assert own_call(client, headers, "9000000077", consent=False).status_code == 400
+    assert own_call(client, {}, "9000000077").status_code in (401, 403)
+    assert not world.placed
+    res = own_call(client, headers, "9000000077")
+    assert res.status_code == expected
+    if expected == 201:
+        assert len(world.placed) == 1
+        assert world.placed[0]["user_config"]["user_phone_number"] == "+919000000077"
+    else:
+        assert res.json()["error"]["code"] == "shops_closed" and not world.placed
+
+
 def test_own_phone_needs_an_invite(client: TestClient) -> None:
     assert own_call(client, {}, "9000000077").status_code in (401, 403)
 

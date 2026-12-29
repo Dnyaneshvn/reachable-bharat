@@ -488,7 +488,8 @@ async def _automatic(
 async def _dial(
     store: Store, book: Book, visitor: str, client: Client, found: CallRequest, *, automatic: bool
 ) -> dict[str, Any]:
-    check_hours()
+    own = found.shop_osm_id == SELF
+    check_hours(own=own)
     if not found.shop_phone:
         raise PhoneError(409, "no_number", "OpenStreetMap has no number for this shop.")
     if not found.search_id and await book.move(found.id, ("waiting",), status="approved") is None:
@@ -501,7 +502,7 @@ async def _dial(
                **flags},
         origin={"name": found.place_label, "lat": found.place_lat, "lng": found.place_lng},
         intro=intro_for_a_shop(found.language, found.referring_shop),
-        own=found.shop_osm_id == SELF,
+        own=own,
     )  # fmt: skip
     try:
         placed = await start_call(

@@ -109,6 +109,7 @@ Off unless `REACHABLE_REAL_CALLS=on`. Variables, all in `.env` or Vercel, never 
 | `REACHABLE_PHONE_CALLS_PER_DAY` | Set `REACHABLE_PHONE_CALLS_PER_DAY=50` for the shared IST daily cap. Default is 3. A whole number from 1 to 50; anything else keeps 3. |
 | `REACHABLE_TESTER_PER_DAY`, `REACHABLE_REVIEWERS_PER_DAY` | Access approvals default to 5 for tester (person) and 21 for real_search (reviewers). Optional overrides accept 1–30. Existing invites keep their original limits. |
 | `REACHABLE_REAL_SEARCH_CALLS` | Set `REACHABLE_REAL_SEARCH_CALLS=7` (default 7, range 1–10). Migration 8 raises the invite limit to 30. Set the reviewers link to 21 for three full searches. |
+| `REACHABLE_SELF_CALL_ANYTIME_UNTIL` | Optional ISO 8601 timestamp with a timezone. Until then, invited and consented own-phone tests can run outside shop hours. Real-shop hours and all call limits still apply to their respective paths. An empty or invalid value preserves the usual hours. |
 | `REACHABLE_PHONE_CALL_SECONDS` | Optional, default `120`: after this, every tool tells the agent to end the call. 1 to 600; anything else keeps 120. Set the agent's max call length in the dashboard to match: only Voice Agents can hang up. |
 
 **Two things only the dashboard can do:**

@@ -117,7 +117,7 @@ async def limit_reason(store: Store, s: Search) -> str | None:
         return "exhausted" if s.own_hash else "search_cap"  # a test call is one call, then simply over
     if not guard.real_calls_on():
         return "real_calls_off"
-    if not guard.shops_open():
+    if not guard.call_allowed_now(own=bool(s.own_hash)):
         return "shops_closed"
     registry = Searches(store)
     day, cap = _midnight(), guard.calls_per_day()
@@ -453,7 +453,7 @@ async def self_call(
     invite = await require_invite(store, invite_token)
     if not body.consent or not body.own_number:
         raise PhoneError(400, "no_consent", "Tick both boxes to agree before asking for a call.")
-    routes.check_hours()
+    routes.check_hours(own=True)
     national = normalise_phone(body.phone)
     if national is None:
         raise PhoneError(400, "invalid_number", "That isn't a whole Indian mobile number.")

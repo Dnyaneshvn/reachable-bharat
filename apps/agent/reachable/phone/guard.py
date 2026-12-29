@@ -10,7 +10,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from reachable.call.numbers import mask_phone, normalise_phone
 
@@ -67,6 +67,18 @@ def shops_open() -> bool:
         return False
     start, end = hours.split("-")
     return start <= ist_time() < end
+
+
+def call_allowed_now(*, own: bool = False) -> bool:
+    if shops_open():
+        return True
+    if not own:
+        return False
+    try:
+        end = datetime.fromisoformat(os.environ.get("REACHABLE_SELF_CALL_ANYTIME_UNTIL", "").strip())
+    except ValueError:
+        return False
+    return end.tzinfo is not None and datetime.now(UTC) < end
 
 
 def allowlist() -> set[str]:
