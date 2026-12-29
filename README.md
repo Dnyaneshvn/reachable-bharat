@@ -44,7 +44,7 @@ The buyer says yes. The next shop, **Dongarmatha Hardware**, confirms **₹2,650
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/flow-dark.svg">
-  <img alt="Product flow. Dictate, Document AI and 105B capture the request. The buyer chooses shops and approves calls. Saaras, 105B, Bulbul and Token Factory handle demo and browser calls. Voice Agents dials real phones. Prism and Mayura check and translate the outcome. Cowork schedules repeats and Content Studio dubs demo clips." src="docs/readme/flow-light.svg" width="100%">
+  <img alt="An illustrated flow from asking for a drill through questions, planning, a call, and a ₹2,650 result. The labels show the Sarvam products at each step, with Voice Agents for real calls, Cowork for repeats, and Content Studio for dubbing." src="docs/readme/flow-light.svg" width="100%">
 </picture>
 </p>
 
