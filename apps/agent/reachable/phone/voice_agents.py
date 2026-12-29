@@ -5,8 +5,11 @@ the workspace key in `X-API-Key`, and `{"attempt_id": …}` back. The result com
 yet tried against the real API.
 """
 
+import json
 import logging
+import re
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -16,6 +19,8 @@ from reachable.phone.guard import VoiceAgents, masked
 logger = logging.getLogger("reachable.phone")
 
 URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{workspace}/outbounds"
+ANALYTICS = "https://apps.sarvam.ai/api/analytics/v1/{org}/{workspace}/{app}"
+INTERACTION_ID = re.compile(r"[0-9]{8}/[A-Za-z0-9_:-]{1,200}")
 # Voice Agents names languages, where we use codes.
 LANGUAGE = {
     "mr-IN": "Marathi", "hi-IN": "Hindi", "en-IN": "English", "ta-IN": "Tamil", "te-IN": "Telugu",
@@ -87,3 +92,42 @@ async def place_call(
         raise NotPlaced("Voice Agents sent no attempt_id.")
     logger.info("call to %s placed: attempt %s", masked(national), attempt)
     return attempt
+
+
+async def recording_url(
+    client: httpx.AsyncClient, config: VoiceAgents, run_id: str, start: str, end: str
+) -> str | None:
+    """Match by the server's run variable so calls placed before playback can be found too."""
+    base = ANALYTICS.format(
+        org=quote(config.org, safe=""), workspace=quote(config.workspace, safe=""),
+        app=quote(config.app_id, safe=""),
+    )  # fmt: skip
+    response = await client.get(
+        f"{base}/interactions",
+        headers={"X-API-Key": config.key},
+        params={
+            "start_datetime": start,
+            "end_datetime": end,
+            "limit": 2,
+            "filter_conditions": json.dumps(
+                [
+                    {"field": "agent_variables.run_id", "operator": "equals", "value": run_id},
+                    {"field": "channel_direction", "operator": "equals", "value": "outbound"},
+                ]
+            ),
+        },
+        timeout=10,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list) or len(items) != 1 or payload.get("total") != 1:
+        return None
+    item = items[0]
+    variables = item.get("agent_variables") if isinstance(item, dict) else None
+    if not isinstance(variables, dict) or variables.get("run_id") != run_id:
+        return None
+    interaction = item.get("interaction_id")
+    if not isinstance(interaction, str) or not INTERACTION_ID.fullmatch(interaction):
+        return None
+    return f"{base}/recordings/{quote(interaction, safe='')}"

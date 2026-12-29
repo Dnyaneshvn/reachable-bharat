@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button.tsx";
 import { initialState } from "@reachable/run";
 import { MapCredit, TownView } from "@/components/TownView.tsx";
@@ -13,7 +13,7 @@ import { Logo } from "@/components/Logo.tsx";
 import { rupees, translator, type Translate } from "@/lib/i18n/index.ts";
 import { useLang } from "@/lib/i18n/use-lang.ts";
 import { ApiProblem } from "@/lib/live/api.ts";
-import { answerRealSearch, readRealSearch, publicText, saveDraft, resultDraft, type RealSearch, type SearchCall, type SearchQuestion, type SearchAnswer } from "@/lib/live/real-search.ts";
+import { answerRealSearch, readRealSearch, readTestRecording, publicText, saveDraft, resultDraft, type RealSearch, type SearchCall, type SearchQuestion, type SearchAnswer } from "@/lib/live/real-search.ts";
 import { tokenOf } from "@/lib/live/requests.ts";
 import { checkInvite, keptInvite, INVITE_KEY, type Invite } from "@/lib/live/invites.ts";
 import { ShopChoices, Shopkeeper, selectedIds } from "./app/SearchForm.tsx";
@@ -122,7 +122,7 @@ function Live({ id, token, t }: { id: string; token: string; t: Translate }) {
     {origin && <SearchMap search={search} origin={origin} question={question} looking={!!looking} t={t} />}
     <section className={css.record}>
       {error && <p role="status">{t(error)}</p>}
-      <SearchRecord search={search} t={t}>
+      <SearchRecord search={search} token={token} t={t}>
         {problem && <p role="alert" className={form.problem}>{problem}</p>}
         {questions.map(q =>
           <fieldset key={q.proposal_id} disabled={busy} className={css.question}>
@@ -199,6 +199,49 @@ function CallSummary({ row, language, t }: { row: SearchCall; language: string; 
   </>;
 }
 
+function TestRecording({ id, token, t }: { id: string; token: string; t: Translate }) {
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [source, setSource] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const objectUrl = useRef<string | null>(null);
+  useEffect(() => () => {
+    request.current?.abort();
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+  }, []);
+
+  const load = async () => {
+    if (request.current) return;
+    const controller = request.current = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    try {
+      const wav = await readTestRecording(id, token, controller.signal);
+      if (controller.signal.aborted) return;
+      objectUrl.current = URL.createObjectURL(wav);
+      setSource(objectUrl.current);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  };
+
+  return <div className={css.recording}>
+    {source ? <audio controls controlsList="nodownload" autoPlay src={source} aria-label={t("self.play")} onError={() => {
+      URL.revokeObjectURL(source);
+      objectUrl.current = null;
+      setSource(null);
+      setFailed(true);
+    }} /> :
+      <Button look="plain" type="button" onClick={() => void load()} disabled={loading} aria-busy={loading}>
+        {t(loading ? "self.audioLoading" : "self.play")}
+      </Button>}
+    {failed && <p role="status" className={css.detail}>{t("self.audioUnavailable")}</p>}
+  </div>;
+}
+
 function distance(km: number | null, t: Translate) {
   return km == null ? "" : " · " + t("km.about", { km: Number(km.toFixed(1)) });
 }
@@ -217,7 +260,9 @@ const stops: Partial<Record<string, Parameters<Translate>[0]>> = {
   none_farther: "search.farther_none",
 };
 
-export function SearchRecord({ search: s, t, children }: { search: RealSearch; t: Translate; children?: React.ReactNode }) {
+export function SearchRecord({ search: s, token, t, children }: {
+  search: RealSearch; token?: string; t: Translate; children?: React.ReactNode;
+}) {
   const deal = s.deal && verdict(s.deal, s.budget_inr).state === "yes" ? s.deal : null;
   const best = deal ?? s.best_over;
   const reason = stops[s.reason ?? ""] ?? "search.stopped";
@@ -241,6 +286,7 @@ export function SearchRecord({ search: s, t, children }: { search: RealSearch; t
         <div>
           <h2>{s.own_phone ? t("self.name") : row.shop}<span className={css.from}>{s.own_phone ? " · " + s.place : distance(row.road_km, t)}</span></h2>
           <CallSummary row={row} language={s.language} t={t} />
+          {s.own_phone && token && row.status === "done" && row.reached && <TestRecording id={s.id} token={token} t={t} />}
           {row.transcript.length > 0 && <details>
             <summary>{t("search.words")}</summary>
             <ol className={css.turns}>{row.transcript.map((turn, j) => <li key={j} data-speaker={turn.speaker}>

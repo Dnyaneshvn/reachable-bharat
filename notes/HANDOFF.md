@@ -2919,3 +2919,15 @@ not starting 0 or 1), with tests on fake 9-series numbers.
 - a real search 10 AM to 1 PM in a fresh town;
 - the README update for real search, web shops, the phone test and the waitlist;
 - the freeze at about 9 PM on 29 Dec.
+
+## Own-phone recording playback · 29 Dec 2026, 11:56 IST
+
+The private own-phone result has a Play recording button above the transcript. The number form explains
+where the recording can be played before the buyer consents. The API checks the result token and links
+the recording to the exact Reachable run ID in Sarvam Analytics. This also supports existing tests whose
+run ID and audio are still available in Sarvam. Audio is streamed on demand with no shared cache.
+
+Verified against mocked Sarvam responses. Pytest 933 passed, 6 skipped. Ruff, TypeScript, 203 web tests,
+232 run package tests and the production build passed. Chrome at 320 px loaded a synthetic WAV after a
+404 retry, kept the key in the request header and left the transcript accessible. Production playback for
+the owner's completed call still needs a check. This change needs no database migration or new key.

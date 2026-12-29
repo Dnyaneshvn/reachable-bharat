@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { translator } from "@/lib/i18n/index.ts";
 import { previewModel, realModel } from "@/scene/real.ts";
 import { answerRealSearch, previewShops, readRealSearch, searchBody, startRealSearch, type RealSearch, type SearchCall } from "@/lib/live/real-search.ts";
-import { readDraft, saveDraft, startSelf, type SearchQuestion } from "@/lib/live/real-search.ts";
+import { readDraft, readTestRecording, saveDraft, startSelf, type SearchQuestion } from "@/lib/live/real-search.ts";
 import { TestPhone, testNumber, phoneError } from "@/views/app/TestPhone.tsx";
 import { choices, ChooseShops, FartherLoader, SearchRecord } from "@/views/RealSearchView.tsx";
 import { ReferralCard } from "@/views/app/Referral.tsx";
@@ -66,6 +66,26 @@ test("looking farther offers only yes and no", () => {
   expect(out).toContain("Yes, look farther");
   expect(out).not.toContain("Not this place");
   expect(out).toContain(">No</button>");
+});
+
+test("only a completed own-phone call offers playback with the private status key", async () => {
+  const token = "status-secret";
+  const self = { ...search, own_phone: true };
+  const page = (data: RealSearch) => renderToStaticMarkup(createElement(SearchRecord, { search: data, token, t }));
+  expect(page(self)).toContain("Play recording");
+  expect(page(self)).not.toContain(token);
+  expect(page(search)).not.toContain("Play recording");
+  expect(page({ ...self, calls: [{ ...row, reached: false, status: "failed" }] })).not.toContain("Play recording");
+
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
+  const mock = vi.fn<typeof fetch>(async () => new Response("RIFF-test", { headers: { "content-type": "audio/wav" } }));
+  vi.stubGlobal("fetch", mock);
+  const wav = await readTestRecording(search.id, token, new AbortController().signal);
+  expect(await wav.text()).toBe("RIFF-test");
+  const [url, init] = mock.mock.calls[0]!;
+  expect(url).toBe("https://api.example.test/api/real-search/rs_example/recording");
+  expect(new Headers(init?.headers).get("X-Request-Token")).toBe(token);
+  expect(init?.cache).toBe("no-store");
 });
 
 test("preview never sends consent or budget, start keeps selected order, and display text excludes numbers", async () => {

@@ -59,6 +59,8 @@
 .calls h2 span { font-family: var(--font); white-space: nowrap; }
 .detail, .skips span, .calls summary { font-size: var(--text-small); color: var(--ink-2); }
 .calls summary { cursor: pointer; padding-block: var(--space-2); }
+.recording { margin-block: var(--space-2); }
+.recording audio { display: block; width: min(100%, 22rem); color-scheme: dark; }
 .calls [data-live=true] { border-color: var(--sodium); }
 .calls [data-live=true] p, .calls [data-live=true] .number { color: var(--sodium); }
 .skips { border-top: 1px dashed var(--ink-400); padding-top: var(--space-4); }

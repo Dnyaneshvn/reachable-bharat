@@ -64,7 +64,7 @@ export function TestPhone({ draft, left, close, t }: {
     </label>
     <label className={css.tick}>
       <input required type="checkbox" disabled={disabled} checked={consent} onChange={e => setConsent(e.target.checked)} />
-      <span>{t("access.consent")}</span>
+      <span>{t("self.recordingConsent")}</span>
     </label>
     {problem && <p className={css.problem} role="alert">{t(problem)}</p>}
     <div className={css.act}>

@@ -3,6 +3,7 @@
 import asyncio
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from test_requests import OWNED, SECRET, TRANSCRIPT, World, invite_link, shop_at
@@ -82,6 +83,7 @@ def test_budget_and_webhook_replays(
     assert s["deal"]["shop"] == "Shop 5" and s["status"] == "done"
     assert s["best_over"]["price_inr"] == 3600 and s["calls"][2]["has_item"] == "unknown"
     assert s["calls"][0]["transcript"] and "900000" not in res.text
+    assert client.get(path + "/recording", headers=h).status_code == 404
     hook(client, world, monkeypatch, 50)
     assert len(world.placed) == 5 and client.get(path, headers=h).json() == s
     assert client.get("/api/owner/requests", headers=OWNED).json()["searches"][0]["deal"] == s["deal"]
@@ -355,3 +357,59 @@ def test_own_phone_rings_once_as_the_shop(
 
 def test_own_phone_needs_an_invite(client: TestClient) -> None:
     assert own_call(client, {}, "9000000077").status_code in (401, 403)
+
+
+def test_own_recording_is_private_and_matches_the_exact_run(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, invite = invite_link(client, 5)
+    started = own_call(client, invite, "9000000077").json()
+    path = f"/api/real-search/{started['id']}/recording"
+    headers = {"X-Request-Token": started["token"]}
+    assert client.get(path, headers=headers).status_code == 404  # still calling
+    hook(client, world, monkeypatch, price=2800)  # an existing webhook without a recording ID
+
+    run_id = world.placed[0]["webhook_config"]["metadata"]["run_id"]
+    interaction_id = "20261229/fake-recording-01"
+    matches = False
+    recording_status = 200
+    requested: list[httpx.Request] = []
+
+    def analytics(request: httpx.Request) -> httpx.Response:
+        requested.append(request)
+        assert request.url.host == "apps.sarvam.ai"
+        assert request.headers["X-API-Key"] == "va-key-for-tests"
+        if request.url.path.endswith("/interactions"):
+            assert {"field": "agent_variables.run_id", "operator": "equals", "value": run_id} in json.loads(
+                request.url.params["filter_conditions"]
+            )
+            return httpx.Response(
+                200,
+                json={
+                    "total": 1,
+                    "items": [
+                        {
+                            "interaction_id": interaction_id,
+                            "agent_variables": {"run_id": run_id if matches else "another-run"},
+                        }
+                    ],
+                },
+            )
+        assert request.url.path.endswith(f"/recordings/{interaction_id}")
+        return httpx.Response(recording_status, content=b"RIFF-test", headers={"Content-Type": "audio/wav"})
+
+    monkeypatch.setattr(
+        routes, "outside", lambda: httpx.AsyncClient(transport=httpx.MockTransport(analytics))
+    )
+    assert client.get(path).status_code == 404
+    assert client.get(path, headers={"X-Request-Token": "wrong-token"}).status_code == 404
+    assert requested == []
+    assert client.get(path, headers=headers).status_code == 404
+    assert len(requested) == 1  # never asked for the other run's WAV
+
+    matches = True
+    ready = client.get(path, headers=headers)
+    assert ready.status_code == 200 and ready.content == b"RIFF-test"
+    assert ready.headers["content-type"] == "audio/wav" and "no-store" in ready.headers["cache-control"]
+    recording_status = 404
+    assert client.get(path, headers=headers).status_code == 404

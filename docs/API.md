@@ -767,6 +767,10 @@ routes below. Missing, wrong and expired credentials give the same 404. Keep the
   `{id, status_url, token}` like `POST /api/real-search`. The search has `limit: 1`, `own_phone: true`, one call
   row named "Your phone" at the place, never asks to look farther, never rings a shop the tester names, and ends
   `done` / `exhausted` (or `deal`). Every search's GET shape now has `own_phone: boolean`.
+- `GET /api/real-search/{id}/recording` accepts the same `X-Request-Token`. For a completed own-phone test
+  that connected, it streams the original `audio/wav` with `Cache-Control: private, no-store`. It looks up
+  the exact Reachable run ID in Sarvam on demand, so earlier tests can play while Sarvam retains the recording.
+  A missing recording or invalid link returns 404. The API key and Sarvam interaction ID stay server-side.
 - `GET /api/owner/requests` adds `search_id` (nullable) to each request and a top-level `searches` array
   with the same search shape plus `invite_label`. Invite creation now accepts 1–30 calls per day.
 

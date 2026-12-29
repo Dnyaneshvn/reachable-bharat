@@ -2,6 +2,12 @@
 
 Newest first. One dated entry per decision or dead end.
 
+## 2026-12-29
+
+- **Own-phone recording playback.** Find the Sarvam recording by the exact Reachable run ID when the buyer asks
+  to listen. The result token authorizes the stream. This can find earlier tests whose audio Sarvam still holds.
+  Tested with a mock recording in Chrome and the API suite.
+
 ## 2026-12-25 (evening)
 - **Saaras keyterms can flip a verdict.** With the item name as a keyterm, "no, we have bedsheets" came back as "we
   have the net". Keyterms removed from calls.

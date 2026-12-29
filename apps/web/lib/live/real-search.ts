@@ -119,6 +119,17 @@ const start = (endpoint: string, body: SearchAsk) =>
 export const readRealSearch = (id: string, token: string) =>
   call<RealSearch>(path(id), { headers: { "X-Request-Token": token }, cache: "no-store" }, CALL_TIMEOUT_MS).then(cleanSearch);
 
+export async function readTestRecording(id: string, token: string, signal: AbortSignal) {
+  const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+  if (!base) throw new Error("Missing API URL");
+  const response = await fetch(base + path(id) + "/recording", {
+    headers: { "X-Request-Token": token }, cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(CALL_TIMEOUT_MS)]),
+  });
+  if (!response.ok || response.headers.get("content-type") !== "audio/wav") throw new Error("No recording");
+  return response.blob();
+}
+
 export const answerRealSearch = (id: string, token: string, said: SearchAnswer) =>
   call<RealSearch>(path(id) + "/answer", {
     method: "POST", headers: { "X-Request-Token": token, "content-type": "application/json" }, body: JSON.stringify(said),

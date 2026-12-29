@@ -3,11 +3,14 @@
 import hmac
 import re
 import secrets
-from datetime import timedelta
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
+from datetime import datetime, timedelta
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends, Header
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from reachable import settings
@@ -15,7 +18,7 @@ from reachable.anywhere.language import of_state
 from reachable.anywhere.osm import SHOP_REACH_M, Flat, road_km
 from reachable.call.numbers import NumberMask, normalise_phone
 from reachable.events import Area, Place
-from reachable.phone import guard, routes
+from reachable.phone import guard, routes, voice_agents
 from reachable.phone.registry import digest
 from reachable.phone.routes import REFUSALS, Answer, PhoneError, Runs, Visitor, _midnight
 from reachable.phone.run import PhoneRun, lock
@@ -504,6 +507,60 @@ async def status(sid: str, store: Runs, book: Requests, token: Token = None) -> 
             # Shown, not saved: the call's row stays "calling" in the search until its result settles it.
             s.calls[-1] = s.calls[-1] | {"status": "connected", "reached": True}
     return s.public()
+
+
+async def own_phone_recording(
+    sid: str, store: Runs, book: Requests, client: routes.Client, token: Token = None
+) -> AsyncIterator[httpx.Response]:
+    search = await authorized(store, sid, token)
+    if not search.own_hash or search.status != "done" or not search.calls:
+        raise PhoneError(404, "not_found", "No recording for this search.")
+    req = await book.get(search.calls[0]["request_id"])
+    if (
+        not req
+        or req.search_id != sid
+        or req.shop_osm_id != SELF
+        or req.status != "done"
+        or not req.run_id
+        or not req.result
+        or not req.result.get("reached")
+    ):
+        raise PhoneError(404, "not_found", "No recording for this search.")
+
+    margin = timedelta(minutes=1)
+    start = datetime.fromisoformat(req.created_at) - margin
+    end = min(now(), datetime.fromisoformat(req.updated_at or req.created_at) + margin)
+    # The request-scoped dependency keeps Sarvam's response open until the player has received the WAV.
+    async with AsyncExitStack() as upstream:
+        try:
+            config = guard.voice_agents()
+            http = await upstream.enter_async_context(client())
+            url = await voice_agents.recording_url(
+                http, config, req.run_id, start.isoformat(), end.isoformat()
+            )
+            if url is None:
+                raise PhoneError(404, "not_found", "This recording isn't available.")
+            wav = await upstream.enter_async_context(
+                http.stream("GET", url, headers={"X-API-Key": config.key})
+            )
+            if wav.status_code == 404:
+                raise PhoneError(404, "not_found", "This recording isn't available.")
+            wav.raise_for_status()
+        except (guard.Refused, httpx.HTTPError, ValueError) as error:
+            raise PhoneError(
+                503, "recording_unavailable", "Couldn't load the recording. Try again."
+            ) from error
+        if wav.headers.get("content-type", "").split(";", 1)[0].lower() not in {"audio/wav", "audio/x-wav"}:
+            raise PhoneError(503, "recording_unavailable", "Couldn't load the recording. Try again.")
+        yield wav
+
+
+@router.get("/{sid}/recording")
+async def recording(wav: Annotated[httpx.Response, Depends(own_phone_recording)]) -> StreamingResponse:
+    return StreamingResponse(
+        wav.aiter_bytes(), media_type="audio/wav",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )  # fmt: skip
 
 
 async def answered(store: Store, run_id: str) -> bool:
